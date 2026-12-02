@@ -75,7 +75,11 @@ class ColorMap:
         if Image is not None:
             image = Image.open(path).convert("RGB")
             self.width, self.height = image.size
-            self.pixels = list(image.getdata())
+            raw = image.tobytes()
+            self.pixels = [
+                (raw[index], raw[index + 1], raw[index + 2])
+                for index in range(0, len(raw), 3)
+            ]
             return
 
         try:

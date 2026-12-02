@@ -56,6 +56,7 @@ def create_host(size):
     host = PygletHost(
         size[0], size[1],
         caption=f"Minecraft {MC_VERSION} {clock.get_fps()}",
+        headless=os.environ.get("MINECRAFT_HEADLESS", "").lower() in ("1", "true", "yes"),
     )
     if host.msaa_samples == 0:
         logging.warning("4x MSAA context unavailable; multisampling disabled")
@@ -140,8 +141,8 @@ def quit_to_menu():
     tex2 = gui.GUI_TEXTURES["black"]
     for scene_x in range(0, scene.WIDTH, tex.width):
         for scene_y in range(0, scene.HEIGHT, tex.height):
-            tex.blit(scene_x, scene_y)
-            tex2.blit(scene_x, scene_y)
+            gui.drawImage(tex, scene_x, scene_y, layer=0)
+            gui.drawImage(tex2, scene_x, scene_y, layer=1)
     drawInfoLabel(scene, translations["quit.mainmenu"], xx=scene.WIDTH // 2, yy=scene.HEIGHT // 2,
                   style=[('', '')], size=12, anchor_x='center')
     host.flip()
@@ -266,9 +267,8 @@ def death_screen():
 def draw_command(mc):
     scene.set2d()
     mp = host.mouse_pos
-    # Use the key presses collected for this frame.  The old
-    # pygame.key.get_pressed() object iterated booleans rather than key codes,
-    # so the command line never actually received characters.
+    # Use the key symbols collected for this frame so text fields receive
+    # characters rather than a polled boolean sequence.
     _keys = handler.keys
     commandEditArea.x = scene.WIDTH // 2 - (commandEditArea.bg.width // 2)
     commandEditArea.y = scene.HEIGHT // 2 - (commandEditArea.bg.height // 2)
@@ -301,8 +301,8 @@ def draw_panorama_menu(mc):
     tex2 = gui.GUI_TEXTURES["black"]
     for ix in range(0, scene.WIDTH, tex.width):
         for iy in range(0, scene.HEIGHT, tex.height):
-            tex.blit(ix, iy)
-            tex2.blit(ix, iy)
+            gui.drawImage(tex, ix, iy, layer=0)
+            gui.drawImage(tex2, ix, iy, layer=1)
     mp = host.mouse_pos
     Pa1Button = Button(scene, "Mc 1.6.x Panorama", 0, 0, text_x=scene.WIDTH // 7)
     Pa1Button.setEvent(cpt_16x)
@@ -335,8 +335,8 @@ def draw_settings_menu(mc):
     tex2 = gui.GUI_TEXTURES["black"]
     for ix in range(0, scene.WIDTH, tex.width):
         for iy in range(0, scene.HEIGHT, tex.height):
-            tex.blit(ix, iy)
-            tex2.blit(ix, iy)
+            gui.drawImage(tex, ix, iy, layer=0)
+            gui.drawImage(tex2, ix, iy, layer=1)
     mp = host.mouse_pos
 
     soundVolumeSliderBox.x = scene.WIDTH // 2 - (soundVolumeSliderBox.bg.width // 2) - 170
@@ -389,9 +389,7 @@ def draw_settings_menu(mc):
 def draw_death_screen(mc):
     scene.set2d()
     bg = gui.GUI_TEXTURES["red"]
-    bg.width = scene.WIDTH
-    bg.height = scene.HEIGHT
-    bg.blit(0, 0)
+    gui.drawImage(bg, 0, 0, width=scene.WIDTH, height=scene.HEIGHT, layer=0)
     mp = host.mouse_pos
     drawInfoLabel(scene, translations["player dead"], xx=scene.WIDTH // 2,
                   yy=scene.HEIGHT - scene.HEIGHT // 4, style=[('', '')],
@@ -408,9 +406,7 @@ def draw_death_screen(mc):
 def pause_menu(mc):
     scene.set2d()
     bg = gui.GUI_TEXTURES["black"]
-    bg.width = scene.WIDTH
-    bg.height = scene.HEIGHT
-    bg.blit(0, 0)
+    gui.drawImage(bg, 0, 0, width=scene.WIDTH, height=scene.HEIGHT, layer=0)
     mp = host.mouse_pos
     drawInfoLabel(scene, translations["game.menu"], xx=scene.WIDTH // 2, yy=scene.HEIGHT - scene.HEIGHT // 4,
                   style=[('', '')], size=12, anchor_x='center')
@@ -431,8 +427,8 @@ def gen_world(mc):
     tex2 = gui.GUI_TEXTURES["black"]
     for ix in range(0, scene.WIDTH, tex.width):
         for iy in range(0, scene.HEIGHT, tex.height):
-            tex.blit(ix, iy)
-            tex2.blit(ix, iy)
+            gui.drawImage(tex, ix, iy, layer=0)
+            gui.drawImage(tex2, ix, iy, layer=1)
     needs_spawn = scene.startPlayerPos == [0, -9000, 0]
     generated_before_update = scene.worldGen.generated_count > chunk_cnt
     if generated_before_update:
@@ -491,7 +487,7 @@ def draw_main_menu(mc):
     scene.set2d()
     mp = host.mouse_pos
     tex = gui.GUI_TEXTURES["game_logo"]
-    tex.blit(scene.WIDTH // 2 - (tex.width // 2), scene.HEIGHT - tex.height - (scene.HEIGHT // 15))
+    gui.drawImage(tex, scene.WIDTH // 2 - (tex.width // 2), scene.HEIGHT - tex.height - (scene.HEIGHT // 15), layer=10)
     drawInfoLabel(scene, f"Minecraft {MC_VERSION}", xx=10, yy=10, style=[('', '')], size=12)
     singleplayer_button.x = scene.WIDTH // 2 - (singleplayer_button.button.width // 2)
     singleplayer_button.y = scene.HEIGHT // 2 - (singleplayer_button.button.height // 2) - 25
@@ -530,8 +526,8 @@ def draw_shader_settings_menu(mc):
     shade = gui.GUI_TEXTURES["black"]
     for ix in range(0, scene.WIDTH, background.width):
         for iy in range(0, scene.HEIGHT, background.height):
-            background.blit(ix, iy)
-            shade.blit(ix, iy)
+            gui.drawImage(background, ix, iy, layer=0)
+            gui.drawImage(shade, ix, iy, layer=1)
 
     mp = host.mouse_pos
     drawInfoLabel(scene, "Shader Settings", xx=scene.WIDTH // 2,
@@ -542,7 +538,7 @@ def draw_shader_settings_menu(mc):
     if logo is not None:
         logo_x = max(28, scene.WIDTH // 2 - 330)
         logo_y = scene.HEIGHT // 2 - logo.height // 2
-        logo.blit(logo_x, logo_y)
+        gui.drawImage(logo, logo_x, logo_y, layer=10)
         drawInfoLabel(scene, "Zentra teK", xx=logo_x + logo.width + 62,
                       yy=logo_y + logo.height // 2, style=[('', '')], size=16,
                       anchor_x='center')
@@ -613,7 +609,10 @@ glMatrixMode(GL_PROJECTION)
 glLoadIdentity()
 gluOrtho2D(0, WIDTH, 0, HEIGHT)
 logo = pyglet.resource.image("gui/mojang_studios.jpg")
-logo.blit(WIDTH // 2 - (logo.width // 2), HEIGHT // 2 - (logo.height // 2))
+logo_sprite = pyglet.sprite.Sprite(
+    logo, WIDTH // 2 - (logo.width // 2), HEIGHT // 2 - (logo.height // 2)
+)
+logo_sprite.draw()
 host.flip()
 
 sound = Sound()
@@ -641,6 +640,7 @@ def quit_game(*_args):
 scene = Scene()
 scene.host = host
 gui = GUI(scene)
+host.before_flip = gui.renderer.render
 blockSound = BlockSound(scene)
 player = Player(gl=scene)
 
@@ -741,60 +741,8 @@ logging.debug("Audio disabled in this build; no sound is loaded or played")
 
 print("Loading GUI textures...")
 logging.debug("Loading GUI textures...")
-gui.GUI_TEXTURES = {
-    "crafting_table": pyglet.resource.image("gui/crafting_table.png"),
-    "inventory_window": pyglet.resource.image("gui/inventory_window.png"),
-    "crosshair": pyglet.resource.image("gui/crosshair.png"),
-    "inventory": pyglet.resource.image("gui/inventory.png"),
-    "sel_inventory": pyglet.resource.image("gui/sel_inventory.png"),
-    "fullheart": pyglet.resource.image("gui/fullheart.png"),
-    "halfheart": pyglet.resource.image("gui/halfheart.png"),
-    "heartbg": pyglet.resource.image("gui/heartbg.png"),
-    "game_logo": pyglet.resource.image("gui/game_logo.png"),
-    "button_bg": pyglet.resource.image("gui/gui_elements/button_bg.png"),
-    "button_bg_half": pyglet.resource.image("gui/gui_elements/button_bg_half.png"),
-    "button_bg_hover": pyglet.resource.image("gui/gui_elements/button_bg_hover.png"),
-    "button_bg_hover_half": pyglet.resource.image("gui/gui_elements/button_bg_hover_half.png"),
-    "edit_bg": pyglet.resource.image("gui/gui_elements/edit_bg.png"),
-    "options_background": pyglet.resource.image("gui/gui_elements/options_background.png"),
-    "black": pyglet.resource.image("gui/gui_elements/black.png"),
-    "red": pyglet.resource.image("gui/gui_elements/red.png"),
-    "selected": pyglet.resource.image("gui/gui_elements/selected.png"),
-    "slider": pyglet.resource.image("gui/gui_elements/slider.png"),
-    "language": pyglet.resource.image("gui/language_h.png"),
-    "language_hover": pyglet.resource.image("gui/language_nh.png"),
-    "zentra": pyglet.resource.image("gui/Zentra.png"),
-}
-
+gui.loadTextures()
 glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST)
-this_ = [
-    'crafting_table', "inventory_window", "inventory", "sel_inventory",
-    "fullheart", "halfheart", "heartbg", "button_bg",
-    "button_bg_hover", "edit_bg", "selected", "slider", "language",
-    "language_hover", "button_bg_half", "button_bg_hover_half"
-]
-this__ = [
-    "options_background", "black", "red"
-]
-this___ = [
-    "game_logo",
-]
-for i in this_:
-    texture = gui.GUI_TEXTURES[i]
-    texture.width *= 2
-    texture.height *= 2
-for i in this__:
-    texture = gui.GUI_TEXTURES[i]
-    texture.width *= 6
-    texture.height *= 6
-for i in this___:
-    texture = gui.GUI_TEXTURES[i]
-    texture.width /= 2
-    texture.height /= 2
-zentra = gui.GUI_TEXTURES["zentra"]
-zentra.width = 96
-zentra.height = 96
-gui.addGuiElement("crosshair", (scene.WIDTH // 2 - 9, scene.HEIGHT // 2 - 9))
 
 player.inventory.initWindow()
 logging.debug("Player inventory window initialized")
@@ -860,7 +808,7 @@ first_frame_logged = False
 
 
 class GameEventHandler:
-    """Recreate the old pygame event-loop order on top of pyglet events."""
+    """Apply deterministic game actions to normalized pyglet events."""
 
     def __init__(self, host):
         self.host = host

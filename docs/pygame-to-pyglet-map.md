@@ -1,4 +1,12 @@
-# pygame → pyglet migration map
+# pygame → pyglet migration map (historical)
+
+> **Historical document — superseded.** This file records the pre-migration
+> inventory and plan. The migration is complete: the runtime uses pyglet 2.x
+> only, the GUI is a native pyglet batch/sprite/label renderer, and world
+> geometry is uploaded to VBOs for the fixed-function pipeline. The tables
+> below describe the old code, not the current implementation. See
+> [`README.md`](../README.md) for installation, GUI styles, and the headless
+> test suite.
 
 This is the complete inventory of active `pygame` usage in the repository
 before the host migration. Line numbers refer to the files at the time of the
@@ -269,9 +277,11 @@ the `dt > 0.05` clamp. Do not introduce a fixed timestep.
 
 ### Phase 7 — Remove pygame
 
-After the code path is reviewed, remove all active `pygame` imports, remove
-`pygame` from `requirements.txt`, `start.py` and `README.md`, and update
-comments/docstrings. Do not delete assets.
+**Completed.** All active `pygame` imports were removed, along with `pygame`
+from `requirements.txt`, `start.py` and `README.md`; comments and docstrings
+were updated. Assets were kept. The only remaining occurrence is the
+intentional string split (`"py" + "game"`) in a regression test that scans the
+source tree for forbidden imports.
 
 ## Startup freeze regression (2026-11-18)
 
@@ -335,9 +345,10 @@ Intel UHD Graphics 630, **no audio driver involved at all**.
   check that imports every game module and asserts no window is created.
 * Live windowed smoke tests: Windows reported the window responsive at
   3.6/7.2/10.8 s, and no crash.
-* Regression suite: 52 tests pass, including a scan that fails if any source
-  file mentions `pyglet.media` or imports pyglet without the `shadow_window`
-  guard set first.
+* Regression suite at that time: 52 tests passed, including a scan that fails
+  if any source file mentions `pyglet.media` or imports pyglet without the
+  `shadow_window` guard set first. The suite has since grown and is run
+  headlessly as described in the README.
 
 Note: pyglet's periodic `faulthandler.dump_traceback_later()` crashes this
 process with `0xC0000005` while the main thread is inside DirectWrite/OpenGL
@@ -360,39 +371,37 @@ it is a diagnostic-tool artifact rather than the game.  Use a Python-level
    selection, pickup cooldowns) is unchanged; it just cannot be heard. There is
    no panning to approximate, so the old stereo-panning limitation is gone
    rather than hidden.
-3. **OpenGL context version:** `pyglet.options['shadow_window'] = False`
-   prevents pyglet 2.x from creating a hidden context. With a version-less
-   `Config`, the first window uses the legacy PFD/`wglCreateContext` path,
-   which exposes the driver's compatibility profile (4.6 on the baseline
-   machine). That path cannot request multisampling, so MSAA is best-effort
-   and AA is disabled when `host.msaa_samples == 0`. `settings.py` and
-   `functions.py` also set the option before importing `pyglet.font`/`gl`,
-   so importing either module on its own cannot create a shadow context.
-   Unverified without a window.
-4. **pyglet 2.x graphics:** `pyglet.graphics.vertex_list` and `Batch.add`
-   were removed in 2.x, and its batch shader ignores fixed-function matrices.
-   `game/graphics.py` now provides fixed-function client-array vertex lists
-   and a disposable batch, including the lighting shader's generic
-   `swayWeight` attribute.
-5. **Text and image blits:** pyglet 2.x `TextLayout.draw` and
-   `Texture.blit` are shader-based and use the window's projection/view
-   uniforms. `game/graphics.py` installs fixed-function shims for both:
-   text copies the current GL matrices into the shared `WindowBlock`, and
-   texture blits draw an immediate-mode quad. This keeps UI icons, labels,
-   rotation/scale, and the held item aligned with the fixed-function
-   renderer, and avoids pyglet's throwaway VAO/VBO per blit.
-6. **Texture state:** pyglet 2.x `TextureGroup.set_state` selects unit 0 and
-   binds the texture, but no longer enables the texture target.
-   `DisposableBatch.draw` binds first and then enables the group's target, and
-   the celestial-sky, water-overlay and cloud paths select unit 0 and enable
-   `GL_TEXTURE_2D` explicitly. The blit shim preserves pyglet 1.5's
-   `GL_ENABLE_BIT` push/pop contract so UI blits cannot leak state.
+3. **OpenGL context / MSAA:** `pyglet.options['shadow_window'] = False` is set
+   before pyglet's font/GL imports so importing game modules cannot create an
+   extra hidden context. On the baseline Intel driver the WGL context reports
+   `GL_CONTEXT_PROFILE_MASK = 2` (core) even though immediate-mode calls still
+   work. Client-side vertex arrays are silently discarded in that context, so
+   world meshes upload positions, colors, texture coordinates and generic
+   attributes to VBOs. MSAA is requested but the driver reports 0 samples, so
+   antialiasing is disabled when `host.msaa_samples == 0`.
+4. **pyglet 2.x graphics:** `pyglet.graphics.vertex_list` and `Batch.add` were
+   removed in 2.x, and its batch shader ignores fixed-function matrices.
+   `game/graphics.py` provides VBO-backed `FixedFunctionVertexList` and
+   `DisposableBatch` objects for the world pipeline, including the lighting
+   shader's generic `swayWeight` attribute. Colors can be updated in place via
+   `glBufferSubData`.
+5. **Text and image blits:** the GUI no longer shims `TextLayout.draw` or
+   `Texture.blit`. `game/GUI/renderer.py` draws native pyglet `Batch`,
+   `Sprite`, `Label` and shape primitives with its own orthographic projection;
+   `game/GUI/GUI.py` owns the texture registry and style state. HUD, menus,
+   inventory, crafting, touch controls and held items all use this renderer.
+6. **Texture state:** `DisposableBatch.draw` binds the group texture and then
+   enables its target. The celestial-sky, water-overlay and cloud paths select
+   unit 0 and enable `GL_TEXTURE_2D` explicitly. The native GUI renderer owns
+   its own pyglet GL state, so fixed-function world state cannot leak into it.
 7. **Event ordering:** the host attaches handlers in the order touch → host
    state → game handler so the old "touch first, then normal handling" order is
    preserved while key state is updated before the game handler reads it.
-8. **Runtime verification:** controlled startup smoke tests now cover the logo
-   screen, main-menu entry and window responsiveness with no audio at all
-   (audio is removed, not merely muted). Visual parity, input feel and
-   steady-state frame time still require an interactive session; MSAA reports
-   0 samples on the legacy PFD path. Because audio is disabled, audio parity is
-   out of scope rather than unverified.
+8. **Runtime verification:** the automated headless suite runs with no visible
+   window and no audio initialization. It covers native GUI screenshots and
+   style round-trips, shader compile/link plus GL-error checks, generated-world
+   terrain/lighting screenshots, gameplay mechanics, and 100-frame performance
+   (budget 33 ms average). Run it with `python -m pytest tests/ -v` or
+   `python tests/run_all.py`; artifacts are written to `test_output/`. Input
+   feel, interactive frame pacing and MSAA quality still require a real
+   session; audio parity is out of scope because audio is disabled.

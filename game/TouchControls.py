@@ -28,7 +28,6 @@ import time
 import pyglet
 pyglet.options['shadow_window'] = False
 from pyglet.window import key
-from OpenGL.GL import *
 
 import settings as game_settings
 
@@ -92,7 +91,6 @@ class TouchControls:
         self.inventory_button = None
         self.pause_button = None
         self.close_button = None
-        self._labels = {}
         self._last_layout = None
 
         self._pointers = {}
@@ -216,23 +214,12 @@ class TouchControls:
         self._update_layout()
         self.scene.set2d()
 
-        glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_LINE_BIT |
-                     GL_CURRENT_BIT | GL_TEXTURE_BIT)
-        try:
-            glDisable(GL_TEXTURE_2D)
-            glDisable(GL_DEPTH_TEST)
-            glEnable(GL_BLEND)
-            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
-
-            self._draw_joystick()
-            active_buttons = self._active_buttons()
-            for button in active_buttons:
-                self._draw_button_shape(button)
-            # Labels last: pyglet enables texturing while drawing.
-            for button in active_buttons:
-                self._draw_button_label(button)
-        finally:
-            glPopAttrib()
+        self._draw_joystick()
+        active_buttons = self._active_buttons()
+        for button in active_buttons:
+            self._draw_button_shape(button)
+        for button in active_buttons:
+            self._draw_button_label(button)
 
     def toggle(self):
         """Enable/disable touch mode (bound to F10 in the main loop)."""
@@ -548,63 +535,25 @@ class TouchControls:
                         (1.0, 1.0, 1.0, 0.65 if pressed else 0.42))
 
     def _draw_button_label(self, button):
-        label = self._label_for(button.label)
-        label.x = button.x
-        label.y = button.y
-        font_size = max(7, int(button.radius * 0.52))
-        if label.font_size != font_size:
-            label.font_size = font_size
-        label.draw()
+        self.scene.gui.renderer.text(
+            button.label, button.x, button.y,
+            size=max(7, int(button.radius * 0.52)),
+            color=(255, 255, 255, 235), anchor_x="center",
+            anchor_y="center", layer=72, shadow=False,
+        )
 
     def _render_close_button(self):
         self.scene.set2d()
-        glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_LINE_BIT |
-                     GL_CURRENT_BIT | GL_TEXTURE_BIT)
-        try:
-            glDisable(GL_TEXTURE_2D)
-            glDisable(GL_DEPTH_TEST)
-            glEnable(GL_BLEND)
-            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
-            self._draw_button_shape(self.close_button)
-            self._draw_button_label(self.close_button)
-        finally:
-            glPopAttrib()
-
-    def _label_for(self, text):
-        label = self._labels.get(text)
-        if label is None:
-            label = pyglet.text.Label(
-                text,
-                font_name="Minecraft Rus",
-                font_size=10,
-                color=(255, 255, 255, 235),
-                anchor_x="center",
-                anchor_y="center",
-            )
-            self._labels[text] = label
-        return label
+        self._draw_button_shape(self.close_button)
+        self._draw_button_label(self.close_button)
 
     def _draw_circle(self, cx, cy, radius, color, segments=40):
-        glDisable(GL_TEXTURE_2D)
-        glColor4f(*color)
-        glBegin(GL_TRIANGLE_FAN)
-        glVertex2f(cx, cy)
-        for index in range(segments + 1):
-            angle = math.tau * index / segments
-            glVertex2f(cx + math.cos(angle) * radius,
-                       cy + math.sin(angle) * radius)
-        glEnd()
+        self.scene.gui.renderer.circle(cx, cy, radius, color, segments=segments)
 
     def _draw_ring(self, cx, cy, radius, color, segments=40):
-        glDisable(GL_TEXTURE_2D)
-        glLineWidth(max(1.0, radius * 0.055))
-        glColor4f(*color)
-        glBegin(GL_LINE_LOOP)
-        for index in range(segments):
-            angle = math.tau * index / segments
-            glVertex2f(cx + math.cos(angle) * radius,
-                       cy + math.sin(angle) * radius)
-        glEnd()
+        self.scene.gui.renderer.ring(
+            cx, cy, radius, color, thickness=max(1.0, radius * 0.055),
+        )
 
     # ------------------------------------------------------------------
     # State helpers

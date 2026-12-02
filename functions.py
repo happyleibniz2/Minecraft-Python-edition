@@ -11,31 +11,6 @@ from random import randint
 from OpenGL.GL import *
 from settings import *
 
-# Installs the pyglet 2.x fixed-function shims for Texture.blit and
-# TextLayout.draw.  Importing it here guarantees the shims exist before any
-# label or image is drawn, including direct Label.draw() calls.
-import game.graphics  # noqa: F401
-
-# Reusable pyglet.text.Label pairs keyed by the owning GL context. The label
-# pool exists to remove the hundreds of short-lived Label allocations that
-# drawInfoLabel used to make every frame from tooltips, F3, buttons, sliders
-# and slot counters.
-_INFO_LABEL_POOL = {}
-
-
-def _info_label_pool(gl, count):
-    pool = _INFO_LABEL_POOL.get(id(gl))
-    if pool is None:
-        pool = []
-        _INFO_LABEL_POOL[id(gl)] = pool
-    while len(pool) < count:
-        pool.append((
-            pyglet.text.Label("", font_name='Minecraft Rus', font_size=15),
-            pyglet.text.Label("", font_name='Minecraft Rus', font_size=15),
-        ))
-    return pool
-
-
 def load_textures(self):
     print("Loading textures...")
     t = self.texture
@@ -213,62 +188,24 @@ def _sync_info_label(target, text, size, x, y, anchor_x, anchor_y):
         target.anchor_y = anchor_y
 
 
-def drawInfoLabel(gl, text, xx=0, yy=0, style=None, size=15, anchor_x='left', anchor_y='baseline', opacity=1, rotate=0,
-                  label_color=(255, 255, 255), shadow_color=(56, 56, 56), scale=0, shadow=True):
-    if style is None:
-        style = []
-    lines = text.split("\n")
-    pool = _info_label_pool(gl, len(lines))
-    y = -21
-    ms = size / 6
-    alpha = round(opacity * 255)
-    shadow_rgba = (shadow_color[0], shadow_color[1], shadow_color[2], alpha)
-    label_rgba = (label_color[0], label_color[1], label_color[2], alpha)
+def drawInfoLabel(gl, text, xx=0, yy=0, style=None, size=15, anchor_x='left',
+                  anchor_y='baseline', opacity=1, rotate=0, label_color=None,
+                  shadow_color=None, scale=0, shadow=True):
+    """Queue legacy-positioned text through the native pyglet GUI batch.
 
-    for index, line in enumerate(lines):
-        shadow_lbl, lbl = pool[index]
-
-        ix = ms
-        iy = gl.HEIGHT + y + yy - ms
-        if xx:
-            ix = xx + ms
-        if yy:
-            iy = yy - ms
-
-        for target, tx, ty in ((shadow_lbl, ix, iy),
-                               (lbl, ix - ms, iy + ms)):
-            _sync_info_label(
-                target, line, size, tx, ty, anchor_x, anchor_y
-            )
-
-        style_key = (tuple(style), label_rgba, shadow_rgba)
-        if getattr(lbl, "_game_label_style", None) != style_key:
-            if not style:
-                lbl.set_style("background_color", (69, 69, 69, 100))
-            else:
-                for st in style:
-                    lbl.set_style(st[0], st[1])
-                    shadow_lbl.set_style(st[0], st[1])
-            lbl.set_style("color", label_rgba)
-            shadow_lbl.set_style("color", shadow_rgba)
-            lbl._game_label_style = style_key
-            shadow_lbl._game_label_style = style_key
-
-        glPushMatrix()
-        if rotate:
-            glRotatef(rotate, 0.0, 0.0, 1.0)
-        if scale:
-            glScalef(scale, scale, 0)
-        # game.graphics patches TextLayout.draw to copy the current
-        # projection/modelview into pyglet's window uniforms, so the label
-        # follows the rotation/scale above without a local sync here.
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST)
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST)
-        if shadow:
-            shadow_lbl.draw()
-            lbl.draw()
-        glPopMatrix()
-        y -= 21
+    ``xx``/``yy`` retain the original screen coordinates.  New widgets call
+    ``gl.gui.renderer.text`` directly and do not need this compatibility
+    helper.  Rotation is intentionally limited to image sprites in pyglet 2.x.
+    """
+    renderer = gl.gui.renderer
+    for index, line in enumerate(str(text).split("\n")):
+        x = xx if xx else 0
+        y = (yy if yy else gl.HEIGHT - 21) - index * 21
+        renderer.text(
+            line, x, y, size=size, color=label_color,
+            shadow_color=shadow_color, anchor_x=anchor_x, anchor_y=anchor_y,
+            opacity=opacity, shadow=shadow, scale=scale or 1.0,
+        )
 
 
 def getElpsTime():

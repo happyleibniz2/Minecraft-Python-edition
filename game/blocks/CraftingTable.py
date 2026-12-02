@@ -61,16 +61,6 @@ class CraftingTable:
                 x = 16
                 y += 36
 
-        for slot in self.window.cellPositions:
-            self.blocksLabel[slot] = pyglet.text.Label(
-                "0",
-                font_name='Minecraft Rus',
-                color=(255, 255, 255, 255),
-                font_size=10,
-                x=self.gl.WIDTH // 2,
-                y=60,
-            )
-
         self.window.show()
 
     @property
@@ -175,31 +165,30 @@ class CraftingTable:
                 continue
 
             xx, yy = position[0][0], position[0][1]
-            self.gl.inventory_textures[inv[0]].blit(
+            self.gl.gui.renderer.image(
+                self.gl.inventory_textures[inv[0]],
                 (self.gl.WIDTH // 2 - (win.width // 2)) + xx + 5,
                 (self.gl.HEIGHT // 2 + (win.height // 2)) - yy - 27,
+                layer=50,
             )
             if inv[1] > 1:
-                pyglet.text.Label(
+                self.gl.gui.renderer.text(
                     str(inv[1]),
-                    font_name='Minecraft Rus',
-                    color=(255, 255, 255, 255),
-                    font_size=10,
-                    x=(self.gl.WIDTH // 2 - (win.width // 2)) + xx + 15,
-                    y=(self.gl.HEIGHT // 2 + (win.height // 2)) - yy - 32,
-                ).draw()
+                    (self.gl.WIDTH // 2 - (win.width // 2)) + xx + 15,
+                    (self.gl.HEIGHT // 2 + (win.height // 2)) - yy - 32,
+                    size=10, layer=51, shadow=False,
+                )
 
         held = self.draggingItem
         if not is_empty(held) and held[0] in self.gl.inventory_textures:
             mp = list(mousePos)
             mp[0] -= 11
             mp[1] += 11
-            self.gl.inventory_textures[held[0]].blit(mp[0], self.gl.HEIGHT - mp[1])
-            pyglet.text.Label(
-                str(held[1]),
-                font_name='Minecraft Rus',
-                color=(255, 255, 255, 255),
-                font_size=10,
-                x=mp[0] + 11,
-                y=self.gl.HEIGHT - mp[1] - 5,
-            ).draw()
+            self.gl.gui.renderer.image(
+                self.gl.inventory_textures[held[0]], mp[0],
+                self.gl.HEIGHT - mp[1], layer=70,
+            )
+            self.gl.gui.renderer.text(
+                str(held[1]), mp[0] + 11, self.gl.HEIGHT - mp[1] - 5,
+                size=10, layer=71, shadow=False,
+            )

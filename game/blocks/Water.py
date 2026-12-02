@@ -20,15 +20,18 @@ class FluidState:
 
 
 class AnimatedTextureGroup(pyglet.graphics.TextureGroup):
+    # Tests replace this with a frozen clock so rendered frames are repeatable.
+    clock = staticmethod(time.perf_counter)
+
     def __init__(self, frames, frame_times):
         super().__init__(frames[0])
         self.frames = tuple(frames)
         self.frame_times = tuple(frame_times)
         self.total_time = sum(frame_times)
-        self.started_at = time.perf_counter()
+        self.started_at = self.clock()
 
     def set_state(self):
-        elapsed = (time.perf_counter() - self.started_at) % self.total_time
+        elapsed = (self.clock() - self.started_at) % self.total_time
         frame = self.frames[-1]
         for texture, duration in zip(self.frames, self.frame_times):
             if elapsed < duration:

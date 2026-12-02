@@ -25,7 +25,7 @@ import numpy as np
 import pyglet
 pyglet.options['shadow_window'] = False
 from OpenGL.GL import *
-from OpenGL.GL.shaders import compileProgram, compileShader
+from game.shader_utils import compile_shader_program
 
 import settings
 
@@ -505,6 +505,19 @@ class Clouds:
         self.volume_quality = self._resolve_quality()
         self._initialize_volume_shader()
 
+    def close(self):
+        """Release GPU resources when replacing a scene or ending a test."""
+        if self.volume_vbo:
+            glDeleteBuffers(1, [self.volume_vbo])
+        if self.volume_vao:
+            glDeleteVertexArrays(1, [self.volume_vao])
+        if self.volume_shader:
+            glDeleteProgram(self.volume_shader)
+        self.volume_vbo = 0
+        self.volume_vao = 0
+        self.volume_shader = 0
+        self.volume_uniforms = {}
+
     def _resolve_quality(self):
         quality = str(getattr(settings, "CLOUD_QUALITY", "ULTRA")).upper()
         return self.QUALITY_LEVELS.get(quality, 3)
@@ -698,10 +711,7 @@ class Clouds:
 
     def _initialize_volume_shader(self):
         try:
-            shader = compileProgram(
-                compileShader(CLOUD_VERTEX_SHADER, GL_VERTEX_SHADER),
-                compileShader(CLOUD_FRAGMENT_SHADER, GL_FRAGMENT_SHADER),
-            )
+            shader = compile_shader_program(CLOUD_VERTEX_SHADER, CLOUD_FRAGMENT_SHADER)
             names = (
                 "cameraPosition", "cameraForward", "cameraRight", "cameraUp",
                 "sunDirection", "sunColor", "skyColor", "horizonColor",

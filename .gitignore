@@ -5,4 +5,7 @@
 ```
 /logs
 *.pyc
-__pycache__
+__pycache__/
+.pytest_cache/
+.test_deps/
+test_output/

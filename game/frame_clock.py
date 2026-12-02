@@ -1,8 +1,7 @@
 """Monotonic frame limiter and FPS counter.
 
-This replaces ``pygame.time.Clock``.  The game uses a variable timestep and
-only calls ``tick(MAX_FPS)`` to cap the frame rate and ``get_fps()`` for the
-window caption, so the same public surface is preserved:
+The game uses a variable timestep and calls ``tick(MAX_FPS)`` to cap the
+frame rate and ``get_fps()`` for the window caption:
 
 ``tick(fps)``
     Sleep just enough to keep the frame time at or above ``1 / fps`` and

@@ -17,13 +17,13 @@ def main():
     import psutil
     if str(platform.system()) == "Linux" or str(platform.system()) == "Windows":
         try:
-            _a_ = subprocess.check_output(['pip', 'install', 'pyglet==2.1.19', 'numpy', 'pyopengl==3.1.5'])
+            _a_ = subprocess.check_output(['pip', 'install', 'pyglet==2.1.19', 'numpy', 'PyOpenGL>=3.1.7,<4'])
             if 'Requirement already satisfied: pyglet==2.1.19 in ' in str(_a_):
                 print("You have already installed pyglet.")
             if 'Requirement already satisfied: numpy' in str(_a_):
                 print("You have already installed numpy.")
-            if 'Requirement already satisfied: pyopengl' in str(_a_):
-                print("You have already installed pyopengl==3.1.5.")
+            if 'Requirement already satisfied: pyopengl' in str(_a_).lower():
+                print("You have already installed PyOpenGL>=3.1.7,<4.")
         except subprocess.CalledProcessError as e:
             print("Python.output.module.subprocess.CalledProcessError:")
             traceback.print_stack()

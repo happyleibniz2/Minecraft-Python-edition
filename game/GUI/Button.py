@@ -1,5 +1,4 @@
-from functions import *
-from settings import *
+"""Pyglet 2.x push button. Coordinates retain the game's top-left origin."""
 
 
 class Button:
@@ -12,36 +11,24 @@ class Button:
         self.text_x = text_x
         self.button_hovered = button_hovered
         self.button_ = button
-        if not button:
-            self.button = gl.gui.GUI_TEXTURES["button_bg"]
-        else:
-            self.button = button
-        if not button_hovered:
-            self.button_h = self.gl.gui.GUI_TEXTURES["button_bg_hover"]
-        else:
-            self.button_h = button_hovered
+        self.button = button or gl.gui.GUI_TEXTURES["button_bg"]
+        self.button_h = button_hovered or gl.gui.GUI_TEXTURES["button_bg_hover"]
 
     def setEvent(self, event):
         self.event = event
 
     def update(self, mp, mc):
-        if not self.button_:
-            self.button = self.gl.gui.GUI_TEXTURES["button_bg"]
-        else:
-            self.button = self.button_
-        if checkHover(self.x, self.y,
-                      self.button.width, self.button.height,
-                      mp[0], mp[1]):
-            self.button = self.button_h
-            if mc == 1:
-                self.gl.sound.playGuiSound("click")
-                if self.event:
-                    self.event()
-
-        self.button.blit(self.x, self.gl.HEIGHT - self.y - self.button.height)
-        if not self.text_x:
-            drawInfoLabel(self.gl, self.text, xx=self.gl.WIDTH // 2, yy=self.gl.HEIGHT - self.y - 25, style=[('', '')],
-                          size=12, anchor_x='center')
-        else:
-            drawInfoLabel(self.gl, self.text, xx=self.text_x, yy=self.gl.HEIGHT - self.y - 25, style=[('', '')],
-                          size=12, anchor_x='center')
+        hovered = (self.x < mp[0] < self.x + self.button.width
+                   and self.y < mp[1] < self.y + self.button.height)
+        image = self.button_h if hovered else (self.button_ or self.gl.gui.GUI_TEXTURES["button_bg"])
+        if hovered and mc == 1:
+            self.gl.sound.playGuiSound("click")
+            if self.event:
+                self.event()
+        screen_y = self.gl.HEIGHT - self.y - image.height
+        self.gl.gui.renderer.image(image, self.x, screen_y, layer=10)
+        text_x = self.text_x if self.text_x is not None else self.x + image.width / 2
+        self.gl.gui.renderer.text(
+            self.text, text_x, screen_y + image.height / 2 - 7,
+            size=12, anchor_x="center", layer=20,
+        )

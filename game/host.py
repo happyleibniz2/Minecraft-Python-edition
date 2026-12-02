@@ -9,10 +9,9 @@ rendering, and calls:
     ... update game ...
     host.flip()   # swap buffers
 
-The host maintains the polled input state that the game previously read from
-``pygame.key.get_pressed()`` and ``pygame.mouse.get_pressed()``.  Mouse
-coordinates are exposed in pygame's top-left, y-down convention; motion
-deltas are exposed in pygame's ``event.rel`` convention (positive y = down).
+The host maintains polled pyglet keyboard/mouse state.  Mouse coordinates
+use the game's top-left, y-down convention; relative vertical motion is
+normalized to positive-y-down before it reaches the player controller.
 """
 
 import logging
@@ -29,8 +28,8 @@ from pyglet.gl import Config, ConfigException
 from pyglet.window import NoSuchConfigException, Window, mouse
 
 
-# pyglet uses LEFT=1, MIDDLE=2, RIGHT=4.  The game's original pygame handlers
-# used 1/2/3 for left/middle/right and 4/5 for the wheel.
+# pyglet uses LEFT=1, MIDDLE=2, RIGHT=4.  Game actions use the stable
+# 1/2/3 left/middle/right numbering and 4/5 for wheel directions.
 _BUTTON_TO_GAME = {
     mouse.LEFT: 1,
     mouse.MIDDLE: 2,
@@ -48,8 +47,11 @@ _BUTTON_TO_INDEX = {
 class PygletHost:
     """Owns one pyglet window and forwards normalized events to the game."""
 
-    def __init__(self, width, height, caption="", vsync=True, resizable=True):
+    def __init__(self, width, height, caption="", vsync=True, resizable=True,
+                 headless=False):
         self.closed = False
+        self.headless = bool(headless)
+        self.before_flip = None
         self.focused = True
         self.keys_down = set()
         self.modifiers = 0
@@ -66,7 +68,7 @@ class PygletHost:
         self._scroll_accum = 0.0
 
         self.window = self._create_window(
-            int(width), int(height), caption, vsync, resizable
+            int(width), int(height), caption, vsync, resizable, self.headless
         )
         self.msaa_samples = self._sample_count(self.window.config)
         self.window.push_handlers(self)
@@ -85,9 +87,8 @@ class PygletHost:
         return 0
 
     @staticmethod
-    def _create_window(width, height, caption, vsync, resizable):
-        # Match the old pygame request: double buffer, 24-bit depth, 4x MSAA,
-        # vsync, resizable.
+    def _create_window(width, height, caption, vsync, resizable, headless=False):
+        # Request double buffering, 24-bit depth, 4x MSAA, vsync and resizing.
         #
         # A template Config with no major/minor version is matched against the
         # platform's pixel formats.  With the shadow window disabled the first
@@ -112,6 +113,7 @@ class PygletHost:
                 resizable=resizable,
                 vsync=vsync,
                 config=msaa_config,
+                visible=not headless,
             )
         except (NoSuchConfigException, ConfigException):
             logging.warning(
@@ -125,6 +127,7 @@ class PygletHost:
                 resizable=resizable,
                 vsync=vsync,
                 config=fallback,
+                visible=not headless,
             )
 
     # ------------------------------------------------------------------
@@ -149,6 +152,8 @@ class PygletHost:
 
     def flip(self):
         if self.window is not None:
+            if self.before_flip is not None:
+                self.before_flip()
             self.window.flip()
 
     def close(self):
@@ -228,9 +233,8 @@ class PygletHost:
     def dispatch_synthetic_key(self, symbol, pressed):
         """Notify event listeners without changing the polled key state.
 
-        TouchControls uses this for its W/A/S/D/Space transitions.  The old
-        ``pygame.event.post`` path also left ``pygame.key.get_pressed()``
-        unchanged, so Player must keep reading TouchInputState instead.
+        TouchControls uses this for its W/A/S/D/Space transitions.  Synthetic
+        events do not change polled key state, so Player reads TouchInputState.
         """
         if self.event_handler is None:
             return
@@ -298,7 +302,7 @@ class PygletHost:
                 x, self.height - y, self.mouse_buttons[0]
             )
         if self.event_handler is not None:
-            # pyglet's y axis points up; pygame's event.rel.y points down.
+            # Convert pyglet's y-up motion to the controller's y-down delta.
             self.event_handler.on_mouse_motion(x, y, dx, -dy)
 
     def on_mouse_drag(self, x, y, dx, dy, buttons, modifiers):
@@ -344,7 +348,7 @@ class PygletHost:
         self._update_mouse_pos(x, y)
         # pyglet reports whole wheel notches as +/-1.  Trackpads may report
         # fractions; accumulate them so the hotbar still advances one slot per
-        # physical notch, matching pygame's discrete wheel buttons 4/5.
+        # physical notch, producing the game's discrete wheel actions 4/5.
         self._scroll_accum += scroll_y
         while abs(self._scroll_accum) >= 1.0:
             step = 1.0 if self._scroll_accum > 0 else -1.0

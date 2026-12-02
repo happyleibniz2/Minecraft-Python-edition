@@ -1,5 +1,4 @@
-from functions import *
-from settings import *
+"""Mouse-driven pyglet 2.x slider widget."""
 
 
 class Sliderbox:
@@ -12,7 +11,6 @@ class Sliderbox:
         self.event = None
         self.val = 100
         self.lastButtonClicked = False
-
         self.bg = gl.gui.GUI_TEXTURES["edit_bg"]
         self.slider = gl.gui.GUI_TEXTURES["slider"]
 
@@ -20,31 +18,25 @@ class Sliderbox:
         self.event = event
 
     def update(self, mp):
-        pos = (self.bg.width / self.maxval) * self.val
-        if pos > self.bg.width - self.slider.width:
-            pos = self.bg.width - self.slider.width
-        self.slider.x = self.x + pos
-
         host = getattr(self.gl, "host", None)
         left_down = bool(host is not None and host.mouse_buttons[0])
-
-        if checkHover(self.x, self.y,
-                      self.bg.width, self.bg.height,
-                      mp[0], mp[1]):
-            if left_down:
-                self.val = round((mp[0] - self.x) * self.maxval / self.bg.width)
-                pos = mp[0]
-                if pos > self.x + self.bg.width - self.slider.width:
-                    pos = self.x + self.bg.width - self.slider.width
-                self.slider.x = pos
-                self.lastButtonClicked = True
+        hovered = (self.x < mp[0] < self.x + self.bg.width
+                   and self.y < mp[1] < self.y + self.bg.height)
+        if hovered and left_down:
+            ratio = max(0.0, min(1.0, (mp[0] - self.x) / self.bg.width))
+            self.val = round(ratio * self.maxval)
+            self.lastButtonClicked = True
         if self.lastButtonClicked and not left_down:
             self.gl.sound.playGuiSound("click")
-            if self.event is not None:
+            if self.event:
                 self.event(self.val)
             self.lastButtonClicked = False
 
-        self.bg.blit(self.x, self.gl.HEIGHT - self.y - self.bg.height)
-        self.slider.blit(self.slider.x, self.gl.HEIGHT - self.y - self.bg.height)
-        drawInfoLabel(self.gl, self.text, xx=self.x, yy=self.gl.HEIGHT - self.y + 15, style=[('', '')],
-                      size=12)
+        travel = max(0, self.bg.width - self.slider.width)
+        slider_x = self.x + travel * self.val / self.maxval
+        screen_y = self.gl.HEIGHT - self.y - self.bg.height
+        self.gl.gui.renderer.image(self.bg, self.x, screen_y, layer=10)
+        self.gl.gui.renderer.image(self.slider, slider_x, screen_y, layer=11)
+        self.gl.gui.renderer.text(
+            self.text, self.x, screen_y + self.bg.height + 15, size=12, layer=20,
+        )

@@ -75,6 +75,9 @@ class Scene:
         previous_light = getattr(self, "light", None)
         if previous_light is not None:
             previous_light.close()
+        previous_clouds = getattr(self, "clouds", None)
+        if previous_clouds is not None and hasattr(previous_clouds, "close"):
+            previous_clouds.close()
         self.entity.clear()
         self._entity_occlusion.clear()
         self._occlusion_cursor = 0

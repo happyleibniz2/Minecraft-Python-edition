@@ -5,7 +5,7 @@ import math
 import numpy as np
 from OpenGL.GL import *
 from OpenGL.GLU import gluLookAt
-from OpenGL.GL.shaders import compileProgram, compileShader
+from game.shader_utils import compile_shader_program
 import settings
 
 
@@ -212,10 +212,7 @@ class Light:
         if self.shader is not None:
             return self.shader != 0
         try:
-            self.shader = compileProgram(
-                compileShader(VERTEX_SHADER, GL_VERTEX_SHADER),
-                compileShader(FRAGMENT_SHADER, GL_FRAGMENT_SHADER),
-            )
+            self.shader = compile_shader_program(VERTEX_SHADER, FRAGMENT_SHADER)
             self.sky_uniform = glGetUniformLocation(self.shader, "skyLight")
             self.texture_uniform = glGetUniformLocation(self.shader, "texture0")
             self.fog_color_uniform = glGetUniformLocation(self.shader, "fogColor")

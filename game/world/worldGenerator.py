@@ -155,9 +155,12 @@ class worldGenerator:
     # Fast / parallel generation
     # ------------------------------------------------------------------
     def _configure_fastgen(self):
-        """Point the shared vectorised generator at this world's seed."""
-        if self._fast_configured:
-            return
+        """Point the shared vectorised generator at this world's seed.
+
+        The worker module is process-global, so another world may have used it
+        since this generator's previous call.  Always reinstall this world's
+        configuration instead of treating a local boolean as global proof.
+        """
         gen_worker.configure(
             self.seed, self._noise_offsets, CHUNK_SIZE,
             self.MIN_Y, self.MAX_Y, self.SEA_LEVEL,

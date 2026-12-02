@@ -9,6 +9,7 @@
 These are source-level invariants, so they are checked by scanning the tree.
 """
 
+import ast
 import os
 import re
 import sys
@@ -19,6 +20,7 @@ from game.sound.Sound import Sound
 
 # Assembled at runtime so this very file cannot match its own scan.
 MEDIA_MODULE = "pyglet" + ".media"
+PYGAME_MODULE = "py" + "game"
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 _IMPORT_RE = re.compile(r"^\s*(?:import\s+pyglet(?:\.|$)|from\s+pyglet)")
@@ -26,7 +28,7 @@ _BARE_IMPORT_RE = re.compile(r"^\s*import\s+pyglet\s*$")
 _MEDIA_RE = re.compile(
     r"import\s+{0}\b|from\s+{0}\b|{0}\.".format(re.escape(MEDIA_MODULE))
 )
-_GUARD_RE = re.compile(r"pyglet\.options\['shadow_window'\]\s*=\s*False")
+_GUARD_RE = re.compile(r"pyglet\.options\[(?:'shadow_window'|\"shadow_window\")\]\s*=\s*False")
 
 
 def _python_files():
@@ -34,7 +36,7 @@ def _python_files():
         dirs[:] = [
             d for d in dirs
             if d not in ("__pycache__", "sounds", "textures", "gui", "assets",
-                         "logs", "saves")
+                         "logs", "saves", ".test_deps", "test_output", ".pytest_cache")
         ]
         for name in sorted(files):
             if name.endswith(".py"):
@@ -95,6 +97,27 @@ class NoAudioTests(unittest.TestCase):
         self.assertIsNone(sound.playSound("damage", 1.0))
         self.assertIsNone(sound.playMusic())
         self.assertIsNone(sound.shutdown())
+
+
+class RemovedFrameworkTests(unittest.TestCase):
+    def test_no_python_module_imports_the_removed_framework(self):
+        offenders = []
+        for path in _python_files():
+            with open(path, "r", encoding="utf-8", errors="replace") as handle:
+                try:
+                    tree = ast.parse(handle.read(), filename=path)
+                except SyntaxError:
+                    continue
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    names = [alias.name for alias in node.names]
+                elif isinstance(node, ast.ImportFrom):
+                    names = [node.module or ""]
+                else:
+                    continue
+                if any(name.split(".")[0] == PYGAME_MODULE for name in names):
+                    offenders.append(f"{path}:{node.lineno}")
+        self.assertEqual(offenders, [])
 
 
 class ShadowWindowGuardTests(unittest.TestCase):

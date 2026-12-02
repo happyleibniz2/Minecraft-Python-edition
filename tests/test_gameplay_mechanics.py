@@ -1,0 +1,143 @@
+"""Headless mechanics tests independent of rendering and audio."""
+
+import unittest
+from types import SimpleNamespace
+
+import pyglet
+pyglet.options["shadow_window"] = False
+from pyglet.window import key
+
+from game.entity.Inventory import Inventory
+from game.entity.Player import Player
+from game.blocks.Cube import Cube
+
+
+class FakeCubes:
+    def __init__(self):
+        self.cubes = {}
+        self.collidable = {}
+        self.fluids = {}
+        self.hit = (None, None)
+
+    def hitTest(self, *_args, **_kwargs):
+        return self.hit
+
+    def get_water_current(self, _position):
+        return 0.0, 0.0
+
+    def add(self, position, name, now=False):
+        if position in self.cubes:
+            return False
+        cube = Cube(name, position, (), "solid")
+        self.cubes[position] = cube
+        self.collidable[position] = cube
+        return True
+
+
+def make_inventory():
+    inventory = Inventory.__new__(Inventory)
+    inventory.inventory = {slot: ["", 0] for slot in range(42)}
+    inventory.activeInventory = 0
+    inventory.durability = {}
+    inventory.draggingItem = []
+    return inventory
+
+
+def make_player():
+    scene = SimpleNamespace()
+    scene.allowEvents = {"movePlayer": True, "collisions": True, "showCrosshair": True}
+    scene.host = SimpleNamespace(keys_down=set())
+    scene.cubes = FakeCubes()
+    scene.fov = 100
+    scene.gui = SimpleNamespace(showText=lambda _text: None, hideText=lambda: None)
+    scene.blockSound = SimpleNamespace(
+        playStepSound=lambda *args, **kwargs: None,
+        playBlockSound=lambda *args, **kwargs: None,
+        damageByBlock=lambda *args, **kwargs: None,
+    )
+    scene.particles = SimpleNamespace(addParticle=lambda *args, **kwargs: None)
+    scene.droppedBlock = SimpleNamespace(addBlock=lambda *args, **kwargs: None)
+    scene.destroy = SimpleNamespace(destroyStage=-1, destroy=lambda *args: None)
+    scene.deathScreen = lambda: None
+    scene.block = {"stone": ()}
+    scene.spawn_egg_items = {}
+    player = Player(gl=scene)
+    player.position = [0, 65.12, 0]
+    player.lastPlayerPosOnGround = list(player.position)
+    player.hp = 20
+    player.spawn_protection = 0
+    player.inventory = make_inventory()
+    ground = Cube("stone", (0, 63, 0), (), "solid")
+    scene.cubes.cubes[(0, 63, 0)] = ground
+    scene.cubes.collidable[(0, 63, 0)] = ground
+    return player
+
+
+class GameplayMechanicsTests(unittest.TestCase):
+    def test_keyboard_movement_jump_and_pitch_clamp(self):
+        player = make_player()
+        start_z = player.position[2]
+        player.gl.host.keys_down.add(key.W)
+        player.updatePosition(1 / 60)
+        self.assertLess(player.position[2], start_z)
+        player.gl.host.keys_down.clear()
+        player.dy = 0
+        player.bInAir = False
+        player.jump()
+        self.assertEqual(player.dy, player.JUMP_VELOCITY)
+        player.look(10, 500)
+        self.assertEqual(player.rotation[0], 90)
+        player.look(0, -1000)
+        self.assertEqual(player.rotation[0], -90)
+
+    def test_solid_collision_and_fall_damage(self):
+        player = make_player()
+        player.position = [0, 70.12, 0]
+        resolved = player.collide([0, 60.0, 0])
+        self.assertEqual(resolved, (0, 65.12, 0))
+        self.assertEqual(player.fall_damage(3), 0)
+        self.assertEqual(player.fall_damage(4), 1)
+        self.assertEqual(player.fall_damage(7.2), 5)
+
+    def test_damage_cooldown_and_stack_crafting(self):
+        player = make_player()
+        self.assertTrue(player.hurt(4))
+        self.assertEqual(player.hp, 16)
+        self.assertFalse(player.hurt(4))
+        self.assertTrue(player.hurt(5))
+        self.assertEqual(player.hp, 15)
+
+        inventory = player.inventory
+        self.assertEqual(inventory.addBlock("log_oak", 65), 0)
+        self.assertEqual(inventory.inventory[0], ["log_oak", 64])
+        self.assertEqual(inventory.inventory[1], ["log_oak", 1])
+        inventory.inventory[37] = ["log_oak", 1]
+        inventory.refreshCraftingResult()
+        self.assertEqual(inventory.inventory[41], ["planks_oak", 4])
+        inventory.windowClickEvent((True, False, False), 41)
+        self.assertEqual(inventory.draggingItem, ["planks_oak", 4])
+        self.assertEqual(inventory.inventory[37], ["", 0])
+
+    def test_mining_placement_and_item_drop(self):
+        player = make_player()
+        target = (0, 64, -2)
+        placement = (0, 64, -3)
+        player.gl.cubes.cubes[target] = Cube("stone", target, (), "solid")
+        player.gl.cubes.hit = (target, placement)
+        player.mouseEvent(1, 0.1)
+        self.assertEqual(player.hand_swing, 1.0)
+
+        player.inventory.inventory[0] = ["stone", 2]
+        player.mouseEvent(3, 0.1)
+        self.assertIn(placement, player.gl.cubes.cubes)
+        self.assertEqual(player.inventory.inventory[0], ["stone", 1])
+
+        dropped = []
+        player.gl.droppedBlock.addBlock = lambda *args, **kwargs: dropped.append((args, kwargs))
+        self.assertTrue(player.dropSelectedItem(drop_stack=False))
+        self.assertEqual(player.inventory.inventory[0], ["", 0])
+        self.assertEqual(dropped[0][1]["count"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

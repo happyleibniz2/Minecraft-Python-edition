@@ -414,31 +414,19 @@ class Player:
         swing = math.sin((1.0 - self.hand_swing) * math.pi) if self.hand_swing > 0 else 0.0
         bob = self.cameraShake[0] * 35
 
-        glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_COLOR_BUFFER_BIT)
-        glPushMatrix()
-        try:
-            glEnable(GL_BLEND)
-            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
-            glTranslatef(self.gl.WIDTH - 74 + swing * 18, 42 - swing * 28 + bob, 0)
-            glRotatef(-24 - swing * 32, 0, 0, 1)
-            glColor4f(1, 1, 1, 1)
-
-            image = self.gl.inventory_textures.get(name)
-            if image is not None:
-                image.blit(-48, -20, width=96, height=96)
-            else:
-                # Empty-hand fallback; no player-arm texture exists yet.
-                glDisable(GL_TEXTURE_2D)
-                glColor4f(0.72, 0.47, 0.30, 1)
-                glBegin(GL_QUADS)
-                glVertex2f(-18, -55)
-                glVertex2f(30, -55)
-                glVertex2f(24, 45)
-                glVertex2f(-8, 38)
-                glEnd()
-        finally:
-            glPopMatrix()
-            glPopAttrib()
+        origin_x = self.gl.WIDTH - 74 + swing * 18
+        origin_y = 42 - swing * 28 + bob
+        image = self.gl.inventory_textures.get(name)
+        if image is not None:
+            self.gl.gui.renderer.image(
+                image, origin_x - 48, origin_y - 20, width=96, height=96,
+                layer=20, rotation=-24 - swing * 32,
+            )
+        else:
+            self.gl.gui.renderer.rect(
+                origin_x - 18, origin_y - 55, 48, 100,
+                color=(184, 120, 76, 255), layer=20,
+            )
 
     def _has_support(self, x, y, z):
         standing_offset = self.FEET_OFFSET + 0.5

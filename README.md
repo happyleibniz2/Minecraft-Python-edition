@@ -194,20 +194,27 @@ The project is actively being optimized, with a focus on:
 - Entity rendering
 - Frame-rate consistency
 
-# REQUIREMENTS:
+The automated headless suite renders 100 frames per renderer and asserts an
+average frame time below 33 ms.
 
-```pyopengl==3.1.5```
+## 🎨 Interface
 
-```pyglet==2.1.19```
+The GUI is implemented with native pyglet 2.x batches, sprites, labels, and
+shapes; it does not use a pygame-style drawing layer. Three styles are
+available and can be switched at runtime without restarting the game:
 
-```numpy>=1.22```
+| Style | Description |
+| --- | --- |
+| `original` | Default look matching the original game assets |
+| `dark` | Dark neutral panels and subdued text |
+| `contrast` | High-contrast panels and bright borders |
 
 ## 🚀 Installation
 
 ### Requirements
 
-* Python 3.8–3.12 recommended (This game is developed in python 3.12)
-* Windows 10+ 
+* Python 3.8–3.12 recommended (This game is developed in Python 3.12)
+* Windows 10+ (the headless tests use an invisible WGL context)
 * OpenGL-compatible graphics hardware
 
 Install the required Python packages:
@@ -219,7 +226,7 @@ pip install -r requirements.txt
 Or install them manually:
 
 ```bash
-pip install pyopengl==3.1.5 pyglet==2.1.19 "numpy>=1.22"
+pip install "PyOpenGL>=3.1.7,<4" pyglet==2.1.19 "numpy>=1.22"
 ```
 
 ### Running the Game
@@ -237,7 +244,37 @@ Then start the game:
 python start.py
 ```
 
+Set `MINECRAFT_HEADLESS=1` to run the game logic with an invisible window and
+no audio initialization (useful for automation and CI).
+
 Do not use the included `run.bat` on Windows.
+
+## 🧪 Automated Tests
+
+Install the test dependencies:
+
+```bash
+pip install -r requirements-test.txt
+```
+
+Run the suite with pytest:
+
+```bash
+python -m pytest tests/ -v
+```
+
+Or run the standalone runner, which writes all output to
+`test_output/test_log.txt`:
+
+```bash
+python tests/run_all.py
+```
+
+The headless tests never create a visible window and never initialize audio.
+They cover GUI smoke/screenshots/style switching, widget and modal state,
+shader compile/link/GL-error checks, generated-world terrain and lighting,
+gameplay mechanics, and 100-frame performance. Screenshots and logs are saved
+under `test_output/`.
 
 ---
 

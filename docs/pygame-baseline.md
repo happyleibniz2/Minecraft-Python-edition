@@ -1,13 +1,20 @@
-# pygame baseline
+# pygame baseline (historical)
+
+> **Historical document — superseded.** This file records the pre-migration
+> `pygame` behavior used as a reference. The migration is complete and the
+> runtime no longer imports `pygame`. Subsequent headless verification covers
+> shaders, generated-world rendering, GUI styles, gameplay mechanics and
+> 100-frame performance; see [`README.md`](../README.md) and
+> `test_output/test_log.txt`.
 
 This file records the behavior of the game before the window/input/event/clock
 host was migrated from `pygame` to `pyglet`.
 
 > **Safety note:** the baseline run below was started before the operator's
 > instruction "do not create any window or make any sound". The run was closed
-> as soon as that instruction was received. No further game launches were made.
-> Runtime verification of the migrated build is therefore **not performed** in
-> this session; the migration is code-complete but runtime-unverified.
+> as soon as that instruction was received. No further game launches were made
+> during that baseline session. The later migrated build was verified with an
+> invisible WGL context and audio disabled, as described in the banner above.
 
 ## Launch
 

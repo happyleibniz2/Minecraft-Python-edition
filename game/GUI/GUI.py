@@ -1,70 +1,118 @@
-import logging
+"""Native pyglet 2.x GUI owner and texture registry."""
+
 import time
 
-# Must run before pyglet.text/pyglet.font are imported: pyglet 2.x otherwise
-# creates a hidden 1x1 shadow window and a second GL context, and the game
-# must own exactly one window/context.
 import pyglet
-pyglet.options['shadow_window'] = False
-from settings import *
+pyglet.options["shadow_window"] = False
+
+import settings  # Registers the configured Minecraft font with pyglet.
+from game.GUI.renderer import UIRenderer
+from game.GUI.styles import STYLES
 
 
 class GUI:
     def __init__(self, gl):
-        print("Init GUI class...")
-
         self.GUI_TEXTURES = {}
         self.shows = {}
         self.gl = gl
-
+        self.renderer = UIRenderer(gl)
         self.lopacity = 0
         self.tooltip_until = 0.0
-        self.shadow_lbl = pyglet.text.Label("",
-                                            font_name='Minecraft Rus',
-                                            color=(56, 56, 56, self.lopacity),
-                                            font_size=12,
-                                            x=self.gl.WIDTH // 2, y=90, anchor_x='center')
-        self.lbl = pyglet.text.Label("",
-                                     font_name='Minecraft Rus',
-                                     color=(255, 255, 255, self.lopacity),
-                                     font_size=12,
-                                     x=self.gl.WIDTH // 2 - 2, y=90 + 2, anchor_x='center')
-        logging.debug("GUI labels initialized")
+        self.tooltip_text = ""
+
+    def loadTextures(self):
+        """Load GUI assets once; widgets only reference these shared images."""
+        names = {
+            "crafting_table": "gui/crafting_table.png",
+            "inventory_window": "gui/inventory_window.png",
+            "crosshair": "gui/crosshair.png",
+            "inventory": "gui/inventory.png",
+            "sel_inventory": "gui/sel_inventory.png",
+            "fullheart": "gui/fullheart.png",
+            "halfheart": "gui/halfheart.png",
+            "heartbg": "gui/heartbg.png",
+            "game_logo": "gui/game_logo.png",
+            "button_bg": "gui/gui_elements/button_bg.png",
+            "button_bg_half": "gui/gui_elements/button_bg_half.png",
+            "button_bg_hover": "gui/gui_elements/button_bg_hover.png",
+            "button_bg_hover_half": "gui/gui_elements/button_bg_hover_half.png",
+            "edit_bg": "gui/gui_elements/edit_bg.png",
+            "options_background": "gui/gui_elements/options_background.png",
+            "black": "gui/gui_elements/black.png",
+            "red": "gui/gui_elements/red.png",
+            "selected": "gui/gui_elements/selected.png",
+            "slider": "gui/gui_elements/slider.png",
+            "language": "gui/language_h.png",
+            "language_hover": "gui/language_nh.png",
+            "zentra": "gui/Zentra.png",
+        }
+        self.GUI_TEXTURES = {
+            name: pyglet.resource.image(path) for name, path in names.items()
+        }
+        doubled = (
+            "crafting_table", "inventory_window", "inventory", "sel_inventory",
+            "fullheart", "halfheart", "heartbg", "button_bg", "button_bg_hover",
+            "edit_bg", "selected", "slider", "language", "language_hover",
+            "button_bg_half", "button_bg_hover_half",
+        )
+        for image in self.GUI_TEXTURES.values():
+            if not hasattr(image, "_gui_source_size"):
+                image._gui_source_size = (image.width, image.height)
+        for name in doubled:
+            image = self.GUI_TEXTURES[name]
+            source_width, source_height = image._gui_source_size
+            image.width = source_width * 2
+            image.height = source_height * 2
+        for name in ("options_background", "black", "red"):
+            image = self.GUI_TEXTURES[name]
+            source_width, source_height = image._gui_source_size
+            image.width = source_width * 6
+            image.height = source_height * 6
+        logo = self.GUI_TEXTURES["game_logo"]
+        logo.width = logo._gui_source_size[0] / 2
+        logo.height = logo._gui_source_size[1] / 2
+        self.GUI_TEXTURES["zentra"].width = 96
+        self.GUI_TEXTURES["zentra"].height = 96
+        self.addGuiElement("crosshair", (self.gl.WIDTH // 2 - 9, self.gl.HEIGHT // 2 - 9))
+        return self.GUI_TEXTURES
+
+    def set_style(self, style):
+        return self.renderer.set_style(style)
+
+    def cycle_style(self):
+        names = tuple(STYLES)
+        return self.set_style(names[(names.index(self.renderer.style.name) + 1) % len(names)])
+
+    def drawImage(self, image, x, y, width=None, height=None, layer=10, **kwargs):
+        return self.renderer.image(image, x, y, width, height, layer, **kwargs)
 
     def showText(self, text):
-        self.lbl.text = text
-        self.shadow_lbl.text = text
+        self.tooltip_text = str(text)
         self.lopacity = 255
         self.tooltip_until = time.monotonic() + 2.0
 
     def hideText(self):
         self.tooltip_until = 0.0
         self.lopacity = 0
-        self.lbl.text = ""
-        self.shadow_lbl.text = ""
+        self.tooltip_text = ""
 
     def update(self):
-        self.shadow_lbl.x = self.gl.WIDTH // 2 + 2
-        self.lbl.x = self.gl.WIDTH // 2
         remaining = self.tooltip_until - time.monotonic()
-        if remaining > 0 and self.lbl.text:
+        if remaining > 0 and self.tooltip_text:
             self.lopacity = min(255, round(remaining / 0.5 * 255))
-            self.shadow_lbl.set_style("color", (56, 56, 56, self.lopacity))
-            self.shadow_lbl.draw()
-            self.lbl.set_style("color", (255, 255, 255, self.lopacity))
-            self.lbl.draw()
+            self.renderer.text(
+                self.tooltip_text, self.gl.WIDTH // 2, 92, size=12,
+                anchor_x="center", opacity=self.lopacity / 255, layer=60,
+            )
         elif self.lopacity:
             self.hideText()
 
         for texture, position in self.shows.values():
             x, y = position
-            # Hidden elements (e.g. the crosshair parked at -100,-100 while a
-            # modal window is open) used to issue an off-screen quad every
-            # frame.  Skip them entirely instead.
             if (x + texture.width <= 0 or y + texture.height <= 0
                     or x >= self.gl.WIDTH or y >= self.gl.HEIGHT):
                 continue
-            texture.blit(x, y)
+            self.renderer.image(texture, x, y, layer=30)
 
     def addGuiElement(self, image, pos):
         self.shows[image] = [self.GUI_TEXTURES[image], pos]
