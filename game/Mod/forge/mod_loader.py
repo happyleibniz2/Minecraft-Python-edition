@@ -189,8 +189,6 @@ class ForgeAPI:
 
         base_path = os.path.join("textures", "items", "spawn_egg.png")
         overlay_path = os.path.join("textures", "items", "spawn_egg_overlay.png")
-        if not os.path.isfile(base_path):
-            raise FileNotFoundError(f"Missing spawn egg base texture: {base_path}")
 
         def unpack(color):
             return ((color >> 16) & 0xFF, (color >> 8) & 0xFF, color & 0xFF)
@@ -230,12 +228,19 @@ class ForgeAPI:
                     out[target:target + 4] = bytes((r, g, b, a))
             return bytes(out)
 
-        width, height, base_rows = load_rgba(base_path)
-        overlay_rows = None
-        if os.path.isfile(overlay_path):
-            overlay_width, overlay_height, overlay_rows = load_rgba(overlay_path)
-            if (overlay_width, overlay_height) != (width, height):
-                overlay_rows = None
+        layers = self.loader._spawn_egg_layers
+        if layers is None:
+            if not os.path.isfile(base_path):
+                raise FileNotFoundError(f"Missing spawn egg base texture: {base_path}")
+            width, height, base_rows = load_rgba(base_path)
+            overlay_rows = None
+            if os.path.isfile(overlay_path):
+                overlay_width, overlay_height, overlay_rows = load_rgba(overlay_path)
+                if (overlay_width, overlay_height) != (width, height):
+                    overlay_rows = None
+            layers = (width, height, base_rows, overlay_rows)
+            self.loader._spawn_egg_layers = layers
+        width, height, base_rows, overlay_rows = layers
 
         pixels = tint_over(
             base_rows,
@@ -326,6 +331,9 @@ class ModLoader:
         self._dispatch_depth = 0
         self._pending_unloads = set()
         self._closing_requested = False
+        # Decoded once per loader, shared by every mod spawn egg. Large entity
+        # packs otherwise reopen and decode the same two images per mob.
+        self._spawn_egg_layers = None
         self._atexit_callback = self.close
         atexit.register(self._atexit_callback)
 

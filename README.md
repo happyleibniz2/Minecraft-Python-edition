@@ -132,7 +132,15 @@ Clouds (rendered in the sky)
 Water (fluid, but placed as a block)
 ```
 ## 🧟Mobs
-- zombie
+- Zombie, cow, and sheep
+- 116 Genshin character/costume mob variants from 96 character directories,
+  provided as the unofficial `GenshinCharacters` mod. All 117 source FBX files
+  and 1,080 PNGs are copied into the mod; one corrupt Xiangling costume FBX is
+  preserved but not registered. See `mods/GenshinCharacters/ASSET_NOTICE.md`.
+- FBX mobs use shared indexed Pyglet VertexList/Batch geometry, lazy Assimp
+  loading, voxel-height normalization, and generated placeholder textures.
+  Configure their texture size with `settings.set_fbx_texture_resolution(N)`
+  (powers of two from 1 through 2048).
 
 ## 🎮Keyboard Controls (24 Keys)
 ### Movement & Actions
@@ -275,6 +283,16 @@ They cover GUI smoke/screenshots/style switching, widget and modal state,
 shader compile/link/GL-error checks, generated-world terrain and lighting,
 gameplay mechanics, and 100-frame performance. Screenshots and logs are saved
 under `test_output/`.
+
+The FBX-specific harness is stricter: it creates no Pyglet window at all, keeps
+`pyglet.options['headless'] = True`, blocks external image loads, renders one
+frame with a generated 4x4 placeholder, and prints vertex/index counts and
+local/world bounding boxes:
+
+```bash
+python tests/fbx_harness.py
+python -m unittest tests.test_fbx_renderer_headless -v
+```
 
 ---
 

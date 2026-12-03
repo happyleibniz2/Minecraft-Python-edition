@@ -2,10 +2,13 @@
   "shaders": true,
   "player_shadows": true,
   "leaves_sway": true,
-  "shadow_quality": "HIGH",
-  "cloud_quality": "ULTRA",
+  "shadow_quality": "LOW",
+  "cloud_quality": "LOW",
   "anti_aliasing": false,
   "dynamic_lighting": true,
   "difficulty": "EASY",
-  "sound_volume": 0.01
+  "sound_volume": 0.01,
+  "visual_style": "original",
+  "anime_bloom": true,
+  "fbx_texture_resolution": 16
 }

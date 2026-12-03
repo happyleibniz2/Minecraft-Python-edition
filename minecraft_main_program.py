@@ -36,6 +36,7 @@ from game.world.worldGenerator import worldGenerator
 from settings import *
 import settings
 from game.Mod.forge import mod_loader
+from rendering.visual_styles import VisualStyleManager
 
 log_filename = './logs/' + datetime.datetime.now().strftime('%Y-%m-%d_%H-%M-%S') + '.log'
 logging.basicConfig(
@@ -71,6 +72,9 @@ def on_host_resize(width, height):
     resizeEvent = True
     if scene is not None:
         scene.resizeCGL(width, height)
+        style_manager = getattr(scene, "visual_style_manager", None)
+        if style_manager is not None:
+            style_manager.resize(width, height)
 
 
 def choose_langs():
@@ -188,6 +192,16 @@ def toggle_player_shadows():
 
 def toggle_leaves_sway():
     settings.set_leaves_sway(not settings.LEAVES_SWAY)
+
+def cycle_visual_style():
+    styles = ("original", "anime_illustration")
+    current = styles.index(settings.VISUAL_STYLE)
+    scene.visual_style_manager.set_active(styles[(current + 1) % len(styles)])
+
+def toggle_anime_bloom():
+    enabled = not settings.ANIME_BLOOM
+    settings.set_anime_bloom(enabled)
+    scene.visual_style_manager.set_bloom_enabled(enabled)
 
 def cycle_shadow_quality():
     qualities = ("LOW", "MEDIUM", "HIGH")
@@ -561,6 +575,28 @@ def draw_shader_settings_menu(mc):
         button.y = scene.HEIGHT // 2 - 150 + index * 42
         button.update(mp, mc)
 
+    # Additive style controls use the empty left column; existing controls do
+    # not move and the original style remains the default.
+    control_x = max(28, scene.WIDTH // 2 - 330)
+    style_button = Button(
+        scene, f"Visual: {'Original' if settings.VISUAL_STYLE == 'original' else 'Anime'}",
+        0, 0, button=gui.GUI_TEXTURES["button_bg_half"],
+        button_hovered=gui.GUI_TEXTURES["button_bg_hover_half"], text_x=control_x + 100,
+    )
+    style_button.setEvent(cycle_visual_style)
+    style_button.x = control_x
+    style_button.y = scene.HEIGHT // 2 + 55
+    style_button.update(mp, mc)
+    bloom_button = Button(
+        scene, f"Anime Bloom: {'ON' if settings.ANIME_BLOOM else 'OFF'}",
+        0, 0, button=gui.GUI_TEXTURES["button_bg_half"],
+        button_hovered=gui.GUI_TEXTURES["button_bg_hover_half"], text_x=control_x + 100,
+    )
+    bloom_button.setEvent(toggle_anime_bloom)
+    bloom_button.x = control_x
+    bloom_button.y = scene.HEIGHT // 2 + 100
+    bloom_button.update(mp, mc)
+
     back_button = Button(scene, "Back", 0, 0)
     back_button.setEvent(close_shader_settings)
     back_button.x = scene.WIDTH // 2 - back_button.button.width // 2
@@ -748,6 +784,16 @@ player.inventory.initWindow()
 logging.debug("Player inventory window initialized")
 ModLoader.load_remaining()
 logging.debug("Mod loader initialization complete")
+
+# Optional visual styles are initialized only after original scene resources,
+# GUI textures and mods exist. Original remains the default and every anime
+# subsystem independently falls back to the original on failure.
+style_manager = VisualStyleManager(scene, host)
+scene.visual_style_manager = style_manager
+if style_manager.get_active() == "anime_illustration":
+    style_manager.initialize_anime()
+host.before_flip = style_manager.before_flip
+logging.debug("Visual style manager initialized: %s", style_manager.get_active())
 
 showInfoLabel = False
 
@@ -1013,8 +1059,9 @@ while not host.closed:
             gui.shows["crosshair"][1] = (-100, -100)
         # pyglet exclusive mouse supplies raw deltas; no recentering is needed.
         scene.updateScene(dt)
-        player.inventory.draw()
-        gui.update()
+        if not style_manager.draw_hud():
+            player.inventory.draw()
+            gui.update()
 
         # Draw the touch overlay last so it sits above the 3D world and HUD.
         # It is positioned away from the hotbar/hearts and hides itself while
@@ -1044,8 +1091,9 @@ while not host.closed:
         else:
             gui.shows["crosshair"][1] = (-100, -100)
         scene.drawPaused()
-        player.inventory.draw()
-        gui.update()
+        if not style_manager.draw_hud():
+            player.inventory.draw()
+            gui.update()
         mainFunction(mbclicked)
 
 # Clean shutdown: close audio (a no-op in this build), then destroy the single

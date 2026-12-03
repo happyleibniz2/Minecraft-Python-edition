@@ -10,6 +10,7 @@ import random
 
 from pyglet import font
 import json
+import logging
 import os
 
 from game.frame_clock import FrameClock
@@ -60,6 +61,9 @@ def save_options():
             "dynamic_lighting": DYNAMIC_LIGHTING,
             "difficulty": DIFFICULTY,
             "sound_volume": SOUND_VOLUME,
+            "visual_style": VISUAL_STYLE,
+            "anime_bloom": ANIME_BLOOM,
+            "fbx_texture_resolution": FBX_TEXTURE_RESOLUTION,
         }, options_file, indent=2)
 
 
@@ -128,6 +132,45 @@ def set_sound_volume(volume):
     save_options()
 
 
+def validate_visual_style(value):
+    """Return a supported style, warning and falling back to the original."""
+    value = str(value).lower()
+    if value not in ("original", "anime_illustration"):
+        logging.warning("Invalid visual_style %r; falling back to 'original'", value)
+        return "original"
+    return value
+
+
+def set_visual_style(style):
+    global VISUAL_STYLE
+    VISUAL_STYLE = validate_visual_style(style)
+    save_options()
+
+
+def set_anime_bloom(enabled):
+    global ANIME_BLOOM
+    ANIME_BLOOM = bool(enabled)
+    save_options()
+
+
+def validate_fbx_texture_resolution(value):
+    """Return a power-of-two placeholder texture size for FBX mobs."""
+    try:
+        resolution = int(value)
+    except (TypeError, ValueError):
+        resolution = 16
+    if resolution not in (1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048):
+        logging.warning("Invalid fbx_texture_resolution %r; falling back to 16", value)
+        return 16
+    return resolution
+
+
+def set_fbx_texture_resolution(resolution):
+    global FBX_TEXTURE_RESOLUTION
+    FBX_TEXTURE_RESOLUTION = validate_fbx_texture_resolution(resolution)
+    save_options()
+
+
 _options = load_options()
 SHADERS = bool(_options.get("shaders", True))
 PLAYER_SHADOWS = bool(_options.get("player_shadows", True))
@@ -147,6 +190,11 @@ try:
     SOUND_VOLUME = max(0.0, min(1.0, float(_options.get("sound_volume", 1.0))))
 except (TypeError, ValueError):
     SOUND_VOLUME = 1.0
+VISUAL_STYLE = validate_visual_style(_options.get("visual_style", "original"))
+ANIME_BLOOM = bool(_options.get("anime_bloom", True))
+FBX_TEXTURE_RESOLUTION = validate_fbx_texture_resolution(
+    _options.get("fbx_texture_resolution", 16)
+)
 
 WIDTH = 854
 HEIGHT = 480

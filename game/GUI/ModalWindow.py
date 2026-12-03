@@ -45,7 +45,9 @@ class ModalWindow:
         win = self.window
         origin_x = self.gl.WIDTH // 2 - win.width // 2
         origin_y = self.gl.HEIGHT // 2 - win.height // 2
-        self.gl.gui.renderer.image(win, origin_x, origin_y, layer=40)
+        style_manager = getattr(self.gl, "visual_style_manager", None)
+        if style_manager is None or not style_manager.draw_modal_panel(win, origin_x, origin_y):
+            self.gl.gui.renderer.image(win, origin_x, origin_y, layer=40)
 
         host = getattr(self.gl, "host", None)
         mp = host.mouse_pos if host else (0, 0)

@@ -361,6 +361,11 @@ class Scene:
             i()
 
     def draw(self, dt=0.0):
+        # Additive visual-style dispatch. Original returns False and continues
+        # through the unchanged compatibility renderer below.
+        style_manager = getattr(self, "visual_style_manager", None)
+        if style_manager is not None and style_manager.render_scene(self, dt):
+            return
         if not getattr(self, "_in_3d", False):
             self.set3d()
         glLoadIdentity()
