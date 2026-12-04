@@ -1,8 +1,10 @@
 import time
 
+import numpy as np
 from OpenGL.GL import *
 from functions import cube_vertices
 from game.graphics import DisposableBatch
+from game.blocks.MeshCompiler import compile_chunk_builders
 
 class RenderChunk:
     FACE_DIRECTIONS = (
@@ -16,6 +18,7 @@ class RenderChunk:
         self.size = size  # (wx, wy, wz) in blocks
         self.gl = gl
         self.cubes = {}          # world pos -> Cube
+        self.block_slots = np.full((size[1], size[2], size[0]), None, dtype=object)
         self.batch = DisposableBatch()
         self.cutout_batch = DisposableBatch()
         self.water_batch = DisposableBatch()
@@ -30,13 +33,24 @@ class RenderChunk:
         self._build_batches = None
         self._builders = None
 
-    def add_cube(self, pos, cube):
+    def _slot_index(self, pos):
+        return (pos[1] - self.cy * self.size[1],
+                pos[2] - self.cz * self.size[2],
+                pos[0] - self.cx * self.size[0])
+
+    def set_cube(self, pos, cube, mark=True):
         self.cubes[pos] = cube
-        self.mark_dirty()
+        self.block_slots[self._slot_index(pos)] = cube
+        if mark:
+            self.mark_dirty()
+
+    def add_cube(self, pos, cube):
+        self.set_cube(pos, cube)
 
     def remove_cube(self, pos):
         if pos in self.cubes:
             del self.cubes[pos]
+            self.block_slots[self._slot_index(pos)] = None
             self.mark_dirty()
 
     def mark_dirty(self):
@@ -245,19 +259,10 @@ class RenderChunk:
 
     def _flush_builders(self):
         self.vertex_count = 0
-        for builder in self._builders.values():
-            count = len(builder["vertices"]) // 3
-            attributes = [
-                ('v3f/static', tuple(builder["vertices"])),
-                (builder["tex_format"] + '/static', tuple(builder["tex_coords"])),
-                (builder["color_format"] + '/static', tuple(builder["colors"])),
-            ]
-            if builder["sway_format"] is not None:
-                # The lighting shader reads this generic attribute directly;
-                # the fixed-function batch binds it with glVertexAttribPointer.
-                attributes.append((builder["sway_format"], tuple(builder["sway"])))
-            builder["batch"].add(count, GL_QUADS, builder["texture"], *attributes)
-            self.vertex_count += count
+        compiled = compile_chunk_builders(self._builders)
+        for batch, mesh in compiled.items():
+            batch.add_compiled(mesh)
+            self.vertex_count += mesh.vertex_count
 
     def render_opaque(self):
         if self.batch.vertex_lists:
@@ -280,3 +285,16 @@ class RenderChunk:
     def render_water(self):
         if self.water_batch.vertex_lists:
             self.water_batch.draw()
+
+    def close(self):
+        batches = (self.batch, self.cutout_batch, self.water_batch, self.overlay_batch)
+        if self._build_batches is not None:
+            batches += tuple(self._build_batches)
+        for batch in batches:
+            batch.dispose()
+        self.block_slots.fill(None)
+        self.cubes.clear()
+        self._rebuild_items = None
+        self._builders = None
+        self._build_batches = None
+        self.vertex_count = 0

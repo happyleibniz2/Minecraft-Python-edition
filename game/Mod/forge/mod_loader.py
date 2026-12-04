@@ -71,7 +71,12 @@ class EventBus:
                         continue
                     self.loader.current_mod = owner
                 try:
-                    results.append(callback(**payload))
+                    if self.loader is not None:
+                        results.append(self.loader._invoke_event_callback(
+                            owner, event, callback, payload,
+                        ))
+                    else:
+                        results.append(callback(**payload))
                 except Exception:
                     logging.exception("Mod event '%s' failed in %r", event, callback)
                     key = (event, callback)
@@ -305,7 +310,7 @@ class ModLoader:
     MAX_VERSION_LENGTH = 64
 
     def __init__(self, gl=None, sound=None, settings=None, player=None, gui=None,
-                 gc=None, mods_path="mods"):
+                 gc=None, mods_path="mods", runtime=None, source_filter=None):
         self.gl = gl
         self.sound = sound
         self.settings = settings
@@ -313,6 +318,10 @@ class ModLoader:
         self.gui = gui
         self.garbage_collector = gc
         self.mods_path = os.path.abspath(os.fspath(mods_path))
+        # Optional high-level ModManager runtime.  With no runtime this class
+        # retains its original legacy API and lifecycle behavior.
+        self.runtime = runtime
+        self.source_filter = source_filter
         self.current_mod = None
         self.events = EventBus(self)
         self.api = ForgeAPI(self)
@@ -377,12 +386,74 @@ class ModLoader:
                      ", ".join(self.loaded_mods) or "none")
         return self.loaded_mods
 
+    def load_dynamic(self, path):
+        """Import and initialize one additional mod after startup.
+
+        The manager loads dependencies first.  Completed lifecycle phases run
+        immediately for the new module, while every failure remains isolated to
+        that module and its registrations are rolled back.
+        """
+        if self._closed:
+            raise RuntimeError("ModLoader is closed")
+        if not self._prepared:
+            raise RuntimeError("Initial mod loading must complete before dynamic loading")
+        path = os.path.abspath(os.fspath(path))
+        try:
+            module = self._import_mod(path)
+        except Exception as error:
+            diagnostic = traceback.format_exc()
+            self.failed_mods[path] = self._detach_exception(error)
+            logging.error("Failed dynamically loading mod %s\n%s", path, diagnostic)
+            return None
+
+        mod_id = module.__mynnkraft_fallback_id__
+        try:
+            info = getattr(module, "MOD_INFO", {})
+            if not isinstance(info, dict):
+                raise TypeError("MOD_INFO must be a dictionary")
+            mod_id = ForgeAPI._valid_id(info.get("id", mod_id))
+            raw_dependencies = info.get("dependencies", ())
+            if isinstance(raw_dependencies, str):
+                raw_dependencies = (raw_dependencies,)
+            dependencies = tuple(ForgeAPI._valid_id(item) for item in raw_dependencies)
+            if self._module_for_id(mod_id) is not None:
+                raise ValueError(f"Mod is already loaded: {mod_id}")
+            missing = [item for item in dependencies if self._module_for_id(item) is None]
+            if missing:
+                raise ValueError(f"Missing loaded dependencies: {', '.join(missing)}")
+        except Exception as error:
+            self.failed_mods[mod_id] = self._detach_exception(error)
+            self._cleanup_module(module)
+            logging.exception("Invalid dynamically loaded mod %s", path)
+            return None
+
+        self._ordered.append((mod_id, module))
+        self._dependencies[mod_id] = dependencies
+        self._mod_roots[mod_id] = module.__mynnkraft_root__
+        self._begin_dispatch()
+        try:
+            for phase in ("pre_init", "init", "post_init"):
+                if phase not in self._completed_phases:
+                    continue
+                if not self._run_phase_for_mod(phase, mod_id, module):
+                    break
+        finally:
+            self._end_dispatch()
+        self._retry_pending_cleanups()
+        self._refresh_loaded_mods()
+        return self.loaded_mods.get(mod_id)
+
     def try_better(self):
         """Legacy entry point that executes the complete lifecycle."""
         return self.load_all()
 
     def post(self, event, **payload):
         return self.events.post(event, **payload)
+
+    def _invoke_event_callback(self, owner, event, callback, payload):
+        if self.runtime is not None and owner is not None:
+            return self.runtime.invoke_event(owner, event, callback, payload)
+        return callback(**payload)
 
     def _begin_dispatch(self):
         self._dispatch_depth += 1
@@ -516,6 +587,20 @@ class ModLoader:
     def _import_mod(self, path):
         if path.lower().endswith(".mcpymod"):
             return self._import_archive(path)
+        manifest_path = os.path.join(os.path.dirname(path), "mod.json")
+        if os.path.basename(path) == "mod.py" and os.path.isfile(manifest_path):
+            # Directory manifests are metadata-only until this point.  Reuse the
+            # archive validator so loose and packaged mods share dependency and
+            # identity semantics while retaining legacy non-package imports.
+            if os.path.getsize(manifest_path) > self.MAX_MANIFEST_SIZE:
+                raise ValueError("mod.json is too large")
+            with open(manifest_path, "r", encoding="utf-8") as manifest_file:
+                manifest = self._validate_manifest(json.load(manifest_file))
+            if manifest["entry"] != "mod.py":
+                raise ValueError("A discovered loose directory entry must be mod.py")
+            return self._import_python(
+                path, path, os.path.dirname(path), manifest=manifest, package=False,
+            )
         return self._import_python(path, path, os.path.dirname(path), package=False)
 
     def _import_python(self, entry_path, source_path, root_path, manifest=None,
@@ -534,6 +619,8 @@ class ModLoader:
         module = importlib.util.module_from_spec(spec)
         sys.modules[module_name] = module
         try:
+            if self.runtime is not None:
+                self.runtime.validate_mod_source(source_path, entry_path)
             spec.loader.exec_module(module)
         except Exception:
             self._remove_module_namespace(module_name)
@@ -763,6 +850,8 @@ class ModLoader:
             return
         modules = []
         for path in self.discover():
+            if self.source_filter is not None and not self.source_filter(path):
+                continue
             try:
                 modules.append(self._import_mod(path))
             except Exception as error:
@@ -784,37 +873,45 @@ class ModLoader:
             return
         self._begin_dispatch()
         try:
-            for mod_id, module in self._ordered:
-                if mod_id in self.failed_mods or mod_id in self._pending_unloads:
-                    continue
-                failed_dependency = next(
-                    (dependency for dependency in self._dependencies[mod_id]
-                     if dependency in self.failed_mods), None
-                )
-                if failed_dependency is not None:
-                    self._mark_failed(
-                        mod_id, RuntimeError(f"Dependency {failed_dependency} failed")
-                    )
-                    continue
-                hook = getattr(module, phase, None)
-                if hook is None:
-                    continue
-                self.current_mod = mod_id
-                try:
-                    hook(self.api)
-                    self.events.post(f"mod_{phase}", mod_id=mod_id, module=module)
-                except Exception as error:
-                    diagnostic = traceback.format_exc()
-                    self._mark_failed(mod_id, error)
-                    logging.error("Mod %s failed during %s\n%s",
-                                  mod_id, phase, diagnostic)
-                finally:
-                    self.current_mod = None
+            for mod_id, module in self._ordered[:]:
+                self._run_phase_for_mod(phase, mod_id, module)
         finally:
             module = None
-            hook = None
             self._completed_phases.add(phase)
             self._end_dispatch()
+
+    def _run_phase_for_mod(self, phase, mod_id, module):
+        if mod_id in self.failed_mods or mod_id in self._pending_unloads:
+            return False
+        failed_dependency = next(
+            (dependency for dependency in self._dependencies.get(mod_id, ())
+             if dependency in self.failed_mods), None
+        )
+        if failed_dependency is not None:
+            self._mark_failed(mod_id, RuntimeError(
+                f"Dependency {failed_dependency} failed"
+            ))
+            return False
+        hook = getattr(module, phase, None)
+        if hook is None:
+            return True
+        self.current_mod = mod_id
+        try:
+            if self.runtime is not None:
+                self.runtime.invoke_hook(mod_id, phase, hook, self.api)
+            else:
+                hook(self.api)
+            self.events.post(f"mod_{phase}", mod_id=mod_id, module=module)
+            return True
+        except Exception as error:
+            diagnostic = traceback.format_exc()
+            self._mark_failed(mod_id, error)
+            logging.error("Mod %s failed during %s\n%s",
+                          mod_id, phase, diagnostic)
+            return False
+        finally:
+            self.current_mod = None
+            hook = None
 
     def _mark_failed(self, mod_id, error):
         if mod_id in self.failed_mods:

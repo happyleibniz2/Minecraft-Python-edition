@@ -24,6 +24,7 @@ from game.GUI.Button import Button
 from game.GUI.Editarea import Editarea
 from game.GUI.GUI import GUI
 from game.GUI.Sliderbox import Sliderbox
+from game.GUI.mod_menu import ModMenu
 from game.entity.Player import Player
 from game.host import PygletHost
 from game.sound.BlockSound import BlockSound
@@ -35,7 +36,8 @@ from game.world.Biomes import getBiomeByTemp
 from game.world.worldGenerator import worldGenerator
 from settings import *
 import settings
-from game.Mod.forge import mod_loader
+from game.Mod.forge.mod_manager import ModManager
+from game.GarbageCollector import GCController
 from rendering.visual_styles import VisualStyleManager
 
 log_filename = './logs/' + datetime.datetime.now().strftime('%Y-%m-%d_%H-%M-%S') + '.log'
@@ -47,6 +49,8 @@ logging.basicConfig(
 )
 
 lang_choose = ["en", "zh"]
+gc_controller = GCController()
+
 
 def log_deb(msg):
     logging.debug(msg)
@@ -167,13 +171,32 @@ def quit_to_menu():
 
     player.reset_for_world()
 
-    gc.collect()
+    gc_controller.collect_loading(2, force=True)
     gc.freeze()
     mainFunction = draw_main_menu
 
 def show_settings():
     global mainFunction
     mainFunction = draw_settings_menu
+
+
+def show_mods():
+    global mainFunction
+    mods_menu.show()
+    mainFunction = draw_mods_menu
+
+
+def close_mods():
+    global mainFunction
+    mainFunction = draw_main_menu
+
+
+def draw_mods_menu(mc):
+    scene.set2d()
+    mods_menu.update(dt, host.mouse_pos, mc)
+    mods_menu.draw()
+    host.flip()
+
 
 def show_shader_settings():
     global mainFunction
@@ -435,6 +458,7 @@ def pause_menu(mc):
 
 def gen_world(mc):
     global IN_MENU, PAUSE, resizeEvent
+    gc_controller.collect_loading(0)
     scene.set2d()
     chunk_cnt = 220
     tex = gui.GUI_TEXTURES["options_background"]
@@ -506,6 +530,9 @@ def draw_main_menu(mc):
     singleplayer_button.x = scene.WIDTH // 2 - (singleplayer_button.button.width // 2)
     singleplayer_button.y = scene.HEIGHT // 2 - (singleplayer_button.button.height // 2) - 25
     singleplayer_button.update(mp, mc)
+    mods_button.x = scene.WIDTH // 2 - (mods_button.button.width // 2)
+    mods_button.y = scene.HEIGHT // 2 - (mods_button.button.height // 2) + 55
+    mods_button.update(mp, mc)
     optionsButton = Button(scene, translations["options"], 0, 0, button=gui.GUI_TEXTURES["button_bg_half"],
                            button_hovered=gui.GUI_TEXTURES["button_bg_hover_half"],
                            text_x=scene.WIDTH // 2 - (200 // 2))
@@ -668,6 +695,11 @@ def quit_game(*_args):
         shutdown_audio()
     except Exception:
         logging.exception("Error while shutting down the audio stub")
+    try:
+        if scene is not None:
+            scene.close()
+    except Exception:
+        logging.exception("Error while releasing scene resources")
     host.close()
     pyglet.app.exit()
     sys.exit(0)
@@ -676,6 +708,7 @@ def quit_game(*_args):
 scene = Scene()
 scene.host = host
 gui = GUI(scene)
+gui.enable_modern()
 host.before_flip = gui.renderer.render
 blockSound = BlockSound(scene)
 player = Player(gl=scene)
@@ -698,9 +731,13 @@ scene.touchControls = TouchControls(
     pause_callback=pause,
 )
 host.touch_controls = scene.touchControls
-ModLoader = mod_loader.ModLoader(gl=scene, sound=sound, settings=settings, player=player, gui=gui, gc=gc)
+mod_manager = ModManager(
+    gl=scene, sound=sound, settings=settings, player=player, gui=gui, gc=gc,
+)
+ModLoader = mod_manager.loader
+scene.mod_manager = mod_manager
 scene.mod_loader = ModLoader
-ModLoader.load_pre_init()
+mod_manager.load_pre_init()
 logging.info("setting player: happyleibniz")
 logging.info("Setting up sound tables...")
 
@@ -782,7 +819,8 @@ glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST)
 
 player.inventory.initWindow()
 logging.debug("Player inventory window initialized")
-ModLoader.load_remaining()
+mod_manager.load_remaining()
+mods_menu = ModMenu(scene, mod_manager, on_back=close_mods)
 logging.debug("Mod loader initialization complete")
 
 # Optional visual styles are initialized only after original scene resources,
@@ -808,10 +846,12 @@ sound.musicPlayer.play()
 sound.musicPlayer.set_volume(sound.volume)
 
 singleplayer_button = Button(scene, translations["singleplayer"], 0, 0)
+mods_button = Button(scene, "Mods", 0, 0)
 quitButton = Button(scene, translations["quit_game"], 0, 0)
 lang_bb = Button(scene, "", 0, 0, button=gui.GUI_TEXTURES['language'],
                  button_hovered=gui.GUI_TEXTURES['language_hover'])
 singleplayer_button.setEvent(start_new_game)
+mods_button.setEvent(show_mods)
 quitButton.setEvent(quit_game)
 
 closeSettingsButton = Button(scene, "Close", 0, 0)
@@ -845,7 +885,7 @@ mainFunction = draw_main_menu
 
 # Keep the long-lived world/UI graph out of cyclic-GC scans. Reference counting
 # still frees ordinary objects, while new cycles remain collectible.
-gc.collect()
+gc_controller.collect_loading(2, force=True)
 gc.freeze()
 
 # Delta time variables
@@ -1005,6 +1045,10 @@ while not host.closed:
 
     mbclicked = handler.mbclicked
     keys = handler.keys
+    mod_manager.update(dt)
+    gui.update_animations(
+        dt, mainFunction.__name__ if (IN_MENU or PAUSE) else "gameplay",
+    )
 
     gameplay_input = (not PAUSE and not IN_MENU and
                       scene.allowEvents["keyboardAndMouse"] and
@@ -1058,7 +1102,10 @@ while not host.closed:
         else:
             gui.shows["crosshair"][1] = (-100, -100)
         # pyglet exclusive mouse supplies raw deltas; no recentering is needed.
-        scene.updateScene(dt)
+        # Automatic cyclic GC is suspended only for this intensive world/render
+        # section and is restored immediately afterward, including on failure.
+        with gc_controller.render_tick():
+            scene.updateScene(dt)
         if not style_manager.draw_hud():
             player.inventory.draw()
             gui.update()

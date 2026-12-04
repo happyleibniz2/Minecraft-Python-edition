@@ -10,6 +10,9 @@ from game.entity.Entity import Entity
 import settings
 
 class Zombie(Entity):
+    _uses_staggered_ai = True
+    _ai_speed_scale = 60.0
+
     def __init__(self, gl):
         super().__init__(gl)
         self.width = 0.6
@@ -70,20 +73,36 @@ class Zombie(Entity):
             dx = player.position[0] - self.position[0]
             dy = player.position[1] - self.position[1]
             dz = player.position[2] - self.position[2]
-            dist = math.hypot(dx, dz)
-            attack_distance = math.sqrt(dx * dx + dy * dy + dz * dz)
-            if dist > 0:
-                self.rotation[1] = math.degrees(math.atan2(dx, dz))
-            if self.stop_distance < dist <= self.follow_range:
-                step = min(self.speed * dt * 60, dist - self.stop_distance)
-                move_x = dx / dist * step
-                move_z = dz / dist * step
+            dist = getattr(self, "_vector_player_distance", math.hypot(dx, dz))
+            attack_distance = getattr(
+                self, "_vector_player_3d_distance", math.sqrt(dx * dx + dy * dy + dz * dz),
+            )
+            decision = getattr(self, "_ai_decision_ready", True)
+            if decision:
+                if dist > 0:
+                    self.rotation[1] = getattr(
+                        self, "_vector_player_yaw", math.degrees(math.atan2(dx, dz)),
+                    )
+                self._chase_active = self.stop_distance < dist <= self.follow_range
+                if dist > 0:
+                    self._chase_nx = dx / dist
+                    self._chase_nz = dz / dist
+            if getattr(self, "_ai_sleep", False):
+                self._chase_active = False
+            if getattr(self, "_chase_active", False):
+                step = min(self.speed * dt * 60, max(0.0, dist - self.stop_distance))
+                move_x = self._chase_nx * step
+                move_z = self._chase_nz * step
+            # Attack eligibility and cooldowns stay responsive even when chase
+            # decisions are throttled; only expensive direction decisions sleep.
             if (attack_distance <= 1.43
                     and self.attack_cooldown == 0
                     and self._can_reach_player(player)):
                 damage = {"EASY": 2.5, "NORMAL": 3, "HARD": 4.5}[settings.DIFFICULTY]
                 self.attack_cooldown = 1.0
                 player.hurt(damage, "zombie", self)
+        else:
+            self._chase_active = False
 
         sub_steps = 10
         sub_dt = dt / sub_steps

@@ -130,6 +130,9 @@ class VisualStyleManager:
     def before_flip(self):
         if self.active == "anime_illustration" and self.anime_hud is not None:
             self.anime_hud.render()
+        gui = getattr(self.scene, "gui", None)
+        if gui is not None and getattr(gui, "modern", False):
+            gui.draw_modern_effects()
         return self.original.before_flip()
 
     def resize(self, width, height):

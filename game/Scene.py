@@ -20,6 +20,8 @@ from game.Particles import Particles
 from game.blocks.DestroyBlock import DestroyBlock
 from game.blocks.droppedBlock import droppedBlock
 from game.entity.Inventory import Inventory
+from game.entity.SpatialGrid import SpatialGrid
+from game.entity.AIScheduler import EntityAIScheduler
 from game.world.Clouds import Clouds
 from game.world.DayNightCycle import DayNightCycle
 from game.world.worldGenerator import worldGenerator
@@ -61,6 +63,8 @@ class Scene:
         self.show_hitboxes = False
         self._entity_occlusion = {}
         self._occlusion_cursor = 0
+        self.entity_grid = SpatialGrid()
+        self.ai_scheduler = EntityAIScheduler()
         self.skyColor = [128, 179, 255]
         self.panorama = {}
         self.water_overlay = None
@@ -78,7 +82,25 @@ class Scene:
         previous_clouds = getattr(self, "clouds", None)
         if previous_clouds is not None and hasattr(previous_clouds, "close"):
             previous_clouds.close()
+        previous_cubes = getattr(self, "cubes", None)
+        if previous_cubes is not None and hasattr(previous_cubes, "close"):
+            previous_cubes.close()
+        previous_particles = getattr(self, "particles", None)
+        if previous_particles is not None and hasattr(previous_particles, "clear"):
+            previous_particles.clear()
+        previous_dropped = getattr(self, "droppedBlock", None)
+        if previous_dropped is not None and hasattr(previous_dropped, "clear"):
+            previous_dropped.clear()
+        previous_generator = getattr(self, "worldGen", None)
+        if previous_generator is not None and hasattr(previous_generator, "_shutdown_executor"):
+            previous_generator._shutdown_executor()
+        for name in ("_sky_vertex_list", "_star_vertex_list", "_galaxy_vertex_list"):
+            previous_list = getattr(self, name, None)
+            if previous_list is not None and hasattr(previous_list, "delete"):
+                previous_list.delete()
         self.entity.clear()
+        self.entity_grid.clear()
+        self.ai_scheduler.clear()
         self._entity_occlusion.clear()
         self._occlusion_cursor = 0
         self.spawn_egg_items = {}
@@ -121,6 +143,26 @@ class Scene:
         self.drawCounter = 0
         self.genTime = 1
         self.startPlayerPos = [0, -9000, 0]
+
+    def close(self):
+        """Explicitly release workers, dynamic objects and owned GPU buffers."""
+        for resource in (getattr(self, "light", None), getattr(self, "cubes", None),
+                         getattr(self, "clouds", None), getattr(self, "stuffBatch", None)):
+            if resource is not None and hasattr(resource, "close"):
+                resource.close()
+            elif resource is not None and hasattr(resource, "dispose"):
+                resource.dispose()
+        generator = getattr(self, "worldGen", None)
+        if generator is not None and hasattr(generator, "_shutdown_executor"):
+            generator._shutdown_executor()
+        for resource in (getattr(self, "particles", None), getattr(self, "droppedBlock", None)):
+            if resource is not None and hasattr(resource, "clear"):
+                resource.clear()
+        for name in ("_sky_vertex_list", "_star_vertex_list", "_galaxy_vertex_list"):
+            resource = getattr(self, name, None)
+            if resource is not None and hasattr(resource, "delete"):
+                resource.delete()
+            setattr(self, name, None)
 
     def loadPanoramaTextures(self):
         print("Loading panorama textures...")
@@ -295,6 +337,7 @@ class Scene:
         self.light.set_sky_brightness(self.dayNight.sky_brightness)
         self.skyColor = [round(component * 255) for component in self.dayNight.sky_color]
 
+        self.cubes.process_block_updates()
         self.cubes.update_fluids(dt)
         if not generated_world:
             self.cubes.rebuild_dirty_chunks(self.player.position)
@@ -329,8 +372,11 @@ class Scene:
         self.clouds.update(dt)
         self.droppedBlock.update(dt)
 
+        self.ai_scheduler.update(self.entity, self.player.position, dt)
         for i in self.entity[:]:
             i.update(dt)
+            self.entity_grid.update(i)
+        self.entity_grid.sync(self.entity)
 
         if self.mod_loader is not None:
             self.mod_loader.post("client_tick", scene=self, dt=dt)
@@ -702,7 +748,10 @@ class Scene:
             self.cubes.render_shadow(self.player.position, self.light.SHADOW_RADIUS * 2.0)
 
             entity_shadow_distance = (self.light.SHADOW_RADIUS * 2.0) ** 2
-            for entity in self.entity:
+            grid = getattr(self, "entity_grid", None)
+            entities = (grid.query_radius(self.player.position, self.light.SHADOW_RADIUS * 2.0)
+                        if grid is not None else self.entity)
+            for entity in entities:
                 dx = entity.position[0] - self.player.position[0]
                 dy = entity.position[1] - self.player.position[1]
                 dz = entity.position[2] - self.player.position[2]
@@ -790,7 +839,10 @@ class Scene:
     def _visible_entities(self):
         max_distance_squared = CHUNKS_RENDER_DISTANCE * CHUNKS_RENDER_DISTANCE
         candidates = []
-        for entity in self.entity:
+        grid = getattr(self, "entity_grid", None)
+        entities = (grid.query_radius(self.player.position, CHUNKS_RENDER_DISTANCE)
+                    if grid is not None else self.entity)
+        for entity in entities:
             if getattr(entity, "is_dead", False):
                 continue
             dx = entity.position[0] - self.player.position[0]
@@ -929,7 +981,13 @@ class Scene:
 
         closest = None
         closest_distance = block_distance
-        for entity in self.entity[:]:
+        grid = getattr(self, "entity_grid", None)
+        if grid is not None:
+            endpoint = tuple(origin[index] + ray[index] * max_distance for index in range(3))
+            entities = grid.query_segment(origin, endpoint, margin=0.1)
+        else:
+            entities = self.entity[:]
+        for entity in entities:
             if getattr(entity, "is_dead", False):
                 continue
             bounds = entity.get_hitbox()
@@ -965,6 +1023,11 @@ class Scene:
                 return None
         return near
 
+    def _register_entity(self, entity):
+        self.entity.append(entity)
+        self.entity_grid.add(entity)
+        return entity
+
     def spawn_entity(self, factory, label, position=None):
         """Spawn an entity near the player, like Minecraft's spawn eggs."""
         import random
@@ -981,7 +1044,7 @@ class Scene:
         entity = factory(self)
         entity.position = list(position)
         entity.rotation[1] = random.randint(0, 360)
-        self.entity.append(entity)
+        self._register_entity(entity)
         if self.mod_loader is not None:
             self.mod_loader.post("entity_spawned", scene=self, entity=entity,
                                  entity_id=label.lower())
@@ -1032,5 +1095,5 @@ class Scene:
         zombie = Zombie(self)
         zombie.position = spawn_pos
         zombie.rotation[1] = random.randint(0, 360)
-        self.entity.append(zombie)
+        self._register_entity(zombie)
         print(f"Zombie spawned at {spawn_pos}")

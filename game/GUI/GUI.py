@@ -8,6 +8,8 @@ pyglet.options["shadow_window"] = False
 import settings  # Registers the configured Minecraft font with pyglet.
 from game.GUI.renderer import UIRenderer
 from game.GUI.styles import STYLES
+from game.GUI.animation import ScreenTransition, UIParticlePool
+from game.GUI.modern import ModernCanvas, ModernTheme
 
 
 class GUI:
@@ -19,6 +21,40 @@ class GUI:
         self.lopacity = 0
         self.tooltip_until = 0.0
         self.tooltip_text = ""
+        # Opt-in modern layer. Legacy GUI tests and embedders retain the exact
+        # original renderer unless the main game explicitly enables this mode.
+        self.modern = False
+        self.frame_dt = 1.0 / 60.0
+        self.transition = ScreenTransition()
+        self.particles = UIParticlePool(capacity=192)
+        self.modern_canvas = ModernCanvas(gl, self.renderer)
+        self._modern_screen = None
+
+    def enable_modern(self, enabled=True):
+        self.modern = bool(enabled)
+        if self.modern:
+            self.transition.enter()
+        return self.modern
+
+    def update_animations(self, dt, screen="gameplay"):
+        self.frame_dt = min(0.1, max(0.0, float(dt)))
+        if not self.modern:
+            return
+        if screen != self._modern_screen:
+            self._modern_screen = screen
+            self.transition.enter()
+        self.transition.update(self.frame_dt)
+        self.particles.update(self.frame_dt)
+
+    def draw_modern_effects(self):
+        if not self.modern:
+            return
+        self.particles.draw(self.renderer, self.gl.HEIGHT)
+        if self.transition.alpha < 0.999:
+            self.modern_canvas.rect(
+                0, 0, self.gl.WIDTH, self.gl.HEIGHT, ModernTheme.BACKGROUND,
+                layer=100, alpha=(1.0 - self.transition.alpha) * 0.72,
+            )
 
     def loadTextures(self):
         """Load GUI assets once; widgets only reference these shared images."""

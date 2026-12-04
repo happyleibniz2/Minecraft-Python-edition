@@ -1,0 +1,109 @@
+# Mod API
+
+## Installation layouts
+
+The manager discovers only immediate children of `mods/`:
+
+- `mods/my_mod/mod.py` with recommended `mods/my_mod/mod.json`
+- `mods/my_mod.py` with a literal `MOD_INFO` dictionary (legacy)
+- `mods/my_mod.mcpymod` with root `mod.json` and `mod.py` or `__init__.py`
+
+The `sdk/`, `docs/`, and `data/` directories are not mods. Discovery parses
+metadata without executing Python. Archives retain the loader's containment,
+size, duplicate-path, compression, encryption, link, and ZIP64 checks.
+
+## Manifest
+
+| Field | Type | Default | Purpose |
+| --- | --- | --- | --- |
+| `id` | string | directory name | Unique lowercase registry identity |
+| `name` | string | prettified id | Display name |
+| `version` | string | `0.0.0` | Display version |
+| `author` | string | `Unknown` | Display author |
+| `description` | string | placeholder | List/detail description |
+| `dependencies` | string array | `[]` | Required mod ids, loaded first |
+| `conflicts` | string array | `[]` | Enabled ids that cannot coexist |
+| `permissions` | string array | `[]` | Sensitive capabilities requested |
+| `documentation` | string | empty | Local path or URL shown in details |
+| `entry` | string | `mod.py` | Archive entry; loose directories use `mod.py` |
+| `sandbox` | boolean | `false` | Enable static source/capability guardrails |
+| `lazy` | boolean | `false` | Skip at startup until requested in the Mods screen |
+| `auto_unload` | boolean | `false` | Unload an inactive lazy mod after its idle timeout |
+| `enabled_by_default` | boolean | `true` | Initial persisted enabled state |
+
+Only use `auto_unload` when all listeners/registrations can be rolled back and
+existing world objects no longer need the module. Factories for entities that
+remain in a world generally mean a mod should stay loaded.
+
+## Lifecycle
+
+```python
+def pre_init(api): ...   # registrations and listeners
+def init(api): ...       # core/GUI resources now exist
+def post_init(api): ...  # all eager mods initialized
+```
+
+Hooks are optional and run in dependency order. A hook exception rolls back that
+mod's registrations/listeners and marks only the mod and its dependents failed.
+Dynamically loaded mods immediately run every lifecycle phase already completed
+by the core loader.
+
+## Safe capabilities
+
+These capabilities are available without a sensitive permission prompt:
+
+- `api.subscribe(event, callback)` (`events`)
+- `api.get_asset_path(relative_path)` (`assets`), contained to the mod root
+- `api.register_entity(id, factory)` (`registry`)
+- `api.register_item(name, texture_path, stack_size=64)` (`registry`)
+- `api.register_block(name, texture_paths, block_type="solid")` (`registry`)
+- `api.register_spawn_egg(entity_id, primary, secondary)` (`registry`)
+
+Registry ids accept letters, numbers, underscores, and hyphens. Registrations
+are tracked and rolled back on failure or unload. Strict headless tests and
+procedural-only mods must not call item/block/spawn-egg methods that decode
+external images.
+
+Sensitive helpers:
+
+```python
+api.require("filesystem.read")
+text = api.read_asset("data/defaults.json")
+api.require("filesystem.write")
+api.write_data("state/note.txt", "saved\n")
+```
+
+Both permission declaration in `mod.json` and an explicit user grant are
+required. Data writes are contained under `mods/data/<mod_id>/`. Paths that
+escape the mod asset/data root are rejected.
+
+## Events
+
+Current core payloads include:
+
+| Event | Payload |
+| --- | --- |
+| `client_tick` | `scene`, `dt` |
+| `render_world` | `scene`, `dt` |
+| `entity_spawned` | `scene`, `entity` |
+| `block_added` / `block_removed` | `scene`, `position`, `block` |
+| `mod_pre_init` / `mod_init` / `mod_post_init` | `mod_id`, `module` |
+| registration events | registration-specific values |
+
+Payload objects are borrowed and may be expensive to retain. Callbacks execute
+synchronously on the core thread. Keep them short, do not sleep, and do not
+start rendering/audio contexts. Each mod has a non-blocking event token budget;
+excess calls are rejected. Callback CPU time is measured with moving average,
+maximum, total, slow-call, and denied-call counters. Three callback failures
+quarantine that mod's listeners without terminating the core game.
+
+## SDK and examples
+
+- `mods/sdk/api.py`: typing-only `ModAPIProtocol`
+- `mods/sdk/template/`: copyable eager mod
+- `mods/sdk/examples/event_counter/`: safe event listeners
+- `mods/sdk/examples/lazy_notes/`: lazy activation and contained data
+
+Copy an example directory directly into `mods/` to install it. See
+[SECURITY.md](SECURITY.md) before using sensitive permissions and
+[MOD_MANAGER.md](MOD_MANAGER.md) for UI behavior.

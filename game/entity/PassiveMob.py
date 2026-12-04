@@ -35,6 +35,8 @@ class PassiveMob(Entity):
     GROUND_OFFSET = 0.25
     MODEL_OFFSET = 0.0
 
+    _uses_staggered_ai = True
+    _ai_speed_scale = 1.0
     WANDER_SPEED = 0.7          # blocks/second, Minecraft passive mob speed
     WANDER_CHANCE = 0.02        # per-tick chance to pick a new destination
     WANDER_RANGE = 10           # horizontal search radius
@@ -102,7 +104,8 @@ class PassiveMob(Entity):
         self.tick_combat(dt)
 
         self.jump_cooldown = max(0.0, self.jump_cooldown - dt)
-        self._update_ai(dt)
+        if getattr(self, "_ai_decision_ready", True):
+            self._update_ai(getattr(self, "_ai_decision_dt", dt) or dt)
 
         move_x, move_z = self._desired_movement(dt)
         self._apply_movement(dt, move_x, move_z)
@@ -168,14 +171,16 @@ class PassiveMob(Entity):
 
         dx = self.target[0] - self.position[0]
         dz = self.target[1] - self.position[2]
-        distance = math.hypot(dx, dz)
+        cached_distance = getattr(self, "_vector_target_distance", float("nan"))
+        distance = cached_distance if math.isfinite(cached_distance) else math.hypot(dx, dz)
         if distance < 1e-6:
             return 0.0, 0.0
 
-        desired_yaw = math.degrees(math.atan2(dx, dz))
+        cached_yaw = getattr(self, "_vector_target_yaw", float("nan"))
+        desired_yaw = cached_yaw if math.isfinite(cached_yaw) else math.degrees(math.atan2(dx, dz))
         self._turn_toward(desired_yaw, dt)
 
-        step = min(self.speed * dt, distance)
+        step = min(getattr(self, "_vector_step", self.speed * dt), distance)
         yaw = math.radians(self.rotation[1])
         return math.sin(yaw) * step, math.cos(yaw) * step
 

@@ -7,6 +7,12 @@
 ### Minecraft Python Edition is a Minecraft-inspired voxel game written in Python, using Pyglet, PyOpenGL, and NumPy. The project focuses on experimenting with voxel rendering, procedural terrain generation, game physics, entities, and Minecraft-style gameplay systems.
 
 ## ✨Features
+- Modern animated procedural UI and an installed-mods manager
+- Documented mod SDK, templates, permissions, lazy loading, profiling, and crash quarantine
+- NumPy chunk mesh compilation, consolidated VBOs, frustum/occlusion culling, and texture batching
+- Spatial entity indexing, staggered/vectorized AI, and prioritized block updates
+- Asynchronous 16×16×16 sky/block lighting with iterative propagation
+- Fixed particle/item/vector pools and loading-aware manual GC control
 - Dirty chunk loading
 
 - zombie mob
@@ -54,10 +60,17 @@
 ## ⚙️ Technical Details
 
 ### Rendering
-- OpenGL-based 3D rendering
-- Textured voxel blocks
+- OpenGL-based 3D rendering with NumPy-compiled, interleaved chunk VBOs
+- Textured voxel blocks grouped across chunks by texture state
 - First-person and third-person cameras
-- Frustum/camera handling
+- Frustum/camera handling and conservative section visibility graphs
+- Independent propagated sky/block light computed asynchronously by section
+
+### Modding and interface
+- Metadata-only mod discovery and a scrollable Mods menu with dependency/conflict details
+- Capability permissions, sandbox guardrails, event budgets, profiling, and crash isolation
+- Eased menu transitions, animated controls, and pooled hover/click particles
+- Mod API reference and examples in `mods/docs/` and `mods/sdk/`
 
 ### World
 - Procedurally generated terrain
@@ -277,6 +290,17 @@ Or run the standalone runner, which writes all output to
 ```bash
 python tests/run_all.py
 ```
+
+For the stricter engine-overhaul suite (no Pyglet window, no display-backed GL
+context, no audio, and no external image initialization), run:
+
+```bash
+python tests/strict_headless.py
+```
+
+This covers the mod manager/SDK safety rules, procedural UI/animations, NumPy
+mesh/visibility logic, spatial/AI/block schedulers, asynchronous lighting,
+memory pools, and GC policy.
 
 The headless tests never create a visible window and never initialize audio.
 They cover GUI smoke/screenshots/style switching, widget and modal state,

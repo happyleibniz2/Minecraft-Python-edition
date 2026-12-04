@@ -1,0 +1,15 @@
+{
+  "id": "event_counter",
+  "name": "Event Counter Example",
+  "version": "1.0.0",
+  "author": "Minecraft Python Edition SDK",
+  "description": "Counts block events without retaining scene objects.",
+  "dependencies": [],
+  "conflicts": [],
+  "permissions": [],
+  "documentation": "mods/sdk/examples/event_counter/README.md",
+  "entry": "mod.py",
+  "sandbox": true,
+  "lazy": false,
+  "enabled_by_default": true
+}

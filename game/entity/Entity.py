@@ -1,6 +1,7 @@
 import math
 
 from game.models.Model import Model
+from game.pooling import TEMPORARY_VECTORS
 from functions import roundPos
 
 class Entity:
@@ -84,6 +85,9 @@ class Entity:
         entities = getattr(self.gl, "entity", None)
         if entities is not None and self in entities:
             entities.remove(self)
+        grid = getattr(self.gl, "entity_grid", None)
+        if grid is not None:
+            grid.remove(self)
 
     def update_pos(self, dt):
         DX, DY, DZ = 0, 0, 0
@@ -132,23 +136,23 @@ class Entity:
         self.position = list(col)
 
     def collide(self, pos):
-        p = list(pos)
-        np = roundPos(pos)
-        for face in ((-1, 0, 0), (1, 0, 0), (0, -1, 0), (0, 1, 0), (0, 0, -1), (0, 0, 1)):
-            for i in (0, 1, 2):
-                if not face[i]:
-                    continue
-                d = (p[i] - np[i]) * face[i]
-                pad = 0.25
-                if d < pad:
-                    continue
-                for dy in (0, 1):
-                    op = list(np)
-                    op[1] -= dy
-                    op[i] += face[i]
-                    if tuple(op) in self.gl.cubes.collidable:
-                        p[i] -= (d - pad) * face[i]
-                        if face[1]:
-                            self.dy = 0
-                        break
-        return tuple(p)
+        with TEMPORARY_VECTORS.vector3(pos) as p, TEMPORARY_VECTORS.vector3(roundPos(pos)) as op:
+            np = roundPos(pos)
+            for face in ((-1, 0, 0), (1, 0, 0), (0, -1, 0), (0, 1, 0), (0, 0, -1), (0, 0, 1)):
+                for i in (0, 1, 2):
+                    if not face[i]:
+                        continue
+                    d = (p[i] - np[i]) * face[i]
+                    pad = 0.25
+                    if d < pad:
+                        continue
+                    for dy in (0, 1):
+                        op[:] = np
+                        op[1] -= dy
+                        op[i] += face[i]
+                        if tuple(op) in self.gl.cubes.collidable:
+                            p[i] -= (d - pad) * face[i]
+                            if face[1]:
+                                self.dy = 0
+                            break
+            return tuple(p)

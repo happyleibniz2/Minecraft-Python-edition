@@ -1,4 +1,5 @@
 import math
+import time
 from collections import deque
 
 import numpy as np
@@ -8,6 +9,10 @@ from game.blocks.Cube import Cube
 from game.blocks.RenderChunk import RenderChunk
 from game.blocks.Water import FluidState, water_face_vertices
 from game.Frustum import Frustum
+from game.Lighting.SectionLighting import section_key as lighting_section_key
+from game.graphics import draw_batches_by_texture
+from game.blocks.ChunkVisibility import ChunkVisibilityGraph
+from game.blocks.BlockUpdates import BlockUpdateScheduler
 from game.world.Biomes import Biomes, getBiomeByTemp
 from game.world.BiomeColors import BiomeColorProvider, is_tinted
 import settings  # for DISTANCE_CULLING and CHUNK_RENDER_DISTANCE
@@ -30,8 +35,11 @@ class CubeHandler:
         self.fluid_queue = deque()
         self.fluid_pending = set()
         self.fluid_accumulator = 0.0
+        self.block_updates = BlockUpdateScheduler()
+        self.block_updates.register_handler("block_change", self._apply_scheduled_block_change)
         self.water_tint_cache = {}
         self.biome_cache = {}
+        self.sky_heights = {}  # (x, z) -> highest opaque block Y for direct sky
         self.visible_water_chunks = []
         self.biome_colors = BiomeColorProvider()
         self.block_tint_cache = {}
@@ -46,8 +54,32 @@ class CubeHandler:
         self.rebuild_cube_budget = 512
         self.rebuild_time_budget = 0.008
 
-        # Conservative AABB frustum culling.
+        # Conservative AABB frustum culling and revision-cached section portals.
         self.frustum = Frustum()
+        self.visibility_graph = ChunkVisibilityGraph()
+
+    def _note_sky_block_added(self, position, cube):
+        if cube.type != "solid":
+            return
+        column = (position[0], position[2])
+        if position[1] > self.sky_heights.get(column, settings.WORLD_MIN_Y - 1):
+            self.sky_heights[column] = position[1]
+
+    def _note_sky_block_removed(self, position, cube):
+        if cube.type != "solid" or self.sky_heights.get((position[0], position[2])) != position[1]:
+            return
+        column = (position[0], position[2])
+        for y in range(position[1] - 1, settings.WORLD_MIN_Y - 1, -1):
+            if (position[0], y, position[2]) in self.collidable:
+                self.sky_heights[column] = y
+                break
+        else:
+            self.sky_heights.pop(column, None)
+
+    def _invalidate_lighting(self, position):
+        light = getattr(self.gl, "light", None)
+        if light is not None and hasattr(light, "invalidate_block"):
+            light.invalidate_block(position)
 
     def _get_chunk_key(self, pos):
         x, y, z = pos
@@ -159,6 +191,40 @@ class CubeHandler:
 
     REPLACEABLE = ("water", "lava", "tall_grass")
 
+    def queue_block_change(self, position, name=None, priority=10, delay=0):
+        return self.block_updates.schedule(
+            tuple(position), "block_change", priority, delay, name,
+        )
+
+    def _apply_scheduled_block_change(self, position, name):
+        if name is None:
+            self.remove(position)
+        else:
+            self.add(position, name, now=True)
+
+    def process_block_updates(self, max_updates=256, time_budget=0.002):
+        return self.block_updates.process(
+            max_updates=max_updates, time_budget=time_budget,
+        )
+
+    def _notify_logic_change(self, position, name):
+        self.block_updates.notify_neighbors(position, name, kind="logic", priority=0)
+
+    def apply_block_batch(self, changes):
+        """Apply one coalesced last-write-wins block transaction."""
+        coalesced = {}
+        for position, name in changes:
+            coalesced[tuple(position)] = name
+        applied = 0
+        for position, name in coalesced.items():
+            if name is None:
+                if position in self.cubes and self.cubes[position].name != "bedrock":
+                    self.remove(position)
+                    applied += 1
+            elif self.add(position, name, now=True):
+                applied += 1
+        return applied
+
     def add(self, p, t, now=False, fluid_level=0, fluid_source=None, fluid_falling=False):
         if t in ("torch", "tall_grass") and (p[0], p[1] - 1, p[2]) not in self.collidable:
             return False
@@ -179,6 +245,7 @@ class CubeHandler:
             source = fluid_level == 0 and not fluid_falling if fluid_source is None else fluid_source
             self.fluids[p] = FluidState(max(0, min(7, fluid_level)), source, fluid_falling)
 
+        self._note_sky_block_added(p, cube)
         chunk_key = self._get_chunk_key(p)
         self._get_or_create_chunk(chunk_key).add_cube(p, cube)
 
@@ -190,9 +257,11 @@ class CubeHandler:
             self._schedule_adjacent_water(p)
         if t == "torch" and getattr(self.gl, "light", None) is not None:
             self.gl.light.addLightSource(*p)
+        self._invalidate_lighting(p)
         mod_loader = getattr(self.gl, "mod_loader", None)
         if mod_loader is not None:
             mod_loader.post("block_added", scene=self.gl, position=p, block=cube)
+        self._notify_logic_change(p, t)
         return True
 
     def add_generated_chunk(self, origin, block_array, palette, min_y):
@@ -223,6 +292,7 @@ class CubeHandler:
         ys, xs, zs = np.nonzero(block_array)
         ids = block_array[ys, xs, zs]
         dirty = set()
+        lighting_dirty = set()
         added = 0
 
         for local_y, local_x, local_z, block_id in zip(
@@ -242,12 +312,14 @@ class CubeHandler:
             elif name == "water":
                 fluids[p] = FluidState(0, True, False)
 
+            self._note_sky_block_added(p, cube)
+            lighting_dirty.add(lighting_section_key(p))
             chunk_key = (p[0] // size_chunk_x, p[1] // size_chunk_y,
                          p[2] // size_chunk_z)
             chunk = render_chunks.get(chunk_key)
             if chunk is None:
                 chunk = self._get_or_create_chunk(chunk_key)
-            chunk.cubes[p] = cube
+            chunk.set_cube(p, cube, mark=False)
             dirty.add(chunk_key)
 
             if world_blocks is not None:
@@ -267,6 +339,11 @@ class CubeHandler:
                 if neighbour is not None:
                     neighbour.mark_dirty()
 
+        light = getattr(self.gl, "light", None)
+        if light is not None and hasattr(light, "invalidate_section"):
+            for key in lighting_dirty:
+                light.invalidate_section(key)
+
         if notify:
             for position, cube in added_cubes:
                 mod_loader.post("block_added", scene=self.gl,
@@ -284,8 +361,10 @@ class CubeHandler:
         cube = self.cubes.pop(p)
         if p in self.collidable:
             del self.collidable[p]
+        self._note_sky_block_removed(p, cube)
         if cube.name == "torch" and getattr(self.gl, "light", None) is not None:
             self.gl.light.removeLightSource(*p)
+        self._invalidate_lighting(p)
 
         chunk_key = self._get_chunk_key(p)
         chunk = self.render_chunks.get(chunk_key)
@@ -298,6 +377,7 @@ class CubeHandler:
         mod_loader = getattr(self.gl, "mod_loader", None)
         if mod_loader is not None:
             mod_loader.post("block_removed", scene=self.gl, position=p, block=cube)
+        self._notify_logic_change(p, None)
 
         # standing torches break when their supporting block disappears
         above = (p[0], p[1] + 1, p[2])
@@ -706,11 +786,16 @@ class CubeHandler:
                     self.chunk_distance_squared(chunk, player_pos))
 
         dirty.sort(key=priority)
+        deadline = time.perf_counter() + time_budget if time_budget > 0 else None
         for chunk in dirty[:max_rebuilds]:
             adaptive_budget = cube_budget * min(4, 1 << chunk.rebuild_restarts)
-            adaptive_time = (0 if time_budget <= 0 else
-                             time_budget * min(2, 1 + chunk.rebuild_restarts))
-            chunk.rebuild_step(adaptive_budget, adaptive_time)
+            if deadline is None:
+                remaining = 0
+            else:
+                remaining = max(0.0, deadline - time.perf_counter())
+                if remaining <= 0.0:
+                    break
+            chunk.rebuild_step(adaptive_budget, remaining)
 
     def chunks_within_distance(self, player_pos, render_distance=None):
         """Return the exact render-section set eligible for player updates."""
@@ -741,34 +826,26 @@ class CubeHandler:
         dz = max(z0 - player_pos[2], 0.0, player_pos[2] - z1)
         return dx * dx + dy * dy + dz * dz
 
-    def render(self, player_pos, render_distance=None):
+    def select_visible_chunks(self, player_pos, render_distance=None,
+                              extract_frustum=True, occlusion=True):
+        """Shared NumPy distance/frustum/occlusion selection for every renderer."""
         if render_distance is None:
             render_distance = settings.CHUNKS_RENDER_DISTANCE
-
-        self.frustum.extract()
-
+        if extract_frustum:
+            self.frustum.extract()
         chunks = list(self._iter_chunks_near(player_pos, render_distance))
         if not chunks:
-            self.visible_water_chunks = []
-            return
+            return []
 
-        # Vectorised distance + frustum culling.  Building the bounds array
-        # once per frame keeps all per-chunk Python arithmetic out of the hot
-        # path while still using the same conservative AABB test.
         count = len(chunks)
         sx, sy, sz = self.RENDER_CHUNK_SIZE
-        cx = np.fromiter((chunk.cx for chunk in chunks), dtype=np.float32,
-                         count=count)
-        cy = np.fromiter((chunk.cy for chunk in chunks), dtype=np.float32,
-                         count=count)
-        cz = np.fromiter((chunk.cz for chunk in chunks), dtype=np.float32,
-                         count=count)
+        cx = np.fromiter((chunk.cx for chunk in chunks), dtype=np.float32, count=count)
+        cy = np.fromiter((chunk.cy for chunk in chunks), dtype=np.float32, count=count)
+        cz = np.fromiter((chunk.cz for chunk in chunks), dtype=np.float32, count=count)
         x0 = cx * sx - 0.5
         y0 = cy * sy - 0.5
         z0 = cz * sz - 0.5
-        bounds = np.stack(
-            (x0, y0, z0, x0 + sx, y0 + sy, z0 + sz), axis=1
-        )
+        bounds = np.stack((x0, y0, z0, x0 + sx, y0 + sy, z0 + sz), axis=1)
 
         px, py, pz = player_pos
         if settings.DISTANCE_CULLING:
@@ -779,31 +856,50 @@ class CubeHandler:
             mask = distance_squared <= render_distance * render_distance
         else:
             mask = np.ones(count, dtype=bool)
-
         mask &= self.frustum.cube_in_frustum_batch(bounds)
         if not np.any(mask):
-            self.visible_water_chunks = []
-            return
+            return []
 
-        # Front-to-back order maximises early-Z rejection.  Use the AABB
-        # centre for a stable, cheap sort key.
         center_x = (bounds[:, 0] + bounds[:, 3]) * 0.5 - px
         center_y = (bounds[:, 1] + bounds[:, 4]) * 0.5 - py
         center_z = (bounds[:, 2] + bounds[:, 5]) * 0.5 - pz
-        center_distance = (center_x * center_x
-                           + center_y * center_y
-                           + center_z * center_z)
+        center_distance = (center_x * center_x + center_y * center_y + center_z * center_z)
         selected = np.nonzero(mask)[0]
         selected = selected[np.argsort(center_distance[selected], kind="stable")]
         visible = [chunks[int(index)] for index in selected]
+
+        graph = getattr(self, "visibility_graph", None)
+        if occlusion and graph is not None and getattr(settings, "CHUNK_OCCLUSION", True):
+            keys = graph.visible_keys(
+                player_pos, visible, self.render_chunks.values(), self.RENDER_CHUNK_SIZE,
+            )
+            if keys is not None:
+                visible = [chunk for chunk in visible
+                           if (chunk.cx, chunk.cy, chunk.cz) in keys]
+        return visible
+
+    @staticmethod
+    def _draw_chunk_pass(visible, batch_name, method_name):
+        if all(hasattr(chunk, batch_name) for chunk in visible):
+            draw_batches_by_texture([getattr(chunk, batch_name) for chunk in visible])
+        else:
+            # Lightweight visibility-test doubles and external custom chunks can
+            # retain their original immediate-render contract.
+            for chunk in visible:
+                getattr(chunk, method_name)()
+
+    def render(self, player_pos, render_distance=None):
+        visible = self.select_visible_chunks(player_pos, render_distance)
+        if not visible:
+            self.visible_water_chunks = []
+            return
 
         # Explicit state changes are substantially cheaper than
         # glPushAttrib/glPopAttrib, which can force a driver round-trip.
         glDisable(GL_BLEND)
         glDepthMask(GL_TRUE)
         glEnable(GL_DEPTH_TEST)
-        for chunk in visible:
-            chunk.render_opaque()
+        self._draw_chunk_pass(visible, "batch", "render_opaque")
 
         # Binary foliage/plant cutouts write depth only for genuinely opaque
         # texels. Keeping blending off prevents partial mip alpha from hiding
@@ -811,16 +907,14 @@ class CubeHandler:
         glDisable(GL_BLEND)
         glEnable(GL_ALPHA_TEST)
         glAlphaFunc(GL_GREATER, 0.5)
-        for chunk in visible:
-            chunk.render_cutout()
+        self._draw_chunk_pass(visible, "cutout_batch", "render_cutout")
 
         # tinted grass side overlays: alpha cut-outs sitting on the dirt sides
         glEnable(GL_BLEND)
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
         glEnable(GL_POLYGON_OFFSET_FILL)
         glPolygonOffset(-1.0, -1.0)
-        for chunk in visible:
-            chunk.render_overlay()
+        self._draw_chunk_pass(visible, "overlay_batch", "render_overlay")
         glDisable(GL_POLYGON_OFFSET_FILL)
 
         self.visible_water_chunks = list(reversed(visible))
@@ -843,3 +937,17 @@ class CubeHandler:
         for chunk in self.visible_water_chunks:
             chunk.render_water()
         glDepthMask(GL_TRUE)
+
+    def close(self):
+        for chunk in self.render_chunks.values():
+            chunk.close()
+        self.render_chunks.clear()
+        self._chunks_by_column.clear()
+        self.cubes.clear()
+        self.collidable.clear()
+        self.fluids.clear()
+        self.fluid_queue.clear()
+        self.fluid_pending.clear()
+        self.block_updates.clear()
+        self.sky_heights.clear()
+        self.visible_water_chunks = []

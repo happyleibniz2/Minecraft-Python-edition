@@ -1,7 +1,15 @@
 # Python Forge-style Mods
 
-Mods placed here are loaded automatically.
+Mods placed here are managed from the main menu's **Mods** screen. Metadata is
+scanned without executing mod code; enabled eager mods load at startup, while
+lazy mods load only on request.
 
-They are community projects and are not affiliated with or endorsed by this project.
+- [Mod API and manifest reference](docs/API.md)
+- [Safety model and permissions](docs/SECURITY.md)
+- [Mod manager UI and lifecycle](docs/MOD_MANAGER.md)
+- [Copyable SDK template](sdk/template/)
+- [SDK examples](sdk/examples/)
 
-Users are responsible for ensuring their mods comply with applicable third-party licenses.
+Mods are community projects and are not affiliated with or endorsed by this
+project. Only install trusted native Python mods. Users are responsible for
+ensuring their mods comply with applicable third-party licenses.

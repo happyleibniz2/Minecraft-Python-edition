@@ -6,6 +6,7 @@ import numpy as np
 from OpenGL.GL import *
 from OpenGL.GLU import gluLookAt
 from game.shader_utils import compile_shader_program
+from game.Lighting.SectionLighting import VoxelLightingEngine, section_key
 import settings
 
 
@@ -13,6 +14,7 @@ VERTEX_SHADER = """
 #version 120
 varying vec4 vertexColor;
 varying float torchLight;
+varying float voxelSkyLight;
 varying float fogDistance;
 varying vec3 worldPosition;
 varying vec4 shadowCoord;
@@ -39,6 +41,7 @@ void main() {
     gl_TexCoord[0] = gl_MultiTexCoord0;
     vertexColor = gl_Color;
     torchLight = gl_MultiTexCoord0.z;
+    voxelSkyLight = gl_MultiTexCoord0.w;
     vec4 viewPosition = gl_ModelViewMatrix * animatedPosition;
     vec4 world = inverseViewMatrix * viewPosition;
     fogDistance = length(viewPosition.xyz);
@@ -66,6 +69,7 @@ uniform float weatherStrength;
 uniform float dynamicLighting;
 varying vec4 vertexColor;
 varying float torchLight;
+varying float voxelSkyLight;
 varying float fogDistance;
 varying vec3 worldPosition;
 varying vec4 shadowCoord;
@@ -125,6 +129,7 @@ void main() {
     vec3 nightSky = vec3(0.34, 0.42, 0.72) * skyLight;
     vec3 daySky = vec3(1.04, 1.00, 0.91) * skyLight;
     vec3 skylight = mix(nightSky, daySky, dayAmount);
+    skylight *= mix(0.08, 1.0, clamp(voxelSkyLight, 0.0, 1.0));
 
     float flicker = 0.975 + 0.025 * sin(gameTime * 8.0
                      + worldPosition.x * 1.7 + worldPosition.z * 2.3);
@@ -206,6 +211,60 @@ class Light:
         self.last_shadow_time = -999.0
         self.last_shadow_center = None
         self.last_shadow_direction = None
+        self.voxel_lighting = VoxelLightingEngine(
+            snapshot_provider=self._snapshot_light_section,
+            asynchronous=True, workers=getattr(settings, "LIGHT_WORKERS", 1),
+            on_commit=self._light_section_committed,
+        )
+
+    def invalidate_block(self, position):
+        return self.voxel_lighting.invalidate_position(position)
+
+    def invalidate_section(self, key):
+        return self.voxel_lighting.invalidate_section(tuple(key))
+
+    def _snapshot_light_section(self, key, revision):
+        cubes = getattr(self.gl, "cubes", None)
+        if cubes is None:
+            return None
+        opacity = np.zeros(16 ** 3, dtype=bool)
+        emission = np.zeros(16 ** 3, dtype=np.uint8)
+        exposure = np.zeros(16 ** 3, dtype=bool)
+        origin = tuple(component * 16 for component in key)
+        for y in range(16):
+            for z in range(16):
+                for x in range(16):
+                    position = (origin[0] + x, origin[1] + y, origin[2] + z)
+                    index = x + 16 * (z + 16 * y)
+                    cube = cubes.cubes.get(position)
+                    if cube is not None:
+                        opacity[index] = cube.type == "solid"
+                        emission[index] = {
+                            "torch": 14, "glowstone": 15, "lava": 12,
+                        }.get(cube.name, 0)
+                    highest = cubes.sky_heights.get(
+                        (position[0], position[2]), settings.WORLD_MIN_Y - 1,
+                    )
+                    exposure[index] = position[1] > highest and not opacity[index]
+        return {
+            "opacity": opacity, "emission": emission, "sky_exposure": exposure,
+            "revision": revision,
+        }
+
+    def _light_section_committed(self, result):
+        self._vertex_light_cache.clear()
+        cubes = getattr(self.gl, "cubes", None)
+        if cubes is None:
+            return
+        origin = tuple(component * 16 for component in result.key)
+        minimum = cubes._get_chunk_key(origin)
+        maximum = cubes._get_chunk_key(tuple(value + 15 for value in origin))
+        for cx in range(minimum[0], maximum[0] + 1):
+            for cy in range(minimum[1], maximum[1] + 1):
+                for cz in range(minimum[2], maximum[2] + 1):
+                    chunk = cubes.render_chunks.get((cx, cy, cz))
+                    if chunk is not None:
+                        chunk.mark_dirty()
 
     def initialize(self):
         """Compile the GLSL 1.20 compatibility shader, with safe fallback."""
@@ -297,18 +356,23 @@ class Light:
         self.weather_strength = max(0.0, min(1.0, float(strength)))
 
     def get_vertex_light(self, vertex):
-        """Smooth torch light at a vertex, 15 down to 0 over 15 blocks."""
-        if not self.lightSources:
-            return 0.0
+        """Return the strongest propagated block light / legacy radial light."""
         key = tuple(vertex)
         cached = self._vertex_light_cache.get(key)
         if cached is not None:
             return cached
-        light = self._calculate_vertex_light(*key)
+        _sky, propagated = self.voxel_lighting.sample(key)
+        light = propagated / 15.0
+        if self.lightSources:
+            light = max(light, self._calculate_vertex_light(*key))
         if len(self._vertex_light_cache) >= 65536:
             self._vertex_light_cache.clear()
         self._vertex_light_cache[key] = light
         return light
+
+    def get_sky_light(self, vertex):
+        sky, _block = self.voxel_lighting.sample(vertex, default_sky=15)
+        return sky / 15.0
 
     def _calculate_vertex_light(self, x, y, z):
         brightest = 0.0
@@ -329,7 +393,8 @@ class Light:
         return max(0.0, min(1.0, brightest))
 
     def close(self):
-        """Release caches and shadow-map resources before a world reset."""
+        """Release caches, workers and shadow-map resources before a reset."""
+        self.voxel_lighting.close()
         self._vertex_light_cache.clear()
         resources = (
             (self.shadow_fbo, lambda value: glDeleteFramebuffers(1, [value])),
@@ -364,18 +429,17 @@ class Light:
         self.shadow_ready = False
 
     def texture_coordinates(self, face_vertices, cube=None):
-        """UV plus per-vertex torch light encoded in texture-coordinate Z."""
-        if not self.lightSources:
-            # No torch can reach this face, so every vertex has zero light.
-            # Returning a shared constant avoids four cache lookups per face
-            # during the initial world mesh.
-            return 't3f', (0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0)
+        """UV plus independent propagated block/sky channels in Z/W."""
+        if not self.voxel_lighting.committed and not self.lightSources:
+            return 't4f', (0, 0, 0, 1, 1, 0, 0, 1,
+                           1, 1, 0, 1, 0, 1, 0, 1)
         uv = ((0, 0), (1, 0), (1, 1), (0, 1))
         coords = []
         for index, (u, v) in enumerate(uv):
             vertex = face_vertices[index * 3:index * 3 + 3]
-            coords.extend((u, v, self.get_vertex_light(vertex)))
-        return 't3f', tuple(coords)
+            coords.extend((u, v, self.get_vertex_light(vertex),
+                           self.get_sky_light(vertex)))
+        return 't4f', tuple(coords)
 
     def sway_attribute(self, face_vertices, cube):
         """Per-vertex wind weight for leaves/grass, using a generic attribute."""
@@ -441,6 +505,9 @@ class Light:
 
     def update(self, dt=0.0):
         self.elapsed += max(0.0, dt)
+        # Workers only produce immutable results; this main-thread poll swaps
+        # the previous frame's committed light with newly completed sections.
+        self.voxel_lighting.poll(getattr(settings, "LIGHT_COMMIT_BUDGET", 4))
 
     def begin_shadow_pass(self, center, light_direction):
         if not self.enabled or not self.shadow_texture:

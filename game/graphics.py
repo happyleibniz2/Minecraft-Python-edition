@@ -11,6 +11,8 @@ uploaded to a VBO and referenced with an offset.  VBO-backed arrays work with
 both the fixed-function pipeline and the compatibility shader.
 """
 
+import ctypes
+
 import numpy as np
 from OpenGL.GL import (
     GL_ARRAY_BUFFER,
@@ -176,6 +178,107 @@ class FixedFunctionVertexList:
         self._generic = []
 
 
+class InterleavedVertexList:
+    """One VBO owning position/color/UV/sway rows for a compiled chunk pass."""
+
+    STRIDE = 12 * 4
+    POSITION_OFFSET = 0
+    COLOR_OFFSET = 3 * 4
+    TEXCOORD_OFFSET = 7 * 4
+    SWAY_OFFSET = 11 * 4
+
+    def __init__(self, vertices):
+        self.vertices = np.ascontiguousarray(vertices, dtype=np.float32)
+        if self.vertices.ndim != 2 or self.vertices.shape[1] != 12:
+            raise ValueError("interleaved mesh must have shape (vertices, 12)")
+        self.count = int(self.vertices.shape[0])
+        self.buffer_id = _upload(self.vertices) if self.count else 0
+
+    def view(self, first, count, sway_location=None):
+        return InterleavedVertexRange(self, first, count, sway_location)
+
+    def draw(self, mode, first=0, count=None, sway_location=None):
+        if not self.buffer_id:
+            return
+        count = self.count - first if count is None else int(count)
+        if count <= 0:
+            return
+        base = int(first) * self.STRIDE
+        enabled = []
+        try:
+            glBindBuffer(GL_ARRAY_BUFFER, self.buffer_id)
+            glEnableClientState(GL_VERTEX_ARRAY)
+            glEnableClientState(GL_COLOR_ARRAY)
+            glEnableClientState(GL_TEXTURE_COORD_ARRAY)
+            enabled.extend((GL_VERTEX_ARRAY, GL_COLOR_ARRAY, GL_TEXTURE_COORD_ARRAY))
+            glVertexPointer(3, GL_FLOAT, self.STRIDE,
+                            ctypes.c_void_p(base + self.POSITION_OFFSET))
+            glColorPointer(4, GL_FLOAT, self.STRIDE,
+                           ctypes.c_void_p(base + self.COLOR_OFFSET))
+            glTexCoordPointer(4, GL_FLOAT, self.STRIDE,
+                              ctypes.c_void_p(base + self.TEXCOORD_OFFSET))
+            if sway_location is not None:
+                glEnableVertexAttribArray(sway_location)
+                glVertexAttribPointer(
+                    sway_location, 1, GL_FLOAT, GL_FALSE, self.STRIDE,
+                    ctypes.c_void_p(base + self.SWAY_OFFSET),
+                )
+            glDrawArrays(mode, 0, count)
+        finally:
+            if sway_location is not None:
+                glDisableVertexAttribArray(sway_location)
+            for state in enabled:
+                glDisableClientState(state)
+            glBindBuffer(GL_ARRAY_BUFFER, 0)
+
+    def delete(self):
+        if self.buffer_id:
+            try:
+                glDeleteBuffers(1, [self.buffer_id])
+            except Exception:
+                pass
+        self.buffer_id = 0
+        self.vertices = None
+        self.count = 0
+
+
+class InterleavedVertexRange:
+    """A lightweight texture range view sharing its owner's single VBO."""
+
+    _interleaved = True
+    _position_size = 3
+    _color_size = 4
+    _texcoord_size = 4
+    _generic = []
+
+    def __init__(self, owner, first, count, sway_location=None):
+        self.owner = owner
+        self.first = int(first)
+        self.count = int(count)
+        self.sway_location = sway_location
+        self._stride = owner.STRIDE
+        self._base_offset = self.first * owner.STRIDE
+
+    @property
+    def _position_vbo(self):
+        return self.owner.buffer_id
+
+    @property
+    def _color_vbo(self):
+        return self.owner.buffer_id
+
+    @property
+    def _texcoord_vbo(self):
+        return self.owner.buffer_id
+
+    def draw(self, mode):
+        self.owner.draw(mode, self.first, self.count, self.sway_location)
+
+    def delete(self):
+        # The owning DisposableBatch deletes the shared VBO exactly once.
+        self.count = 0
+
+
 def draw_vertices(mode, vertices, components=3):
     count = len(vertices) // components
     FixedFunctionVertexList(count, (f"v{components}f", vertices)).draw(mode)
@@ -187,12 +290,25 @@ class DisposableBatch:
     def __init__(self):
         self.vertex_lists = []
         self._entries = []
+        self._owners = []
 
     def add(self, count, mode, group, *attributes):
         vertex_list = FixedFunctionVertexList(count, *attributes)
         self.vertex_lists.append(vertex_list)
         self._entries.append((mode, group, vertex_list))
         return vertex_list
+
+    def add_compiled(self, mesh):
+        """Add one compiled pass; texture ranges share exactly one VBO."""
+        owner = InterleavedVertexList(mesh.vertices)
+        self._owners.append(owner)
+        for draw_range in mesh.ranges:
+            vertex_list = owner.view(
+                draw_range.first, draw_range.count, draw_range.sway_location,
+            )
+            self.vertex_lists.append(vertex_list)
+            self._entries.append((draw_range.mode, draw_range.group, vertex_list))
+        return owner
 
     def draw(self):
         from OpenGL.GL import glEnable
@@ -210,9 +326,43 @@ class DisposableBatch:
 
     def reset(self):
         lists, self.vertex_lists = self.vertex_lists, []
+        owners, self._owners = self._owners, []
         self._entries = []
         for vertex_list in lists:
             vertex_list.delete()
+        for owner in owners:
+            owner.delete()
 
     def dispose(self):
         self.reset()
+
+
+def draw_batches_by_texture(batches):
+    """Draw many chunk batches with one texture state change per group.
+
+    Stable sorting retains front-to-back chunk order inside each texture. Water
+    deliberately does not use this helper because it needs global back-to-front
+    chunk ordering instead.
+    """
+    entries = [entry for batch in batches for entry in batch._entries]
+    entries.sort(key=lambda entry: id(entry[1]))
+    from OpenGL.GL import glEnable
+    index = 0
+    draw_calls = 0
+    while index < len(entries):
+        group = entries[index][1]
+        if group is not None:
+            group.set_state()
+            texture = getattr(group, "texture", None)
+            if texture is not None:
+                glEnable(texture.target)
+        try:
+            while index < len(entries) and entries[index][1] is group:
+                mode, _group, vertex_list = entries[index]
+                vertex_list.draw(mode)
+                draw_calls += 1
+                index += 1
+        finally:
+            if group is not None:
+                group.unset_state()
+    return draw_calls

@@ -63,11 +63,17 @@ class _VAOGeometry:
         glGenVertexArrays(1, self.vao)
         glBindVertexArray(self.vao)
 
-        self._attribute(0, vertex_list._position_vbo, vertex_list._position_size)
+        interleaved = getattr(vertex_list, "_interleaved", False)
+        stride = vertex_list._stride if interleaved else 0
+        base = vertex_list._base_offset if interleaved else 0
+        self._attribute(0, vertex_list._position_vbo, vertex_list._position_size,
+                        stride=stride, offset=base)
         if vertex_list._color_vbo:
-            self._attribute(1, vertex_list._color_vbo, vertex_list._color_size)
+            self._attribute(1, vertex_list._color_vbo, vertex_list._color_size,
+                            stride=stride, offset=base + (12 if interleaved else 0))
         if vertex_list._texcoord_vbo:
-            self._attribute(2, vertex_list._texcoord_vbo, vertex_list._texcoord_size)
+            self._attribute(2, vertex_list._texcoord_vbo, vertex_list._texcoord_size,
+                            stride=stride, offset=base + (28 if interleaved else 0))
 
         quad_count = vertex_list.count // 4
         base = np.arange(quad_count, dtype=np.uint32) * 4
@@ -89,10 +95,11 @@ class _VAOGeometry:
         glBindBuffer(GL_ARRAY_BUFFER, previous_vbo.value)
 
     @staticmethod
-    def _attribute(location, buffer_id, size):
+    def _attribute(location, buffer_id, size, stride=0, offset=0):
         glBindBuffer(GL_ARRAY_BUFFER, buffer_id)
         glEnableVertexAttribArray(location)
-        glVertexAttribPointer(location, size, GL_FLOAT, GL_FALSE, 0, None)
+        pointer = ctypes.c_void_p(offset) if stride else None
+        glVertexAttribPointer(location, size, GL_FLOAT, GL_FALSE, stride, pointer)
 
     def draw(self):
         glBindVertexArray(self.vao)
@@ -162,28 +169,9 @@ class AnimeWorldRenderer:
 
     def _visible_chunks(self):
         handler = self.scene.cubes
-        player_pos = self.scene.player.position
-        render_distance = settings.CHUNKS_RENDER_DISTANCE
-        chunks = list(handler._iter_chunks_near(player_pos, render_distance))
-        if not chunks:
-            handler.visible_water_chunks = []
-            return []
-        handler.frustum.extract()
-        bounds = np.asarray([handler.chunk_bounds(chunk) for chunk in chunks], dtype=np.float32)
-        if settings.DISTANCE_CULLING:
-            px, py, pz = player_pos
-            dx = np.maximum(np.maximum(bounds[:, 0] - px, px - bounds[:, 3]), 0.0)
-            dy = np.maximum(np.maximum(bounds[:, 1] - py, py - bounds[:, 4]), 0.0)
-            dz = np.maximum(np.maximum(bounds[:, 2] - pz, pz - bounds[:, 5]), 0.0)
-            mask = dx * dx + dy * dy + dz * dz <= render_distance * render_distance
-        else:
-            mask = np.ones(len(chunks), dtype=bool)
-        mask &= handler.frustum.cube_in_frustum_batch(bounds)
-        centers = (bounds[:, :3] + bounds[:, 3:]) * 0.5 - np.asarray(player_pos)
-        distance = np.sum(centers * centers, axis=1)
-        selected = np.nonzero(mask)[0]
-        selected = selected[np.argsort(distance[selected], kind="stable")]
-        visible = [chunks[int(index)] for index in selected]
+        visible = handler.select_visible_chunks(
+            self.scene.player.position, settings.CHUNKS_RENDER_DISTANCE,
+        )
         handler.visible_water_chunks = list(reversed(visible))
         return visible
 

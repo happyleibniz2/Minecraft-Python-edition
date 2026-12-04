@@ -1,0 +1,14 @@
+{
+  "id": "genshin_characters",
+  "name": "Genshin Characters",
+  "version": "1.0.0",
+  "author": "Community asset pack",
+  "description": "Lazy-loaded FBX character entities with generated placeholder textures in headless mode.",
+  "dependencies": [],
+  "conflicts": [],
+  "permissions": [],
+  "documentation": "mods/GenshinCharacters/README.md",
+  "entry": "mod.py",
+  "sandbox": false,
+  "lazy": false
+}

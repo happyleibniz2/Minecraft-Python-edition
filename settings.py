@@ -8,7 +8,10 @@ pyglet.options['shadow_window'] = False
 import random
 # import timeit
 
-from pyglet import font
+# Strict headless tooling must not initialize Pyglet's GL/font backend merely
+# by importing settings. Interactive startup retains normal font registration.
+if not pyglet.options['headless']:
+    from pyglet import font
 import json
 import logging
 import os
@@ -27,10 +30,11 @@ def load_language():
 
 
 translations = load_language()
-if current_language == "zh":
-    font.add_file('gui/MinecraftAE.ttf')
-elif current_language == "en":
-    font.add_file('gui/main.ttf')
+if not pyglet.options['headless']:
+    if current_language == "zh":
+        font.add_file('gui/MinecraftAE.ttf')
+    elif current_language == "en":
+        font.add_file('gui/main.ttf')
 
 # pyglet 2.x font.load() requires a current GL context.  settings is imported
 # before the host window exists, so only register the font files here.  Labels
@@ -213,7 +217,10 @@ TOUCH_MODE = False
 TOUCH_LOOK_SENSITIVITY = 0.22  # degrees per pixel of finger drag
 RENDER_DISTANCE = 192
 DISTANCE_CULLING = True
+CHUNK_OCCLUSION = True
 CHUNKS_RENDER_DISTANCE = 96
+LIGHT_WORKERS = 1
+LIGHT_COMMIT_BUDGET = 4
 WORLD_MIN_Y = -64
 WORLD_MAX_Y = 319
 SEA_LEVEL = 63

@@ -1,0 +1,16 @@
+{
+  "id": "my_mod",
+  "name": "My Mod",
+  "version": "1.0.0",
+  "author": "Your Name",
+  "description": "Describe what this mod adds.",
+  "dependencies": [],
+  "conflicts": [],
+  "permissions": [],
+  "documentation": "mods/my_mod/README.md",
+  "entry": "mod.py",
+  "sandbox": true,
+  "lazy": false,
+  "auto_unload": false,
+  "enabled_by_default": true
+}

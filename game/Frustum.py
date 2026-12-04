@@ -21,6 +21,12 @@ class Frustum:
         # PyOpenGL exposes OpenGL's column-major matrices transposed.
         proj = np.asarray(glGetFloatv(GL_PROJECTION_MATRIX), dtype=np.float32).reshape(4, 4).T
         modl = np.asarray(glGetFloatv(GL_MODELVIEW_MATRIX), dtype=np.float32).reshape(4, 4).T
+        return self.extract_from_matrices(proj, modl)
+
+    def extract_from_matrices(self, projection, modelview):
+        """Extract planes from supplied row-major matrices without reading GL."""
+        proj = np.asarray(projection, dtype=np.float32).reshape(4, 4)
+        modl = np.asarray(modelview, dtype=np.float32).reshape(4, 4)
         clip = np.dot(proj, modl)
 
         # Right plane
@@ -42,6 +48,7 @@ class Frustum:
         nonzero = magnitudes != 0
         if np.any(nonzero):
             self.planes[nonzero] /= magnitudes[nonzero, None]
+        return self.planes
 
     def cube_in_frustum(self, x0, y0, z0, x1, y1, z1):
         """

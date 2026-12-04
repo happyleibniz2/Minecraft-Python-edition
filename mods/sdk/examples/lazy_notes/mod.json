@@ -1,0 +1,16 @@
+{
+  "id": "lazy_notes",
+  "name": "Lazy Notes Example",
+  "version": "1.0.0",
+  "author": "Minecraft Python Edition SDK",
+  "description": "Stores a note only after explicit activation and data permission approval.",
+  "dependencies": [],
+  "conflicts": [],
+  "permissions": ["filesystem.write"],
+  "documentation": "mods/sdk/examples/lazy_notes/README.md",
+  "entry": "mod.py",
+  "sandbox": true,
+  "lazy": true,
+  "auto_unload": true,
+  "enabled_by_default": false
+}

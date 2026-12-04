@@ -86,6 +86,4 @@ def draw_world(scene, dt=0.0, flip=True):
 
 def close_world(scene):
     AnimatedTextureGroup.clock = staticmethod(_ORIGINAL_WATER_CLOCK)
-    scene.light.close()
-    scene.clouds.close()
-    scene.worldGen._shutdown_executor()
+    scene.close()

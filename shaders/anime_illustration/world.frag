@@ -4,6 +4,7 @@ in vec3 v_worldpos;
 in vec4 v_color;
 in vec2 v_uv;
 in float v_torch;
+in float v_sky;
 in float v_view_distance;
 
 uniform sampler2D texture0;
@@ -107,8 +108,9 @@ void main() {
                    * anisotropic * u_spec_intensity;
 
     vec3 base = texel.rgb * v_color.rgb * baseTint;
-    vec3 ambient = u_sky_color * u_ambient_strength;
-    vec3 illumination = ambient + u_sun_color * (0.28 + 0.72 * wrap);
+    float skyVisibility = mix(0.08, 1.0, clamp(v_sky, 0.0, 1.0));
+    vec3 ambient = u_sky_color * u_ambient_strength * skyVisibility;
+    vec3 illumination = ambient + u_sun_color * (0.28 + 0.72 * wrap) * skyVisibility;
     illumination += vec3(1.15, 0.65, 0.32) * v_torch * u_torch_strength;
 
     vec3 color = base * illumination;
