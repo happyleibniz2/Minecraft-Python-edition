@@ -83,7 +83,7 @@ class ShaderHeadlessTests(unittest.TestCase):
         self.light.set_environment((0.04, 0.06, 0.10), 1000.0, 2000.0)
         self.light.set_clouds((0.0, 0.0), 0.55)
 
-    def _draw_lighting(self):
+    def _draw_lighting(self, vertices=None):
         self._lighting_fixture()
         glViewport(0, 0, 160, 120)
         glClearColor(0.04, 0.06, 0.10, 1)
@@ -96,7 +96,7 @@ class ShaderHeadlessTests(unittest.TestCase):
         glActiveTexture(GL_TEXTURE0)
         glBindTexture(GL_TEXTURE_2D, self._lighting_texture.id)
         self.assertTrue(self.light.begin_render())
-        self._lighting_vertices.draw(GL_QUADS)
+        (vertices or self._lighting_vertices).draw(GL_QUADS)
         self.light.end_render()
         self.host.window.flip()
 
@@ -184,6 +184,37 @@ class ShaderHeadlessTests(unittest.TestCase):
         self.assertLess(metrics["average_ms"], 33.0)
         capture(self.host, "shader_performance_final.png")
         assert_no_gl_error("100 lighting frames")
+
+    def test_04_cave_light_ignores_sun_and_cloud_shadows(self):
+        self._lighting_fixture()
+        source = self._lighting_vertices
+        texcoords = source._texcoord.reshape(source.count, 3)
+        cave_texcoords = np.column_stack(
+            (texcoords, np.zeros(source.count, dtype=np.float32))
+        )
+        cave = FixedFunctionVertexList(
+            source.count,
+            ("v3f", source._position),
+            ("c4f", source._color),
+            ("t4f", cave_texcoords.ravel()),
+        )
+        try:
+            self.light.set_sky_brightness(1.0)
+            self.light.shadow_ready = False
+            self.light.set_clouds((0.0, 0.0), 0.0)
+            self._draw_lighting(cave)  # warm up the cave VBOs
+            clear = self._pixels(capture(self.host, "shader_cave_clear.png"))
+
+            # Force maximum cloud density. With zero voxel skylight this must
+            # not alter either ambient cave light or the fixture's torchlight.
+            self.light.set_clouds((0.0, 0.0), 1000.0)
+            self._draw_lighting(cave)
+            covered = self._pixels(capture(self.host, "shader_cave_clouded.png"))
+            self.assertEqual(clear, covered)
+            assert_no_gl_error("cave cloud-shadow regression")
+        finally:
+            cave.delete()
+            self.light.set_clouds((0.0, 0.0), 0.55)
 
 
 if __name__ == "__main__":

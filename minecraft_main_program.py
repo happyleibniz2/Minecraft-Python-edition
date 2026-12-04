@@ -20,6 +20,7 @@ from pyglet.window import key
 from OpenGL.GL import *
 from OpenGL.raw.GLU import gluOrtho2D
 from functions import drawInfoLabel, getElpsTime, translateSeed
+from game.DebugOverlay import DebugOverlay
 from game.GUI.Button import Button
 from game.GUI.Editarea import Editarea
 from game.GUI.GUI import GUI
@@ -32,7 +33,6 @@ from game.sound.Sound import Sound
 from game.sound.audio import load_sound, shutdown_audio
 from game.Scene import Scene
 from game.TouchControls import TouchControls
-from game.world.Biomes import getBiomeByTemp
 from game.world.worldGenerator import worldGenerator
 from settings import *
 import settings
@@ -468,6 +468,12 @@ def gen_world(mc):
             gui.drawImage(tex, ix, iy, layer=0)
             gui.drawImage(tex2, ix, iy, layer=1)
     needs_spawn = scene.startPlayerPos == [0, -9000, 0]
+    if needs_spawn and scene.worldGen.generated_count == 0:
+        # Center initial generation on dry terrain instead of generating an
+        # ocean first and later falling back to a water spawn.
+        land = scene.worldGen.find_land_column()
+        if land is not None:
+            player.position[0], player.position[2] = land
     generated_before_update = scene.worldGen.generated_count > chunk_cnt
     if generated_before_update:
         # Stop expanding the initial radius and drain blocks already generated.
@@ -475,21 +481,26 @@ def gen_world(mc):
     else:
         scene.genWorld()
     mesh_center = (player.position if not needs_spawn else
-                   [0, settings.SEA_LEVEL + settings.PLAYER_EYE_HEIGHT, 0])
+                   [player.position[0], settings.SEA_LEVEL + settings.PLAYER_EYE_HEIGHT,
+                    player.position[2]])
     scene.cubes.rebuild_dirty_chunks(
         mesh_center, max_rebuilds=8, cube_budget=1024, time_budget=0
     )
     generated_enough = scene.worldGen.generated_count > chunk_cnt
     pending_blocks_ready = not scene.worldGen.loading and not scene.worldGen.pending_columns
     if generated_enough and pending_blocks_ready and needs_spawn:
-        spawn = scene.worldGen.find_safe_spawn(0, 0, radius=48)
-        if spawn is None:
-            spawn = scene.worldGen.find_safe_spawn(0, 0, radius=48, allow_water=True)
+        # Never use the ocean as a fallback. If the initially loaded area is
+        # all water, keep expanding it until a safe land column is available.
+        spawn = scene.worldGen.find_safe_spawn(
+            player.position[0], player.position[2], radius=96,
+        )
         if spawn is not None:
             scene.startPlayerPos = list(spawn)
             player.position = list(spawn)
             player.lastPlayerPosOnGround = list(spawn)
             needs_spawn = False
+        else:
+            scene.genWorld()
     initial_chunks = scene.cubes.chunks_within_distance(
         player.position if not needs_spawn else mesh_center
     )
@@ -833,7 +844,7 @@ if style_manager.get_active() == "anime_illustration":
 host.before_flip = style_manager.before_flip
 logging.debug("Visual style manager initialized: %s", style_manager.get_active())
 
-showInfoLabel = False
+debug_overlay = DebugOverlay(MC_VERSION)
 
 print("Loading splashes...")
 logging.debug("Loading splashes...")
@@ -908,7 +919,7 @@ class GameEventHandler:
         self.mbclicked = None
 
     def on_key_press(self, symbol, modifiers):
-        global fullscreen, WIDTH, HEIGHT, resizeEvent, showInfoLabel
+        global fullscreen, WIDTH, HEIGHT, resizeEvent
         self.keys.append(symbol)
 
         if symbol == key.F11:
@@ -954,7 +965,7 @@ class GameEventHandler:
         if symbol == key._9:
             player.inventory.activeInventory = 8
         if symbol == key.F3:
-            showInfoLabel = not showInfoLabel
+            debug_overlay.toggle()
         if symbol == key.B and self.host.key_down(key.F3):
             scene.show_hitboxes = not scene.show_hitboxes
         if symbol == key.T and not IN_MENU:
@@ -1116,18 +1127,7 @@ while not host.closed:
         if scene.touchControls is not None:
             scene.touchControls.render()
 
-        if showInfoLabel:
-            drawInfoLabel(scene, f"Minecraft {MC_VERSION} ({MC_VERSION}/vanilla)\n"
-                                 f"s fps\n"
-                                 f"XYZ: {round(player.x(), 3)} / {round(player.y(), 5)} / {round(player.z(), 3)}\n"
-                                 f"Block: {round(player.x())} / {round(player.y())} / {round(player.z())}\n"
-                                 f"Facing: {player.rotation[1]} / {player.rotation[0]}\n"
-                                 f"Biome: {getBiomeByTemp(scene.worldGen.perlinBiomes(player.x(), player.z()) * 3)}\n"
-                                 f"Looking at: {scene.lookingAt}\n"
-                                 f"Count of chunks: {scene.worldGen.generated_count} "
-                                 f"({scene.worldGen.start})",
-                          shadow=False, label_color=(224, 224, 224), xx=scene.WIDTH // 2, yy=scene.HEIGHT // 2,
-                          style=[('', '')], size=12, anchor_x='center')
+        debug_overlay.draw(scene, clock.get_fps())
         host.flip()
         clock.tick(MAX_FPS)
     elif PAUSE and not IN_MENU:

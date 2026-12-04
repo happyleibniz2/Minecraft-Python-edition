@@ -22,6 +22,31 @@ class ModalWindow:
     def setWindow(self, win):
         self.window = win
 
+    @staticmethod
+    def cell_bounds(position):
+        """Return the full 36px slot rectangle in top-left coordinates.
+
+        Items occupy the inner 32px. Including the two-pixel border on every
+        side makes the whole visible slot clickable, not just its center.
+        """
+        if len(position) > 2:
+            return position[0], position[1], position[2], position[3]
+        return position[0] - 2, position[1] - 2, 36, 36
+
+    def cell_at(self, mouse_pos):
+        """Return the slot under a top-left-origin mouse position."""
+        if self.window is None:
+            return None
+        origin_x = self.gl.WIDTH // 2 - self.window.width // 2
+        origin_y = self.gl.HEIGHT // 2 - self.window.height // 2
+        for cell, (position, _stack) in self.cellPositions.items():
+            x, y, w, h = self.cell_bounds(position)
+            x += origin_x
+            y += origin_y
+            if x <= mouse_pos[0] <= x + w and y <= mouse_pos[1] <= y + h:
+                return cell
+        return None
+
     def destroyWindow(self):
         self.gl.allowEvents.update({
             "keyboardAndMouse": True, "grabMouse": True,
@@ -53,16 +78,17 @@ class ModalWindow:
         mp = host.mouse_pos if host else (0, 0)
         click = host.mouse_buttons if host else (False, False, False)
         hover = self.gl.gui.GUI_TEXTURES["selected"]
-        for cell, (position, _stack) in self.cellPositions.items():
-            w, h = (position[2], position[3]) if len(position) > 2 else (32, 32)
-            x, y = origin_x + position[0], origin_y + position[1]
-            if x < mp[0] < x + w and y < mp[1] < y + h:
-                if any(click) and self.clickEvent and self.lastClickCall != [click, cell]:
-                    self.clickEvent(click, cell)
-                    self.lastClickCall = [click, cell]
-                self.gl.gui.renderer.image(
-                    hover, x, self.gl.HEIGHT - y - h, width=w, height=h, layer=45,
-                )
+        hovered_cell = self.cell_at(mp)
+        if hovered_cell is not None:
+            position = self.cellPositions[hovered_cell][0]
+            cell_x, cell_y, w, h = self.cell_bounds(position)
+            x, y = origin_x + cell_x, origin_y + cell_y
+            if any(click) and self.clickEvent and self.lastClickCall != [click, hovered_cell]:
+                self.clickEvent(click, hovered_cell)
+                self.lastClickCall = [click, hovered_cell]
+            self.gl.gui.renderer.image(
+                hover, x, self.gl.HEIGHT - y - h, width=w, height=h, layer=45,
+            )
         for callback in tuple(self.updateFunctions):
             callback(win, mp)
         if host and host.key_down(key.ESCAPE):

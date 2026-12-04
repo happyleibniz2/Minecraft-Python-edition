@@ -60,6 +60,12 @@ def create_world(host, seed=1337, chunks=9):
     # animation so shader/style round-trip tests compare identical frames.
     scene.player.inventory.heartAnimation = [[0, "-", 0.0] for _ in range(10)]
 
+    # Freeze asynchronous lighting at a deterministic boundary. Otherwise a
+    # worker commit can rebuild a chunk between the two images being compared
+    # (or in the middle of a frame-time benchmark).
+    if not scene.light.voxel_lighting.flush(timeout=10.0):
+        raise AssertionError("Generated fixture lighting did not settle")
+
     # Finish all mesh work before timing steady-state frames.
     for _ in range(100):
         dirty = [chunk for chunk in scene.cubes.render_chunks.values() if chunk.dirty]

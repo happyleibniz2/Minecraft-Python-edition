@@ -574,6 +574,13 @@ class worldGenerator:
     UNSAFE_GROUND = ("water", "lava", "cactus", "tnt")
     FOLIAGE = ("sapling", "tall_grass")
 
+    def find_land_column(self, center_x=0, center_z=0, radius=512):
+        """Find nearby dry terrain before choosing the generation center."""
+        for x, z in self._spiral_columns(center_x, center_z, radius):
+            if self.sample_height(x, z) > self.SEA_LEVEL:
+                return [x, z]
+        return None
+
     def find_safe_spawn(self, center_x=None, center_z=None, radius=48, allow_water=False):
         cubes = self.gl.cubes.cubes
         if not cubes:
@@ -615,6 +622,11 @@ class worldGenerator:
 
     def _column_spawn(self, x, z, allow_water=False):
         cubes = self.gl.cubes.cubes
+        sky_heights = getattr(self.gl.cubes, "sky_heights", None)
+        if sky_heights is not None and (x, z) not in sky_heights:
+            # The spawn search can extend beyond loaded terrain. An absent
+            # column is not solid ground and must not be treated as a spawn.
+            return None
         for y in range(self.MAX_Y, self.MIN_Y - 1, -1):
             ground = cubes.get((x, y, z))
             if ground is None:

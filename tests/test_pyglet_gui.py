@@ -116,6 +116,15 @@ class PygletGUITests(unittest.TestCase):
         inventory = Inventory(self.scene)
         self.scene.player.inventory = inventory
         inventory.initWindow()
+        origin_x = self.scene.WIDTH // 2 - inventory.window.window.width // 2
+        origin_y = self.scene.HEIGHT // 2 - inventory.window.window.height // 2
+        slot_x, slot_y = origin_x + 14, origin_y + 282
+        for offset_x, offset_y in ((1, 1), (34, 1), (1, 34), (34, 34), (17, 17)):
+            with self.subTest(slot_offset=(offset_x, offset_y)):
+                self.assertEqual(
+                    inventory.window.cell_at((slot_x + offset_x, slot_y + offset_y)), 0,
+                )
+        self.assertIsNone(inventory.window.cell_at((-1000, -1000)))
         inventory.inventory[0] = ["stone", 2]
         inventory.showWindow()
         inventory.window.drawWindow()
