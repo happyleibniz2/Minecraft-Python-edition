@@ -403,6 +403,18 @@ class Player:
         self.inventory.inventory[slot] = [stack[0], remaining] if remaining > 0 else ["", 0]
         return True
 
+    def _replace_selected_with(self, name):
+        """Replace a used unstackable item without losing legacy stacked items."""
+        slot = self.inventory.activeInventory
+        stack = self.inventory.inventory[slot]
+        if stack[1] <= 1:
+            self.inventory.inventory[slot] = [name, 1]
+            return
+        self.inventory.inventory[slot] = [stack[0], stack[1] - 1]
+        overflow = self.inventory.addBlock(name)
+        if overflow:
+            self.gl.droppedBlock.addBlock(tuple(self.position), name, count=overflow)
+
     def renderHeldItem(self):
         """Render the selected item/hand in first person, Minecraft-style."""
         if (self.playerDead or self.cameraType != 1
@@ -617,12 +629,21 @@ class Player:
                             self.inventory.inventory[self.inventory.activeInventory] = ["", 0]
                 return
 
+            if selected[0] == "bucket" and selected[1]:
+                fluid_hit = self.gl.cubes.hitTest(
+                    self.position, sight, include_fluids=True,
+                )
+                if fluid_hit[0] is not None and self.gl.cubes.pickup_water_source(fluid_hit[0]):
+                    self._replace_selected_with("water_bucket")
+                return
+
             if selected[0] == "water_bucket" and selected[1] and blockByVec[1]:
                 water_pos = tuple(blockByVec[1])
                 player_pos = tuple(roundPos((self.position[0], self.position[1] - 1, self.position[2])))
                 player_head = tuple(roundPos(self.position))
-                if water_pos not in (player_pos, player_head):
-                    self.gl.cubes.place_water_source(water_pos)
+                if (water_pos not in (player_pos, player_head)
+                        and self.gl.cubes.place_water_source(water_pos)):
+                    self._replace_selected_with("bucket")
                 return
             placement = blockByVec[1]
             if placement is None:

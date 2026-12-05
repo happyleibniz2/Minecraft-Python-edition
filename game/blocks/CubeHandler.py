@@ -403,11 +403,19 @@ class CubeHandler:
         state = FluidState(0, True, False)
         if p in self.cubes:
             self._set_water_state(p, state)
-        else:
-            self.add(p, "water", now=True, fluid_source=True)
+        elif not self.add(p, "water", now=True, fluid_source=True):
+            return False
         self._schedule_fluid(p)
         self._schedule_adjacent_water(p)
         return True
+
+    def pickup_water_source(self, p):
+        """Remove one source for a bucket; flowing water is not collectible."""
+        state = self.fluids.get(p)
+        if state is None or not state.source:
+            return False
+        self.remove(p)
+        return p not in self.fluids
 
     def update_fluids(self, dt):
         if not self.fluid_queue:
@@ -428,7 +436,7 @@ class CubeHandler:
             return
 
         if not state.source:
-            incoming = self._incoming_water_state(p)
+            incoming = self._incoming_water_state(p, state)
             if incoming is None:
                 self.remove(p)
                 return
@@ -486,7 +494,7 @@ class CubeHandler:
                 break
         return 1000
 
-    def _incoming_water_state(self, p):
+    def _incoming_water_state(self, p, current=None):
         x, y, z = p
         above = self.fluids.get((x, y + 1, z))
         if above is not None:
@@ -508,7 +516,13 @@ class CubeHandler:
                 continue
             if state.source or state.falling:
                 levels.append(1)
-            elif state.level < 7:
+                continue
+            # Flow must descend from a strictly fuller horizontal neighbour.
+            # Accepting an equal or weaker neighbour let two orphaned cells
+            # sustain each other forever after their source was collected.
+            if current is not None and not current.falling and state.level >= current.level:
+                continue
+            if state.level < 7:
                 levels.append(state.level + 1)
         if not levels:
             return None

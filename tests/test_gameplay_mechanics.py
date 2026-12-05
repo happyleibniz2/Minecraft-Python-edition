@@ -10,6 +10,8 @@ from pyglet.window import key
 from game.entity.Inventory import Inventory
 from game.entity.Player import Player
 from game.blocks.Cube import Cube
+from game.blocks.Water import FluidState
+from game.Items import max_stack_size
 
 
 class FakeCubes:
@@ -31,6 +33,23 @@ class FakeCubes:
         cube = Cube(name, position, (), "solid")
         self.cubes[position] = cube
         self.collidable[position] = cube
+        return True
+
+    def place_water_source(self, position):
+        if position in self.cubes and position not in self.fluids:
+            return False
+        cube = self.cubes.get(position)
+        if cube is None:
+            cube = self.cubes[position] = Cube("water", position, (), "blend")
+        self.fluids[position] = FluidState(0, True, False)
+        return True
+
+    def pickup_water_source(self, position):
+        state = self.fluids.get(position)
+        if state is None or not state.source:
+            return False
+        del self.fluids[position]
+        del self.cubes[position]
         return True
 
 
@@ -137,6 +156,31 @@ class GameplayMechanicsTests(unittest.TestCase):
         self.assertTrue(player.dropSelectedItem(drop_stack=False))
         self.assertEqual(player.inventory.inventory[0], ["", 0])
         self.assertEqual(dropped[0][1]["count"], 1)
+
+    def test_water_bucket_placement_and_source_pickup(self):
+        player = make_player()
+        target = (0, 64, -2)
+        water_position = (0, 64, -3)
+        player.gl.cubes.hit = (target, water_position)
+        player.inventory.inventory[0] = ["water_bucket", 1]
+
+        player.mouseEvent(3, 0.1)
+        self.assertEqual(player.inventory.inventory[0], ["bucket", 1])
+        self.assertTrue(player.gl.cubes.fluids[water_position].source)
+        self.assertEqual(max_stack_size("bucket"), 1)
+        self.assertEqual(max_stack_size("water_bucket"), 1)
+
+        player.gl.cubes.hit = (water_position, None)
+        player.mouseEvent(3, 0.1)
+        self.assertEqual(player.inventory.inventory[0], ["water_bucket", 1])
+        self.assertNotIn(water_position, player.gl.cubes.fluids)
+
+        player.inventory.inventory[0] = ["bucket", 1]
+        player.gl.cubes.place_water_source(water_position)
+        player.gl.cubes.fluids[water_position] = FluidState(1, False, False)
+        player.mouseEvent(3, 0.1)
+        self.assertEqual(player.inventory.inventory[0], ["bucket", 1])
+        self.assertIn(water_position, player.gl.cubes.fluids)
 
 
 if __name__ == "__main__":
