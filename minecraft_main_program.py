@@ -40,6 +40,7 @@ from game.Mod.forge.mod_manager import ModManager
 from game.GarbageCollector import GCController
 from rendering.visual_styles import VisualStyleManager
 
+os.makedirs("logs", exist_ok=True)
 log_filename = './logs/' + datetime.datetime.now().strftime('%Y-%m-%d_%H-%M-%S') + '.log'
 logging.basicConfig(
     filename=log_filename,
@@ -815,7 +816,6 @@ logging.debug("Audio disabled in this build; no sound is loaded or played")
 print("Loading GUI textures...")
 logging.debug("Loading GUI textures...")
 gui.loadTextures()
-glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST)
 
 player.inventory.initWindow()
 logging.debug("Player inventory window initialized")

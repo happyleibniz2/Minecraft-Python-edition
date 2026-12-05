@@ -9,6 +9,7 @@ pyglet.options['shadow_window'] = False
 from OpenGL.GL import *
 
 from game.Items import can_harvest, is_tool, mining_speed, parse_tool
+from game.texture_utils import get_mipmapped_texture
 
 class DestroyBlock:
     BLOCK_HARDNESS = {
@@ -55,10 +56,12 @@ class DestroyBlock:
     def loadTextures(self):
         print("Loading block destroy textures...")
         for e, i in enumerate(sorted(os.listdir("textures/blocks/block_destroy"))):
-            self.textures[e] = \
-                pyglet.graphics.TextureGroup(pyglet.image.load("textures/blocks/block_destroy/" + i)
-                                             .get_mipmapped_texture())
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST)
+            texture = get_mipmapped_texture(pyglet.image.load(
+                "textures/blocks/block_destroy/" + i
+            ))
+            self.textures[e] = pyglet.graphics.TextureGroup(texture)
+            glBindTexture(texture.target, texture.id)
+            glTexParameteri(texture.target, GL_TEXTURE_MAG_FILTER, GL_NEAREST)
 
     def drawDestroy(self, ox, oy, oz):
         if self.destroyStage == -1:
