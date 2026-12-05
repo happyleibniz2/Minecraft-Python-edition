@@ -86,9 +86,11 @@ def make_player():
     player.hp = 20
     player.spawn_protection = 0
     player.inventory = make_inventory()
+    player.inventory.gl = scene
     ground = Cube("stone", (0, 63, 0), (), "solid")
     scene.cubes.cubes[(0, 63, 0)] = ground
     scene.cubes.collidable[(0, 63, 0)] = ground
+    scene.player = player
     return player
 
 
@@ -181,6 +183,42 @@ class GameplayMechanicsTests(unittest.TestCase):
         self.assertTrue(player.dropSelectedItem(drop_stack=False))
         self.assertEqual(player.inventory.inventory[0], ["", 0])
         self.assertEqual(dropped[0][1]["count"], 1)
+
+    def test_crafting_overflow_and_death_do_not_lose_items(self):
+        player = make_player()
+        inventory = player.inventory
+        for slot in list(inventory.HOTBAR_SLOTS) + list(inventory.STORAGE_SLOTS):
+            inventory.inventory[slot] = ["stone", 64]
+        inventory.inventory[37] = ["log_oak", 2]
+        inventory.draggingItem = ["dirt", 3]
+        dropped = []
+        player.gl.droppedBlock.addBlock = lambda *args, **kwargs: dropped.append((args, kwargs))
+
+        inventory.clearCraftingSlots()
+        self.assertEqual(inventory.inventory[37], ["", 0])
+        self.assertEqual(inventory.draggingItem, [])
+        self.assertEqual(
+            sorted((call[0][1], call[1]["count"]) for call in dropped),
+            [("dirt", 3), ("log_oak", 2)],
+        )
+
+        dying_player = make_player()
+        dying_player.inventory.inventory[0] = ["stone", 1]
+        dying_player.inventory.inventory[37] = ["log_oak", 2]
+        death_drops = []
+        dying_player.gl.droppedBlock.addBlock = (
+            lambda *args, **kwargs: death_drops.append((args, kwargs))
+        )
+        dying_player.dead()
+        self.assertEqual(dying_player.inventory.inventory[37], ["", 0])
+        self.assertIn(
+            ("log_oak", 2),
+            [(call[0][1], call[1].get("count", 1)) for call in death_drops],
+        )
+        self.assertFalse(any(
+            stack[0] == "log_oak"
+            for stack in dying_player.inventory.inventory.values()
+        ))
 
     def test_water_bucket_placement_and_source_pickup(self):
         player = make_player()

@@ -612,7 +612,7 @@ class Player:
                     self.position[0] + randint(-2, 2), self.position[1], self.position[2] + randint(-2, 2)
                 ), name)
             self.inventory.inventory[slot] = ["", 0]
-        self.inventory.clearCraftingSlots()
+        self.inventory.clearCraftingSlots(drop_all=True)
 
     def mouseEvent(self, button, dt):
         sight = self.get_sight_vector()
