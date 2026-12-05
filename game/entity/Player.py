@@ -22,6 +22,7 @@ class Player:
     HEIGHT = 1.8
     FEET_OFFSET = PLAYER_EYE_HEIGHT
     JUMP_VELOCITY = 3.8
+    THIRD_PERSON_DISTANCE = 4.0
 
     def __init__(self, x=0, y=0, z=0, rotation=None, gl=None):
         if rotation is None:
@@ -110,12 +111,55 @@ class Player:
         return min(max(1.0 / fps, 0.016), 0.05)
 
     def updateView(self):
-        """Apply the player's view transformation (camera). No push/pop – caller handles it."""
-        glRotatef(self.rotation[0], 1, 0, 0)
-        glRotatef(self.rotation[1], 0, 1, 0)
-        glTranslatef(-self.position[0],
-                     -self.position[1] + self.shift + self.cameraShake[0],
-                     -self.position[2])
+        """Apply the selected first- or third-person camera transform."""
+        position, pitch, yaw = self.get_camera_transform()
+        glRotatef(pitch, 1, 0, 0)
+        glRotatef(yaw, 0, 1, 0)
+        glTranslatef(-position[0],
+                     -position[1] + self.shift + self.cameraShake[0],
+                     -position[2])
+
+    def get_camera_transform(self):
+        """Return ``(eye_position, pitch, yaw)`` for the active F5 mode."""
+        pitch, yaw = self.rotation
+        if self.cameraType == 1:
+            return list(self.position), pitch, yaw
+
+        sight = self.get_sight_vector()
+        direction = -1.0 if self.cameraType == 2 else 1.0
+        distance = self._third_person_distance(sight, direction)
+        position = [
+            self.position[axis] + sight[axis] * direction * distance
+            for axis in range(3)
+        ]
+        if self.cameraType == 3:
+            return position, -pitch, yaw + 180.0
+        return position, pitch, yaw
+
+    def _third_person_distance(self, sight, direction):
+        """Keep a third-person camera out of solid blocks along its boom."""
+        maximum = self.THIRD_PERSON_DISTANCE
+        desired = [
+            self.position[axis] + sight[axis] * direction * maximum
+            for axis in range(3)
+        ]
+        segment_test = getattr(self.gl.cubes, "first_committed_solid_on_segment", None)
+        if segment_test is not None:
+            _block, hit_distance = segment_test(self.position, desired, clearance=0.2)
+            if hit_distance is not None:
+                return max(0.15, min(maximum, hit_distance - 0.2))
+
+        ray = tuple(component * direction for component in sight)
+        block, previous = self.gl.cubes.hitTest(self.position, ray, dist=math.ceil(maximum))
+        if block is None:
+            return maximum
+        if previous is None:
+            return 0.15
+        travelled = sum(
+            (previous[axis] - self.position[axis]) * ray[axis]
+            for axis in range(3)
+        )
+        return max(0.15, min(maximum, travelled - 0.25))
 
     def setCameraShake(self, dt):
         if not self.canShake or self.shift > 0:

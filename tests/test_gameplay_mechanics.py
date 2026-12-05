@@ -109,6 +109,31 @@ class GameplayMechanicsTests(unittest.TestCase):
         player.look(0, -1000)
         self.assertEqual(player.rotation[0], -90)
 
+    def test_f5_camera_modes_and_wall_collision(self):
+        player = make_player()
+        player.rotation = [0, 0]
+        original = list(player.position)
+
+        position, pitch, yaw = player.get_camera_transform()
+        self.assertEqual(position, original)
+        self.assertEqual((pitch, yaw), (0, 0))
+
+        player.cameraType = 2
+        position, pitch, yaw = player.get_camera_transform()
+        self.assertAlmostEqual(position[2], original[2] + player.THIRD_PERSON_DISTANCE)
+        self.assertEqual((pitch, yaw), (0, 0))
+
+        player.cameraType = 3
+        position, pitch, yaw = player.get_camera_transform()
+        self.assertAlmostEqual(position[2], original[2] - player.THIRD_PERSON_DISTANCE)
+        self.assertEqual((pitch, yaw), (0, 180))
+
+        # A wall two blocks ahead shortens the front-facing camera boom.
+        player.gl.cubes.hit = ((0, 65, -2), (0, 65, -1))
+        position, _pitch, _yaw = player.get_camera_transform()
+        self.assertGreater(position[2], original[2] - 2)
+        self.assertLess(position[2], original[2])
+
     def test_solid_collision_and_fall_damage(self):
         player = make_player()
         player.position = [0, 70.12, 0]
