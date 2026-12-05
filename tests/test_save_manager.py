@@ -1,0 +1,80 @@
+"""World persistence tests using the real cube and fluid handlers."""
+
+import os
+import pickle
+import tempfile
+import unittest
+
+from game.blocks.CubeHandler import CubeHandler
+from game.world.SaveManager import read_world, restore_world, save_world
+from game.world.worldGenerator import worldGenerator
+from tests.test_gameplay_mechanics import make_player
+
+
+class SaveManagerTests(unittest.TestCase):
+    def make_scene(self, seed=123):
+        player = make_player()
+        scene = player.gl
+        scene.player = player
+        scene.block["water"] = ()
+        scene.cubes = CubeHandler(None, scene.block, None, (), scene)
+        scene.worldGen = worldGenerator(scene, seed)
+        return scene
+
+    def test_round_trip_preserves_edits_fluids_chunks_and_player(self):
+        scene = self.make_scene()
+        scene.cubes.add((0, 63, 0), "stone")
+        scene.cubes.add((1, 63, 0), "stone")
+        scene.cubes.remove((1, 63, 0))
+        scene.cubes.place_water_source((0, 64, 0))
+        scene.worldGen.generated_chunks = {(0, 0)}
+        scene.worldGen.queued_chunks = {(0, 0), (4, 0)}
+        scene.worldGen.queue = type(scene.worldGen.queue)(((0, 0), (4, 0)))
+        scene.player.position = [4, 65.12, -2]
+        scene.player.rotation = [10, 20]
+        scene.player.hp = 17
+        scene.player.inventory.activeInventory = 2
+        scene.player.inventory.inventory[2] = ["stone", 3]
+        scene.player.inventory.durability[2] = 12
+
+        with tempfile.TemporaryDirectory() as directory:
+            filename = save_world(directory, scene.worldGen, scene)
+            self.assertTrue(os.path.isfile(filename))
+            self.assertFalse(os.path.exists(filename + ".tmp"))
+            data = read_world(directory)
+
+            self.assertNotIn((1, 63, 0), data["blocks"])
+            self.assertEqual(data["blocks"][(0, 63, 0)], "stone")
+            self.assertEqual(data["fluids"][(0, 64, 0)], (0, True, False))
+
+            restored = self.make_scene(seed=999)
+            restored.player.inventory.inventory[0] = ["stale", 10]
+            restore_world(restored, data)
+
+        self.assertEqual(restored.worldGen.seed, 123)
+        self.assertEqual(restored.worldGen.generated_chunks, {(0, 0)})
+        self.assertNotIn((0, 0), restored.worldGen.queue)
+        self.assertIn((4, 0), restored.worldGen.queue)
+        self.assertIn((0, 63, 0), restored.cubes.cubes)
+        self.assertNotIn((1, 63, 0), restored.cubes.cubes)
+        self.assertTrue(restored.cubes.fluids[(0, 64, 0)].source)
+        self.assertEqual(restored.player.position, [4, 65.12, -2])
+        self.assertEqual(restored.player.rotation, [10, 20])
+        self.assertEqual(restored.player.hp, 17)
+        self.assertEqual(restored.player.inventory.activeInventory, 2)
+        self.assertEqual(restored.player.inventory.inventory[2], ["stone", 3])
+        self.assertEqual(restored.player.inventory.inventory[0], ["", 0])
+        self.assertEqual(restored.player.inventory.durability[2], 12)
+
+    def test_legacy_raw_block_dictionary_still_loads(self):
+        blocks = {(0, 63, 0): "stone"}
+        with tempfile.TemporaryDirectory() as directory:
+            with open(os.path.join(directory, "world.dat"), "wb") as handle:
+                pickle.dump(blocks, handle)
+            data = read_world(directory)
+        self.assertEqual(data["version"], 1)
+        self.assertEqual(data["blocks"], blocks)
+
+
+if __name__ == "__main__":
+    unittest.main()
