@@ -62,15 +62,17 @@ class droppedBlock:
     def _add_to_batch(self, entry):
         # Preserve the legacy homogeneous-matrix translation while computing all
         # six faces in one reusable array instead of six matrix products.
-        kx = entry.position[0] - entry.spread + 1.0
-        ky = entry.position[1] + 0.1 + entry.bob[0] + 1.0
-        kz = entry.position[2] + entry.spread + 1.0
+        kx = entry.position[0] - entry.spread
+        ky = entry.position[1] + 0.1 + entry.bob[0]
+        kz = entry.position[2] + entry.spread
         cosine = math.cos(entry.rotation)
         sine = math.sin(entry.rotation)
         base = self.BASE_VERTICES
-        self._rotated[:, :, 0] = base[:, :, 0] * cosine + base[:, :, 2] * sine + kx
+        centred_x = base[:, :, 0] - 0.125
+        centred_z = base[:, :, 2] - 0.125
+        self._rotated[:, :, 0] = centred_x * cosine + centred_z * sine + kx
         self._rotated[:, :, 1] = base[:, :, 1] + ky
-        self._rotated[:, :, 2] = -base[:, :, 0] * sine + base[:, :, 2] * cosine + kz
+        self._rotated[:, :, 2] = -centred_x * sine + centred_z * cosine + kz
         vertexes = [tuple(face.reshape(-1)) for face in self._rotated]
 
         name = entry.name
@@ -87,22 +89,26 @@ class droppedBlock:
             self.gl.stuffBatch.add(4, GL_QUADS, item, ('v3f', vertexes[0]), tex_coords)
 
     def _update_physics(self, entry, dt):
-        x, y, z = entry.position
         velocity = entry.velocity
-        velocity[1] -= 9.8 * dt
-        drag = 0.98 ** (dt * 20)
-        velocity[0] *= drag
-        velocity[2] *= drag
-        nx = x + velocity[0] * dt
-        ny = y + velocity[1] * dt
-        nz = z + velocity[2] * dt
-        floor = roundPos((nx, ny - 0.05, nz))
-        if floor in self.gl.cubes.collidable and velocity[1] <= 0:
-            ny = floor[1] + 0.51
-            velocity[1] = -velocity[1] * 0.25 if abs(velocity[1]) > 0.8 else 0.0
-            velocity[0] *= 0.6
-            velocity[2] *= 0.6
-        entry.position[:] = (nx, ny, nz)
+        dt = max(0.0, float(dt))
+        steps = max(1, math.ceil(dt / 0.01))
+        step_dt = dt / steps
+        for _ in range(steps):
+            x, y, z = entry.position
+            velocity[1] = max(-30.0, velocity[1] - 9.8 * step_dt)
+            drag = 0.98 ** (step_dt * 20)
+            velocity[0] *= drag
+            velocity[2] *= drag
+            nx = x + velocity[0] * step_dt
+            ny = y + velocity[1] * step_dt
+            nz = z + velocity[2] * step_dt
+            floor = roundPos((nx, ny - 0.05, nz))
+            if floor in self.gl.cubes.collidable and velocity[1] <= 0:
+                ny = floor[1] + 0.51
+                velocity[1] = -velocity[1] * 0.25 if abs(velocity[1]) > 0.8 else 0.0
+                velocity[0] *= 0.6
+                velocity[2] *= 0.6
+            entry.position[:] = (nx, ny, nz)
 
     def clear(self):
         self.pool.clear()
