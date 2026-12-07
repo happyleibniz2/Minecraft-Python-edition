@@ -164,6 +164,49 @@ class GameplayMechanicsTests(unittest.TestCase):
         self.assertEqual(inventory.draggingItem, ["planks_oak", 4])
         self.assertEqual(inventory.inventory[37], ["", 0])
 
+    def test_lamp_bottle_and_book_interactions(self):
+        player = make_player()
+        placement = (0, 64, -2)
+        player.gl.block["lamp"] = ()
+        player.gl.cubes.hit = (None, placement)
+        player.inventory.inventory[0] = ["lamp", 2]
+        player.mouseEvent(3, 0.1)
+        self.assertEqual(player.gl.cubes.cubes[placement].name, "lamp")
+        self.assertEqual(player.inventory.inventory[0], ["lamp", 1])
+
+        water = (0, 63, -2)
+        player.gl.cubes.cubes[water] = Cube("water", water, (), "fluid")
+        player.gl.cubes.fluids[water] = FluidState(0, True, False)
+        player.gl.cubes.hit = (water, None)
+        player.inventory.inventory[0] = ["glass_bottle", 2]
+        player.mouseEvent(3, 0.1)
+        self.assertEqual(player.inventory.inventory[0], ["glass_bottle", 1])
+        self.assertEqual(player.inventory.inventory[1], ["water_bottle", 1])
+        self.assertIn(water, player.gl.cubes.fluids)
+
+        player.inventory.activeInventory = 1
+        health = player.hp
+        player.gl.cubes.hit = (None, None)
+        player.mouseEvent(3, 0.1)
+        self.assertEqual(player.inventory.inventory[1], ["glass_bottle", 1])
+        self.assertEqual(player.hp, health)
+
+        player.inventory.activeInventory = 0
+        player.gl.cubes.fluids[water] = FluidState(4, False, False)
+        player.gl.cubes.hit = (water, None)
+        player.mouseEvent(3, 0.1)
+        self.assertEqual(player.inventory.inventory[0], ["glass_bottle", 1])
+
+        messages = []
+        player.gl.gui.showText = messages.append
+        player.inventory.inventory[0] = ["book_and_quill", 1]
+        book_placement = (2, 64, -2)
+        player.gl.cubes.hit = (None, book_placement)
+        player.mouseEvent(3, 0.1)
+        self.assertEqual(player.inventory.inventory[0], ["book_and_quill", 1])
+        self.assertNotIn(book_placement, player.gl.cubes.cubes)
+        self.assertEqual(messages, ["A fresh page awaits your story"])
+
     def test_mining_placement_and_item_drop(self):
         player = make_player()
         target = (0, 64, -2)

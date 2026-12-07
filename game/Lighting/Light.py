@@ -243,7 +243,7 @@ class Light:
                     if cube is not None:
                         opacity[index] = cube.type == "solid"
                         emission[index] = {
-                            "torch": 14, "glowstone": 15, "lava": 12,
+                            "torch": 14, "glowstone": 15, "lamp": 15, "lava": 12,
                         }.get(cube.name, 0)
                     highest = cubes.sky_heights.get(
                         (position[0], position[2]), settings.WORLD_MIN_Y - 1,

@@ -43,11 +43,17 @@ SHOVEL_BLOCKS = ("dirt", "grass", "sand", "gravel", "clay")
 SHEARS_BLOCKS = ("leaves_oak", "leaves_taiga", "tall_grass")
 
 # items that are never placeable as blocks
-NON_BLOCK_ITEMS = {"water_bucket", "bucket"}
+NON_BLOCK_ITEMS = {
+    "water_bucket", "bucket", "water_bottle", "glass_bottle", "book_and_quill",
+}
 
 # internal texture layers that must never appear as usable items
 INTERNAL_TEXTURES = {"spawn_egg", "spawn_egg_overlay"}
-CUSTOM_STACK_SIZES = {}
+CUSTOM_STACK_SIZES = {
+    "water_bottle": 1,
+    "glass_bottle": 16,
+    "book_and_quill": 1,
+}
 
 
 def tool_name(tier, kind):

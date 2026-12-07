@@ -10,6 +10,7 @@ SHAPELESS_RECIPES = {
     ("log_birch",): ("planks_oak", 4),
     ("log_acacia",): ("planks_oak", 4),
     ("planks_oak",) * 4: ("crafting_table", 1),
+    ("glass", "glass", "glass"): ("glass_bottle", 3),
 }
 
 

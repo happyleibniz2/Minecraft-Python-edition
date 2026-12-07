@@ -23,6 +23,7 @@ class DestroyBlock:
         "brick": 2.0,
         "glass": 0.3,
         "glowstone": 0.3,
+        "lamp": 0.3,
         "iron_block": 5.0,
         "planks_oak": 2.0,
         "crafting_table": 2.5,

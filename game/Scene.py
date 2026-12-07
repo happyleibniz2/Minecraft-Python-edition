@@ -805,9 +805,10 @@ class Scene:
         """All spawnable entity types, keyed by entity id."""
         from game.entity.Cow import Cow
         from game.entity.Sheep import Sheep
+        from game.entity.Sparrow import Sparrow
         from game.entity.Zombie import Zombie
 
-        entities = {"cow": Cow, "sheep": Sheep, "zombie": Zombie}
+        entities = {"cow": Cow, "sheep": Sheep, "sparrow": Sparrow, "zombie": Zombie}
         entities.update(self.mod_entity_types)
         return entities
 

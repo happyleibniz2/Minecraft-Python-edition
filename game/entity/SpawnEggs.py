@@ -22,6 +22,7 @@ from OpenGL.GL import *
 SPAWN_EGGS = {
     "cow": (0x443626, 0xA1A1A1),
     "sheep": (0xE7E7E7, 0xFFB5B5),
+    "sparrow": (0x795538, 0xD5B58B),
     "zombie": (0x00AFAF, 0x799C65),
 }
 

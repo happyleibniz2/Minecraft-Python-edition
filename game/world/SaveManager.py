@@ -4,12 +4,13 @@ import os
 import pickle
 
 from game.blocks.Water import FluidState
+from game.world.WorldLibrary import touch_world
 
 SAVE_VERSION = 2
 SAVE_FILENAME = "world.dat"
 
 
-def save_world(save_path, world_gen, scene):
+def save_world(save_path, world_gen, scene, name=None):
     """Persist current blocks, fluid levels, generated chunks and player state."""
     os.makedirs(save_path, exist_ok=True)
     cubes = scene.cubes
@@ -43,6 +44,7 @@ def save_world(save_path, world_gen, scene):
         handle.flush()
         os.fsync(handle.fileno())
     os.replace(temporary, filename)
+    touch_world(save_path, name=name, seed=world_gen.seed)
     return filename
 
 

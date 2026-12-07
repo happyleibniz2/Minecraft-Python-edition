@@ -215,6 +215,18 @@ class ModManagerTests(unittest.TestCase):
         self.assertEqual(manager.event_errors.get("limited"), limited_errors + 1)
         self.assertEqual(manager.performance.snapshot("limited")["denied_calls"], 1)
 
+    def test_lifecycle_progress_is_reported_for_each_mod(self):
+        self.write_mod(self.mods_path, "first", {}, "def pre_init(api): pass\n")
+        self.write_mod(self.mods_path, "second", {}, "def init(api): pass\n")
+        events = []
+        manager = self.make_manager(
+            progress_callback=lambda *event: events.append(event),
+        )
+        manager.load_all()
+        self.assertEqual({event[0] for event in events}, {"pre_init", "init", "post_init"})
+        self.assertEqual({event[1] for event in events}, {"first", "second"})
+        self.assertTrue(all(event[3] == 2 for event in events))
+
     def test_performance_metrics_and_persisted_enable_state(self):
         self.write_mod(self.mods_path, "persistent", {}, "def pre_init(api): pass\n")
         manager = self.make_manager()
