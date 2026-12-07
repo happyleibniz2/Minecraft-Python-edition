@@ -90,10 +90,10 @@ def is_item(name):
 
 
 def max_stack_size(name):
-    """Tools are unstackable in Minecraft; everything else stacks to 64."""
+    """Tools and buckets are unstackable; ordinary items stack to 64."""
     if name in CUSTOM_STACK_SIZES:
         return CUSTOM_STACK_SIZES[name]
-    return 1 if is_tool(name) else 64
+    return 1 if is_tool(name) or name in ("bucket", "water_bucket") else 64
 
 
 def register_item(name, stack_size=64):

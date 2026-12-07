@@ -10,6 +10,7 @@ from random import randint
 
 from OpenGL.GL import *
 from settings import *
+from game.texture_utils import get_mipmapped_texture
 
 def load_textures(self):
     print("Loading textures...")
@@ -36,14 +37,15 @@ def load_textures(self):
                 if image.width == 1024 and image.height == 1024 or image.width == 512 and image.height == 512 or image.width == 256 and image.height == 256 or image.width == 128 and image.height == 128:
                     texture = image.get_texture()
                 elif image.width == 8 and image.height == 8 or image.width == 16 and image.height == 16 or image.width == 32 and image.height == 32 or image.width == 64 and image.height == 64:
-                    texture = image.get_mipmapped_texture()
+                    texture = get_mipmapped_texture(image)
                 else:
                     texture = image.get_texture()
 
                 n = file.split('.')[0]
                 self.texture_dir[n] = d
                 self.texture[n] = pyglet.graphics.TextureGroup(texture)
-                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST)
+                glBindTexture(texture.target, texture.id)
+                glTexParameteri(texture.target, GL_TEXTURE_MAG_FILTER, GL_NEAREST)
 
                 print("Successful loaded", n, "texture!")
     done = []

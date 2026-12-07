@@ -34,12 +34,14 @@ from game.sound.audio import load_sound, shutdown_audio
 from game.Scene import Scene
 from game.TouchControls import TouchControls
 from game.world.worldGenerator import worldGenerator
+from game.world.SaveManager import read_world, restore_world, save_world
 from settings import *
 import settings
 from game.Mod.forge.mod_manager import ModManager
 from game.GarbageCollector import GCController
 from rendering.visual_styles import VisualStyleManager
 
+os.makedirs("logs", exist_ok=True)
 log_filename = './logs/' + datetime.datetime.now().strftime('%Y-%m-%d_%H-%M-%S') + '.log'
 logging.basicConfig(
     filename=log_filename,
@@ -129,16 +131,17 @@ def respawn():
         player.position = scene.startPlayerPos
         player.lastPlayerPosOnGround = scene.startPlayerPos
 
-def saveWorld(worldGen, save_path):
-    blocks = worldGen.blocks
+def saveWorld(worldGen, save_path, sceneClass=None):
+    target_scene = sceneClass or scene
     try:
         logging.info("Saving chunks for level 'Default'")
-        with open(save_path + "/world.dat", "wb") as world_data_file:
-            pickle.dump(blocks, world_data_file, protocol=pickle.HIGHEST_PROTOCOL)
-    except FileNotFoundError as error_msg:
-        logging.warning(f"WARNING: {error_msg}")
+        save_world(save_path, worldGen, target_scene)
+    except (OSError, ValueError, TypeError) as error_msg:
+        logging.exception("Could not save world")
         print(f"WARNING: {error_msg} please check the log file")
-    print("Successfully saved world ")
+        return False
+    print("Successfully saved world")
+    return True
 
 def quit_to_menu():
     log_deb("quitting to menu...")
@@ -283,7 +286,22 @@ def start_new_game():
 
     sound.musicPlayer.stop()
     sound.initMusic(True)
-    scene.worldGen = worldGenerator(scene, translateSeed(seedEditArea.text))
+    save_path = "saves/Current_world"
+    seed_text = seedEditArea.text.strip()
+    loaded = False
+    if not seed_text and os.path.isfile(os.path.join(save_path, "world.dat")):
+        try:
+            restore_world(scene, read_world(save_path))
+            loaded = True
+            logging.info("Restored saved world")
+        except (OSError, ValueError, TypeError, KeyError, pickle.UnpicklingError):
+            logging.exception("Saved world could not be loaded; creating a new world")
+    if not loaded:
+        scene.worldGen = worldGenerator(scene, translateSeed(seed_text))
+        for slot in player.inventory.inventory:
+            player.inventory.inventory[slot] = ["", 0]
+        player.inventory.durability.clear()
+        player.inventory.draggingItem = []
     mainFunction = gen_world
 
 def pause():
@@ -693,11 +711,9 @@ sound = Sound()
 
 
 def quit_game(*_args):
-    """Release the single GL context and exit cleanly.
-
-    Audio is disabled in this build, so ``sound.shutdown()`` /
-    ``shutdown_audio()`` are no-ops kept for API compatibility.
-    """
+    """Save the active world, then release the single GL context and exit."""
+    if scene is not None and not IN_MENU and scene.player is not None:
+        saveWorld(scene.worldGen, "saves/Current_world")
     try:
         sound.shutdown()
     except Exception:
@@ -826,7 +842,6 @@ logging.debug("Audio disabled in this build; no sound is loaded or played")
 print("Loading GUI textures...")
 logging.debug("Loading GUI textures...")
 gui.loadTextures()
-glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST)
 
 player.inventory.initWindow()
 logging.debug("Player inventory window initialized")

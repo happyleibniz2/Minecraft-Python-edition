@@ -188,11 +188,13 @@ class Scene:
         panorama = {}
         for e, i in enumerate(image_files[:6]):
             image_path = os.path.join(panorama_path, i)
-            panorama[e] = pyglet.graphics.TextureGroup(pyglet.image.load(image_path).get_texture())
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE)
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
+            texture = pyglet.image.load(image_path).get_texture()
+            panorama[e] = pyglet.graphics.TextureGroup(texture)
+            glBindTexture(texture.target, texture.id)
+            glTexParameteri(texture.target, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
+            glTexParameteri(texture.target, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
+            glTexParameteri(texture.target, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE)
+            glTexParameteri(texture.target, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
         self.panorama = panorama
         logging.debug("Loaded %d panorama textures", len(panorama))
 

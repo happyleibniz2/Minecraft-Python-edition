@@ -3,6 +3,7 @@ from random import choice
 from OpenGL.GL import *
 from functions import *
 from game.pooling import WorldParticlePool
+from game.texture_utils import get_mipmapped_texture
 
 
 class Particles:
@@ -14,10 +15,13 @@ class Particles:
         # Compatibility for callers that only checked len(...)/truthiness.
         self.particles = self.pool
         self.gl = gl
-        self.texture = pyglet.graphics.TextureGroup(
-            pyglet.image.load("particles/particle.png").get_mipmapped_texture()
-        )
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST)
+        texture = get_mipmapped_texture(pyglet.image.load("particles/particle.png"))
+        self.texture = pyglet.graphics.TextureGroup(texture)
+        # Creating a TextureGroup does not bind its texture.  Set parameters on
+        # the texture we just created, not whatever happened to be bound (or on
+        # texture 0, which raises GL_INVALID_OPERATION on core contexts).
+        glBindTexture(texture.target, texture.id)
+        glTexParameteri(texture.target, GL_TEXTURE_MAG_FILTER, GL_NEAREST)
 
     def addParticle(self, p, cubeClass, direction=None, numbers=None, count=30):
         if numbers is None:

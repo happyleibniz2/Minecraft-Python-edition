@@ -12,6 +12,8 @@ import settings
 class Zombie(Entity):
     _uses_staggered_ai = True
     _ai_speed_scale = 60.0
+    MODEL_SCALE = 0.0625
+    GROUND_OFFSET = 0.25
 
     def __init__(self, gl):
         super().__init__(gl)
@@ -48,6 +50,8 @@ class Zombie(Entity):
         ]
 
         self.time = 0
+        self.limb_swing = 0.0
+        self.limb_amount = 0.0
         self.follow_range = 32
         self.stop_distance = 1
         self.jump_velocity = 5.5
@@ -104,6 +108,7 @@ class Zombie(Entity):
         else:
             self._chase_active = False
 
+        start_x, start_z = self.position[0], self.position[2]
         sub_steps = 10
         sub_dt = dt / sub_steps
         step_x = move_x / sub_steps
@@ -121,6 +126,10 @@ class Zombie(Entity):
                 self.jump_cooldown = 0.35
 
         self.bInAir = not self._is_grounded()
+        distance = math.hypot(self.position[0] - start_x, self.position[2] - start_z)
+        target_amount = min(1.0, distance / max(self.speed * dt * 60, 1e-6))
+        self.limb_amount += (target_amount - self.limb_amount) * min(1.0, dt * 8)
+        self.limb_swing += distance * 6.0
 
     def _can_reach_player(self, player):
         """Reject melee attacks when a solid block separates both entities."""
@@ -160,25 +169,27 @@ class Zombie(Entity):
             # For now, we just skip texture binding
             pass
 
-        scale = 0.058333334
-        yy = -abs(math.sin(self.time * 0.6662)) * 5 - 23
-
+        glColor3f(1, 1, 1)
         glPushMatrix()
-        glTranslatef(self.position[0], self.position[1], self.position[2])
+        glTranslatef(
+            self.position[0], self.position[1] + self.GROUND_OFFSET,
+            self.position[2],
+        )
         glScalef(1, -1, 1)
-        glScalef(scale, scale, scale)
-        glTranslatef(0, yy, 0)
+        glScalef(self.MODEL_SCALE, self.MODEL_SCALE, self.MODEL_SCALE)
         glRotatef(self.rotation[1] + 180, 0, 1, 0)
 
-        # Rotations
-        head_x = math.sin(self.time) * 0.8
-        head_y = math.sin(self.time * 0.83) * 1.0
-        arm0_x = math.sin(self.time * 0.6662 + math.pi) * 2.0
-        arm0_z = (math.sin(self.time * 0.2312) + 1.0) * 1.0
-        arm1_x = math.sin(self.time * 0.6662) * 2.0
-        arm1_z = (math.sin(self.time * 0.2812) - 1.0) * 1.0
-        leg0_x = math.sin(self.time * 0.6662) * 1.4
-        leg1_x = math.sin(self.time * 0.6662 + math.pi) * 1.4
+        # Zombies hold their arms forward and swing their legs only while
+        # moving. The old RubyDung bob offset also lifted the whole model more
+        # than a block above its collision box.
+        head_x = 0.0
+        head_y = 0.0
+        arm0_x = -math.pi / 2 + math.sin(self.time * 0.2312) * 0.05
+        arm0_z = math.sin(self.time * 0.2312) * 0.05
+        arm1_x = -math.pi / 2 + math.sin(self.time * 0.2812) * 0.05
+        arm1_z = -math.sin(self.time * 0.2812) * 0.05
+        leg0_x = math.cos(self.limb_swing) * 1.4 * self.limb_amount
+        leg1_x = -leg0_x
 
         self._draw_cube(self.parts[0], head_x, head_y, 0)
         self._draw_cube(self.parts[1], 0, 0, 0)

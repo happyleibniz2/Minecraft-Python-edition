@@ -47,17 +47,21 @@ class Inventory:
         """Minecraft fills the hotbar first, then main storage."""
         return list(self.HOTBAR_SLOTS) + list(self.STORAGE_SLOTS)
 
-    def clearCraftingSlots(self):
-        """Return grid contents to the inventory, then clear the grid."""
+    def clearCraftingSlots(self, drop_all=False):
+        """Return grid/cursor items, dropping overflow or everything on death."""
+        stacks = [self.inventory.get(slot, ["", 0]) for slot in self.GRID_SLOTS]
+        stacks.append(self.draggingItem)
+        for stack in stacks:
+            if is_empty(stack):
+                continue
+            count = stack[1] if drop_all else self.giveItem(stack[0], stack[1])
+            if count > 0:
+                self.gl.droppedBlock.addBlock(
+                    tuple(self.gl.player.position), stack[0], count=count,
+                )
         for slot in self.GRID_SLOTS:
-            stack = self.inventory.get(slot, ["", 0])
-            if not is_empty(stack):
-                self.giveItem(stack[0], stack[1])
             self.inventory[slot] = ["", 0]
         self.inventory[self.RESULT_SLOT] = ["", 0]
-
-        if not is_empty(self.draggingItem):
-            self.giveItem(self.draggingItem[0], self.draggingItem[1])
         self.draggingItem = []
 
     def consumeCraftingIngredients(self):
