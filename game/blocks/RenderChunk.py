@@ -83,8 +83,10 @@ class RenderChunk:
         actual_end = start
         for index in range(start, end):
             pos, cube = self._rebuild_items[index]
-            if cube.name == "torch":
+            if cube.name in ("torch", "lever", "button"):
                 self._add_torch(cube, handler)
+            elif cube.name == "wire":
+                self._add_wire(cube, handler)
             elif cube.name == "tall_grass":
                 self._add_cross_plant(cube, handler)
             else:
@@ -213,6 +215,19 @@ class RenderChunk:
                 self._build_batches[1], texture, vertices,
                 handler.get_light_coordinates(vertices, cube), handler.top_color,
             )
+
+    def _add_wire(self, cube, handler):
+        """Render wire as a flat textured quad just above its support block."""
+        x, y, z = cube.p
+        height = y - 0.49
+        vertices = (
+            x - 0.5, height, z - 0.5, x + 0.5, height, z - 0.5,
+            x + 0.5, height, z + 0.5, x - 0.5, height, z + 0.5,
+        )
+        self._queue_quad(
+            self._build_batches[1], handler.get_face_texture(cube, 3), vertices,
+            handler.get_light_coordinates(vertices, cube), handler.top_color,
+        )
 
     def _add_cross_plant(self, cube, handler):
         """Render Minecraft short grass as two crossed full-height planes."""

@@ -6,7 +6,7 @@ import pickle
 from game.blocks.Water import FluidState
 from game.world.WorldLibrary import touch_world
 
-SAVE_VERSION = 2
+SAVE_VERSION = 3
 SAVE_FILENAME = "world.dat"
 
 
@@ -21,6 +21,10 @@ def save_world(save_path, world_gen, scene, name=None):
         "seed": world_gen.seed,
         # Read the live cube handler, not the generator's original terrain map.
         "blocks": {position: cube.name for position, cube in cubes.cubes.items()},
+        "block_states": {
+            position: dict(state) for position, state in cubes.block_states.items()
+            if state
+        },
         "fluids": {
             position: (state.level, state.source, state.falling)
             for position, state in cubes.fluids.items()
@@ -92,6 +96,11 @@ def restore_world(scene, data):
             position, name, fluid_level=level,
             fluid_source=source, fluid_falling=falling,
         )
+
+    block_states = data.get("block_states", {})
+    if not isinstance(block_states, dict):
+        raise ValueError("World save has invalid block state")
+    scene.cubes.restore_block_states(block_states)
 
     # Revalidate only non-source flow. Natural/source water stays dormant until
     # a neighbouring edit, while edited flow settles without becoming sources.

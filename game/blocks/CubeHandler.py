@@ -13,6 +13,10 @@ from game.Lighting.SectionLighting import section_key as lighting_section_key
 from game.graphics import draw_batches_by_texture
 from game.blocks.ChunkVisibility import ChunkVisibilityGraph
 from game.blocks.BlockUpdates import BlockUpdateScheduler
+from game.blocks.Redstone import (
+    RedstoneSimulator, default_block_state, is_solid as redstone_is_solid,
+    is_tracked as is_redstone_tracked,
+)
 from game.world.Biomes import Biomes, getBiomeByTemp
 from game.world.BiomeColors import BiomeColorProvider, is_tinted
 import settings  # for DISTANCE_CULLING and CHUNK_RENDER_DISTANCE
@@ -37,6 +41,13 @@ class CubeHandler:
         self.fluid_accumulator = 0.0
         self.block_updates = BlockUpdateScheduler()
         self.block_updates.register_handler("block_change", self._apply_scheduled_block_change)
+        # Sparse interactive state avoids adding a dictionary to every terrain
+        # Cube. Derived redstone levels are rebuilt from authoritative sources.
+        self.block_states = {}
+        self._redstone_positions = set()
+        self.redstone = RedstoneSimulator(self)
+        self.redstone_accumulator = 0.0
+        self._piston_moving = False
         self.water_tint_cache = {}
         self.biome_cache = {}
         self.sky_heights = {}  # (x, z) -> highest opaque block Y for direct sky
@@ -209,6 +220,108 @@ class CubeHandler:
 
     def _notify_logic_change(self, position, name):
         self.block_updates.notify_neighbors(position, name, kind="logic", priority=0)
+        self.redstone.invalidate(position)
+
+    # ------------------------------------------------------------------
+    # Redstone / sparse block state adapter
+    # ------------------------------------------------------------------
+    def name_at(self, position):
+        cube = self.cubes.get(tuple(position))
+        return cube.name if cube is not None else None
+
+    def state_at(self, position):
+        return self.block_states.get(tuple(position), {})
+
+    def redstone_positions(self):
+        return frozenset(self._redstone_positions)
+
+    def _refresh_redstone_collision(self, position):
+        cube = self.cubes.get(position)
+        if cube is None:
+            self.collidable.pop(position, None)
+        elif redstone_is_solid(cube.name, self.state_at(position)):
+            self.collidable[position] = cube
+        else:
+            self.collidable.pop(position, None)
+
+    def set_redstone_state(self, position, **values):
+        position = tuple(position)
+        if position not in self.cubes:
+            return False
+        state = self.block_states.setdefault(position, {})
+        state.update(values)
+        self._refresh_redstone_collision(position)
+        chunk = self.render_chunks.get(self._get_chunk_key(position))
+        if chunk is not None:
+            chunk.mark_dirty()
+        self._invalidate_lighting(position)
+        self.redstone.invalidate(position)
+        return True
+
+    def restore_block_states(self, states):
+        """Restore validated primitive state after all saved blocks exist."""
+        self.block_states = {}
+        self._redstone_positions.clear()
+        for position, cube in self.cubes.items():
+            self.block_states[position] = default_block_state(cube.name)
+            saved = states.get(position, states.get(str(position), {}))
+            if isinstance(saved, dict):
+                self.block_states[position].update(saved)
+            if is_redstone_tracked(cube.name):
+                self._redstone_positions.add(position)
+            self._refresh_redstone_collision(position)
+            chunk = self.render_chunks.get(self._get_chunk_key(position))
+            if chunk is not None:
+                chunk.mark_dirty()
+        self.redstone.invalidate()
+
+    def interact_redstone(self, position):
+        return self.redstone.interact(tuple(position))
+
+    def apply_redstone_transaction(self, remove=(), moves=(), additions=None):
+        """Atomically apply piston edits after the simulator validates them."""
+        remove = {tuple(position) for position in remove}
+        moves = [(tuple(source), tuple(target)) for source, target in moves]
+        additions = {tuple(position): name
+                     for position, name in (additions or {}).items()}
+        sources = {source for source, _target in moves}
+        occupied = set(self.cubes) - sources - remove
+        if any(target in occupied for _source, target in moves):
+            return False
+        if any(position in occupied and position not in sources
+               for position in additions):
+            return False
+        snapshots = {
+            source: (self.cubes[source].name, dict(self.state_at(source)))
+            for source, _target in moves if source in self.cubes
+        }
+        self._piston_moving = True
+        try:
+            for position in remove | sources:
+                if position in self.cubes:
+                    self.remove(position)
+            for source, target in moves:
+                name, state = snapshots[source]
+                if not self.add(target, name, now=True):
+                    return False
+                self.block_states[target].update(state)
+                self._refresh_redstone_collision(target)
+            for position, name in additions.items():
+                if not self.add(position, name, now=True):
+                    return False
+        finally:
+            self._piston_moving = False
+        self.redstone.invalidate()
+        return True
+
+    def update_redstone(self, dt):
+        self.redstone_accumulator = min(0.25, self.redstone_accumulator + max(0.0, dt))
+        ticks = 0
+        while self.redstone_accumulator >= 0.05 and ticks < 5:
+            self.redstone_accumulator -= 0.05
+            self.redstone.tick()
+            ticks += 1
+        return ticks
 
     def apply_block_batch(self, changes):
         """Apply one coalesced last-write-wins block transaction."""
@@ -226,7 +339,9 @@ class CubeHandler:
         return applied
 
     def add(self, p, t, now=False, fluid_level=0, fluid_source=None, fluid_falling=False):
-        if t in ("torch", "tall_grass") and (p[0], p[1] - 1, p[2]) not in self.collidable:
+        p = tuple(p)
+        if t in ("torch", "tall_grass", "wire", "lever", "button") and \
+                (p[0], p[1] - 1, p[2]) not in self.collidable:
             return False
         if p in self.cubes:
             if t == "water" and self.cubes[p].name == "water":
@@ -238,8 +353,11 @@ class CubeHandler:
             self._clear_fluid(p)
         cube = self.cubes[p] = Cube(t, p, self.block[t],
                                     self.block_render_type(t, self.alpha_textures))
+        self.block_states[p] = default_block_state(t)
+        if is_redstone_tracked(t):
+            self._redstone_positions.add(p)
 
-        if cube.name not in ('water', 'lava', 'torch', 'tall_grass'):
+        if redstone_is_solid(cube.name, self.block_states[p]):
             self.collidable[p] = cube
         elif cube.name == "water":
             source = fluid_level == 0 and not fluid_falling if fluid_source is None else fluid_source
@@ -307,7 +425,10 @@ class CubeHandler:
             cube = Cube(name, p, block_table[name],
                         self.block_render_type(name, alpha_textures))
             cubes[p] = cube
-            if name not in ('water', 'lava', 'torch', 'tall_grass'):
+            self.block_states[p] = default_block_state(name)
+            if is_redstone_tracked(name):
+                self._redstone_positions.add(p)
+            if redstone_is_solid(name, self.block_states[p]):
                 collidable[p] = cube
             elif name == "water":
                 fluids[p] = FluidState(0, True, False)
@@ -348,6 +469,8 @@ class CubeHandler:
             for position, cube in added_cubes:
                 mod_loader.post("block_added", scene=self.gl,
                                 position=position, block=cube)
+        if added:
+            self.redstone.invalidate()
         return added
 
     def remove(self, p):
@@ -359,6 +482,8 @@ class CubeHandler:
         if p in self.fluids:
             self.fluids.pop(p)
         cube = self.cubes.pop(p)
+        self.block_states.pop(p, None)
+        self._redstone_positions.discard(p)
         if p in self.collidable:
             del self.collidable[p]
         self._note_sky_block_removed(p, cube)
@@ -379,16 +504,19 @@ class CubeHandler:
             mod_loader.post("block_removed", scene=self.gl, position=p, block=cube)
         self._notify_logic_change(p, None)
 
-        # standing torches break when their supporting block disappears
+        # Attachments break when their supporting block disappears. Piston
+        # transactions already validate every destination and skip this cascade.
         above = (p[0], p[1] + 1, p[2])
         above_cube = self.cubes.get(above)
-        if above_cube is not None and above_cube.name in ("torch", "tall_grass") and p not in self.collidable:
+        attachments = ("torch", "tall_grass", "wire", "lever", "button")
+        if (not self._piston_moving and above_cube is not None
+                and above_cube.name in attachments and p not in self.collidable):
             unsupported = above_cube.name
             self.remove(above)
-            if unsupported == "torch":
+            if unsupported != "tall_grass":
                 dropped = getattr(self.gl, "droppedBlock", None)
                 if dropped is not None:
-                    dropped.addBlock(above, "torch")
+                    dropped.addBlock(above, unsupported)
 
     def _clear_fluid(self, p):
         self.fluids.pop(p, None)
@@ -959,6 +1087,9 @@ class CubeHandler:
         self._chunks_by_column.clear()
         self.cubes.clear()
         self.collidable.clear()
+        self.block_states.clear()
+        self._redstone_positions.clear()
+        self.redstone_accumulator = 0.0
         self.fluids.clear()
         self.fluid_queue.clear()
         self.fluid_pending.clear()

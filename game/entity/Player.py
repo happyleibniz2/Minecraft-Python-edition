@@ -410,6 +410,8 @@ class Player:
             "grass", "stone", "log_birch", "cactus", "water_bucket",
             "crafting_table", "debug", "ancient_debris", "tnt", "log_oak", "torch",
             "lamp", "glass_bottle", "water_bottle", "book_and_quill",
+            "wire", "lever", "button", "logic_and", "logic_or", "logic_xor",
+            "logic_not", "door", "piston", "chest",
         ]
         # every wooden tool that has a texture loaded
         items += [name for name in (

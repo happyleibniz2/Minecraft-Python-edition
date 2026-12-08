@@ -238,8 +238,8 @@ class Scene:
             None,
             self.block,
             None,
-            tuple({'leaves_taiga', 'leaves_oak', 'tall_grass', 'nocolor', 'sapling', 'torch', 'glass'}
-                  | self.mod_alpha_textures),
+            tuple({'leaves_taiga', 'leaves_oak', 'tall_grass', 'nocolor', 'sapling',
+                   'torch', 'glass', 'wire', 'lever', 'button'} | self.mod_alpha_textures),
             self
         )
         logging.debug("Scene cube handler initialized")
@@ -340,6 +340,7 @@ class Scene:
         self.skyColor = [round(component * 255) for component in self.dayNight.sky_color]
 
         self.cubes.process_block_updates()
+        self.cubes.update_redstone(dt)
         self.cubes.update_fluids(dt)
         if not generated_world:
             self.cubes.rebuild_dirty_chunks(self.player.position)

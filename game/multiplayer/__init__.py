@@ -1,0 +1,90 @@
+"""Secure, scene-independent multiplayer core.
+
+No pyglet, rendering, audio or image modules are imported by this package.
+"""
+
+from .client import ClientChunk, ClientConfig, ClientState, MultiplayerClient, join_server
+from .protocol import (
+    MAX_ACTIONS_PER_INPUT,
+    MAX_FRAME_BYTES,
+    PROTOCOL_VERSION,
+    TICK_RATE,
+    ConnectionClosed,
+    FrameTooLarge,
+    ProtocolError,
+    break_action,
+    decode_message,
+    encode_message,
+    place_action,
+    receive_message,
+    send_message,
+    validate_client_message,
+    validate_server_message,
+)
+from .security import (
+    AuthenticationError,
+    CertificatePinMismatch,
+    InviteStore,
+    SecurityError,
+    ServerIdentity,
+    certificate_fingerprint,
+    normalize_fingerprint,
+)
+from .server import (
+    DEFAULT_CREATIVE_PALETTE,
+    FIXED_DT,
+    MultiplayerServer,
+    ServerConfig,
+    start_server,
+)
+from .world import (
+    AuthoritativeWorld,
+    BlockChange,
+    ChunkSnapshot,
+    MemoryWorld,
+    WorldAdapter,
+    WorldBounds,
+    chunk_for_block,
+)
+
+__all__ = [
+    "AuthenticationError",
+    "AuthoritativeWorld",
+    "BlockChange",
+    "CertificatePinMismatch",
+    "ChunkSnapshot",
+    "ClientChunk",
+    "ClientConfig",
+    "ClientState",
+    "ConnectionClosed",
+    "DEFAULT_CREATIVE_PALETTE",
+    "FIXED_DT",
+    "FrameTooLarge",
+    "InviteStore",
+    "MAX_ACTIONS_PER_INPUT",
+    "MAX_FRAME_BYTES",
+    "MemoryWorld",
+    "MultiplayerClient",
+    "MultiplayerServer",
+    "PROTOCOL_VERSION",
+    "ProtocolError",
+    "SecurityError",
+    "ServerConfig",
+    "ServerIdentity",
+    "TICK_RATE",
+    "WorldAdapter",
+    "WorldBounds",
+    "break_action",
+    "certificate_fingerprint",
+    "chunk_for_block",
+    "decode_message",
+    "encode_message",
+    "join_server",
+    "normalize_fingerprint",
+    "place_action",
+    "receive_message",
+    "send_message",
+    "start_server",
+    "validate_client_message",
+    "validate_server_message",
+]
