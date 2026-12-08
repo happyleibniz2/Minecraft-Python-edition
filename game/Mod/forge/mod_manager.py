@@ -57,7 +57,7 @@ class ModManager:
     def __init__(self, gl=None, sound=None, settings=None, player=None, gui=None,
                  gc=None, mods_path="mods", config_path=None, data_path=None,
                  clock=time.perf_counter, event_rate=240.0, idle_timeout=30.0,
-                 loader_class=ModLoader):
+                 loader_class=ModLoader, progress_callback=None):
         self.mods_path = os.path.abspath(os.fspath(mods_path))
         self.config_path = os.path.abspath(os.fspath(
             config_path or os.path.join(self.mods_path, "mod_manager.json")
@@ -66,6 +66,7 @@ class ModManager:
             data_path or os.path.join(self.mods_path, "data")
         ))
         self.clock = clock
+        self.progress_callback = progress_callback
         self.idle_timeout = max(0.1, float(idle_timeout))
         self.event_rate = float(event_rate)
         self.infos = {}
@@ -422,6 +423,11 @@ class ModManager:
     # ------------------------------------------------------------------
     # Lifecycle
     # ------------------------------------------------------------------
+    def on_mod_progress(self, phase, mod_id, index, total):
+        """Forward per-mod lifecycle progress to the launcher's loading UI."""
+        if self.progress_callback is not None:
+            self.progress_callback(phase, mod_id, index, total)
+
     def _source_enabled_at_startup(self, path):
         return source_key(path) in {
             source_key(self._sources[mod_id]) for mod_id in self._startup_ids

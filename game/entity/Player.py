@@ -409,6 +409,9 @@ class Player:
         items = [
             "grass", "stone", "log_birch", "cactus", "water_bucket",
             "crafting_table", "debug", "ancient_debris", "tnt", "log_oak", "torch",
+            "lamp", "glass_bottle", "water_bottle", "book_and_quill",
+            "wire", "lever", "button", "logic_and", "logic_or", "logic_xor",
+            "logic_not", "door", "piston", "chest",
         ]
         # every wooden tool that has a texture loaded
         items += [name for name in (
@@ -689,6 +692,26 @@ class Player:
                         and self.gl.cubes.place_water_source(water_pos)):
                     self._replace_selected_with("bucket")
                 return
+
+            if selected[0] == "glass_bottle" and selected[1]:
+                fluid_hit = self.gl.cubes.hitTest(
+                    self.position, sight, include_fluids=True,
+                )
+                state = self.gl.cubes.fluids.get(fluid_hit[0])
+                if state is not None and state.source:
+                    # Bottles collect water without removing the source block.
+                    self._replace_selected_with("water_bottle")
+                return
+
+            if selected[0] == "water_bottle" and selected[1]:
+                self._replace_selected_with("glass_bottle")
+                self.gl.gui.showText("You drink the fresh water")
+                return
+
+            if selected[0] == "book_and_quill" and selected[1]:
+                self.gl.gui.showText("A fresh page awaits your story")
+                return
+
             placement = blockByVec[1]
             if placement is None:
                 fluid_hit = self.gl.cubes.hitTest(self.position, self.get_sight_vector(), include_fluids=True)

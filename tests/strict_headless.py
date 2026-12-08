@@ -25,6 +25,12 @@ MODULES = (
     "tests.test_memory_management",
     "tests.test_mod_archives",
     "tests.test_audio_disabled",
+    "tests.test_debug_overlay",
+    "tests.test_lighting_regressions",
+    "tests.test_startup_screen",
+    "tests.test_world_library",
+    "tests.test_world_menu",
+    "tests.test_custom_content",
 )
 
 

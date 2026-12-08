@@ -137,13 +137,16 @@ void main() {
     vec3 torchColor = vec3(1.18, 0.73, 0.38) * activeTorchLight * flicker;
     vec3 illumination = max(skylight, torchColor);
 
+    float skyVisibility = clamp(voxelSkyLight, 0.0, 1.0);
     float sunShadowStrength = dayAmount * 0.82 * (1.0 - weatherStrength * 0.72);
-    float sunShadow = mix(1.0, realtimeShadow(), sunShadowStrength);
+    float sunShadow = mix(1.0, realtimeShadow(), sunShadowStrength * skyVisibility);
     float cloudField = cloudNoise((worldPosition.xz + cloudOffset) * 0.018);
     float cloudThreshold = 0.82 - cloudCoverage * 0.45;
     float cloudDensity = smoothstep(cloudThreshold, cloudThreshold + 0.16, cloudField);
-    float cloudShadow = 1.0 - cloudDensity * 0.24 * dayAmount;
-    illumination *= min(sunShadow, cloudShadow);
+    float cloudShadow = 1.0 - cloudDensity * 0.24 * dayAmount * skyVisibility;
+    // Sun and cloud shadows belong only to skylight. They must neither appear
+    // in enclosed caves nor darken a torch's local block light.
+    illumination = max(skylight * min(sunShadow, cloudShadow), torchColor);
 
     vec3 color = texel.rgb * vertexColor.rgb * illumination;
 
@@ -240,7 +243,7 @@ class Light:
                     if cube is not None:
                         opacity[index] = cube.type == "solid"
                         emission[index] = {
-                            "torch": 14, "glowstone": 15, "lava": 12,
+                            "torch": 14, "glowstone": 15, "lamp": 15, "lava": 12,
                         }.get(cube.name, 0)
                     highest = cubes.sky_heights.get(
                         (position[0], position[2]), settings.WORLD_MIN_Y - 1,
@@ -370,8 +373,24 @@ class Light:
         self._vertex_light_cache[key] = light
         return light
 
+    def _default_sky_light(self, vertex):
+        """Return direct sky exposure without consulting worker results."""
+        x, y, z = vertex
+        cubes = getattr(self.gl, "cubes", None)
+        sky_heights = getattr(cubes, "sky_heights", None)
+        if sky_heights is None:
+            return 1.0  # Standalone shader geometry has no voxel world.
+        column = (math.floor(x + 0.5), math.floor(z + 0.5))
+        highest = sky_heights.get(column)
+        # A missing column in a real world is unloaded, not open air.
+        return 1.0 if highest is not None and y > highest else 0.0
+
     def get_sky_light(self, vertex):
-        sky, _block = self.voxel_lighting.sample(vertex, default_sky=15)
+        # Empty cave sections are not present in the lighting work queue. Do
+        # not mistake those uncommitted sections for open sky: use the column's
+        # highest opaque block until a propagated value is available.
+        default_sky = round(self._default_sky_light(vertex) * 15)
+        sky, _block = self.voxel_lighting.sample(vertex, default_sky=default_sky)
         return sky / 15.0
 
     def _calculate_vertex_light(self, x, y, z):
@@ -430,11 +449,15 @@ class Light:
 
     def texture_coordinates(self, face_vertices, cube=None):
         """UV plus independent propagated block/sky channels in Z/W."""
-        if not self.voxel_lighting.committed and not self.lightSources:
-            return 't4f', (0, 0, 0, 1, 1, 0, 0, 1,
-                           1, 1, 0, 1, 0, 1, 0, 1)
         uv = ((0, 0), (1, 0), (1, 1), (0, 1))
         coords = []
+        if not self.voxel_lighting.committed and not self.lightSources:
+            # Keep the initial mesh fast path, but derive each vertex's sky
+            # channel from its column instead of assuming every cave is lit.
+            for index, (u, v) in enumerate(uv):
+                vertex = face_vertices[index * 3:index * 3 + 3]
+                coords.extend((u, v, 0.0, self._default_sky_light(vertex)))
+            return 't4f', tuple(coords)
         for index, (u, v) in enumerate(uv):
             vertex = face_vertices[index * 3:index * 3 + 3]
             coords.extend((u, v, self.get_vertex_light(vertex),

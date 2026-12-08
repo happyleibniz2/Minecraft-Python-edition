@@ -108,15 +108,17 @@ void main() {
                    * anisotropic * u_spec_intensity;
 
     vec3 base = texel.rgb * v_color.rgb * baseTint;
-    float skyVisibility = mix(0.08, 1.0, clamp(v_sky, 0.0, 1.0));
-    vec3 ambient = u_sky_color * u_ambient_strength * skyVisibility;
+    float skyVisibility = clamp(v_sky, 0.0, 1.0);
+    float ambientVisibility = mix(0.08, 1.0, skyVisibility);
+    vec3 ambient = u_sky_color * u_ambient_strength * ambientVisibility;
     vec3 illumination = ambient + u_sun_color * (0.28 + 0.72 * wrap) * skyVisibility;
     illumination += vec3(1.15, 0.65, 0.32) * v_torch * u_torch_strength;
 
     vec3 color = base * illumination;
-    color += rimColor * rim * (u_sky_color * 0.55 + 0.45);
-    color += u_sun_color * (spec + streak);
-    color += base * vec3(0.12, 0.045, 0.018) * subsurface * (1.0 - wrap);
+    // Direct-sun rim/specular highlights cannot leak through a cave roof.
+    color += rimColor * rim * (u_sky_color * 0.55 + 0.45) * skyVisibility;
+    color += u_sun_color * (spec + streak) * skyVisibility;
+    color += base * vec3(0.12, 0.045, 0.018) * subsurface * (1.0 - wrap) * skyVisibility;
     color += rimColor * rim * emissiveEdge;
 
     float fogRange = max(0.001, u_fog_end - u_fog_start);

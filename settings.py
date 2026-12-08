@@ -66,6 +66,7 @@ def save_options():
             "difficulty": DIFFICULTY,
             "sound_volume": SOUND_VOLUME,
             "visual_style": VISUAL_STYLE,
+            "world_menu_style": WORLD_MENU_STYLE,
             "anime_bloom": ANIME_BLOOM,
             "fbx_texture_resolution": FBX_TEXTURE_RESOLUTION,
         }, options_file, indent=2)
@@ -151,6 +152,17 @@ def set_visual_style(style):
     save_options()
 
 
+def validate_world_menu_style(value):
+    value = str(value).lower()
+    return value if value in ("minecraft", "modern") else "minecraft"
+
+
+def set_world_menu_style(style):
+    global WORLD_MENU_STYLE
+    WORLD_MENU_STYLE = validate_world_menu_style(style)
+    save_options()
+
+
 def set_anime_bloom(enabled):
     global ANIME_BLOOM
     ANIME_BLOOM = bool(enabled)
@@ -195,6 +207,7 @@ try:
 except (TypeError, ValueError):
     SOUND_VOLUME = 1.0
 VISUAL_STYLE = validate_visual_style(_options.get("visual_style", "original"))
+WORLD_MENU_STYLE = validate_world_menu_style(_options.get("world_menu_style", "minecraft"))
 ANIME_BLOOM = bool(_options.get("anime_bloom", True))
 FBX_TEXTURE_RESOLUTION = validate_fbx_texture_resolution(
     _options.get("fbx_texture_resolution", 16)

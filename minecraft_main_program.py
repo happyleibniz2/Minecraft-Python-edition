@@ -20,11 +20,14 @@ from pyglet.window import key
 from OpenGL.GL import *
 from OpenGL.raw.GLU import gluOrtho2D
 from functions import drawInfoLabel, getElpsTime, translateSeed
+from game.DebugOverlay import DebugOverlay
 from game.GUI.Button import Button
 from game.GUI.Editarea import Editarea
 from game.GUI.GUI import GUI
 from game.GUI.Sliderbox import Sliderbox
 from game.GUI.mod_menu import ModMenu
+from game.GUI.startup import StartupProgress, StartupScreen
+from game.GUI.world_menu import WorldMenu
 from game.entity.Player import Player
 from game.host import PygletHost
 from game.sound.BlockSound import BlockSound
@@ -32,9 +35,9 @@ from game.sound.Sound import Sound
 from game.sound.audio import load_sound, shutdown_audio
 from game.Scene import Scene
 from game.TouchControls import TouchControls
-from game.world.Biomes import getBiomeByTemp
 from game.world.worldGenerator import worldGenerator
 from game.world.SaveManager import read_world, restore_world, save_world
+from game.world.WorldLibrary import WorldLibrary
 from settings import *
 import settings
 from game.Mod.forge.mod_manager import ModManager
@@ -52,6 +55,9 @@ logging.basicConfig(
 
 lang_choose = ["en", "zh"]
 gc_controller = GCController()
+world_library = WorldLibrary("saves")
+active_world_path = os.path.join("saves", "Current_world")
+active_world_name = "Current World"
 
 
 def log_deb(msg):
@@ -131,11 +137,11 @@ def respawn():
         player.position = scene.startPlayerPos
         player.lastPlayerPosOnGround = scene.startPlayerPos
 
-def saveWorld(worldGen, save_path, sceneClass=None):
+def saveWorld(worldGen, save_path, sceneClass=None, world_name=None):
     target_scene = sceneClass or scene
     try:
         logging.info("Saving chunks for level 'Default'")
-        save_world(save_path, worldGen, target_scene)
+        save_world(save_path, worldGen, target_scene, name=world_name)
     except (OSError, ValueError, TypeError) as error_msg:
         logging.exception("Could not save world")
         print(f"WARNING: {error_msg} please check the log file")
@@ -147,7 +153,7 @@ def quit_to_menu():
     log_deb("quitting to menu...")
     global PAUSE, IN_MENU, mainFunction
     log_deb("saving world...")
-    saveWorld(scene.worldGen, "saves/Current_world")
+    saveWorld(scene.worldGen, active_world_path, world_name=active_world_name)
     tex = gui.GUI_TEXTURES["options_background"]
     tex2 = gui.GUI_TEXTURES["black"]
     for scene_x in range(0, scene.WIDTH, tex.width):
@@ -187,6 +193,40 @@ def show_mods():
     global mainFunction
     mods_menu.show()
     mainFunction = draw_mods_menu
+
+
+def show_world_menu():
+    global mainFunction
+    world_menu.show()
+    mainFunction = draw_world_menu
+
+
+def close_world_menu():
+    global mainFunction
+    mainFunction = draw_main_menu
+
+
+def draw_world_menu(mc):
+    scene.set2d()
+    world_menu.update(dt, host.mouse_pos, mc)
+    world_menu.draw()
+    host.flip()
+
+
+def show_ui_settings():
+    global mainFunction
+    mainFunction = draw_ui_settings_menu
+
+
+def close_ui_settings():
+    global mainFunction
+    mainFunction = draw_settings_menu
+
+
+def cycle_world_menu_style():
+    styles = ("minecraft", "modern")
+    current = styles.index(settings.WORLD_MENU_STYLE)
+    settings.set_world_menu_style(styles[(current + 1) % len(styles)])
 
 
 def close_mods():
@@ -278,31 +318,47 @@ def close_settings():
     global mainFunction
     mainFunction = draw_main_menu
 
-def start_new_game():
-    log_deb("starting new game, hang on tight!")
-    global mainFunction
-    if not os.path.exists("saves/Current_world"):
-        os.makedirs("saves/Current_world")
+def start_new_game(entry=None):
+    """Load the selected world, or allocate a fresh one without overwriting."""
+    global mainFunction, active_world_path, active_world_name
+    if entry is None:
+        entry = world_library.create_world(
+            "New World", translateSeed(seedEditArea.text.strip()),
+        )
+    active_world_path = entry.path
+    active_world_name = entry.name
+    os.makedirs(active_world_path, exist_ok=True)
 
-    sound.musicPlayer.stop()
-    sound.initMusic(True)
-    save_path = "saves/Current_world"
-    seed_text = seedEditArea.text.strip()
     loaded = False
-    if not seed_text and os.path.isfile(os.path.join(save_path, "world.dat")):
+    if entry.has_save:
         try:
-            restore_world(scene, read_world(save_path))
+            restore_world(scene, read_world(active_world_path))
             loaded = True
-            logging.info("Restored saved world")
+            logging.info("Restored saved world: %s", active_world_path)
         except (OSError, ValueError, TypeError, KeyError, pickle.UnpicklingError):
-            logging.exception("Saved world could not be loaded; creating a new world")
+            logging.exception("Selected world could not be loaded: %s", active_world_path)
+            # Restoration may fail halfway through a damaged save. Reset the
+            # scene so a different selection cannot inherit partial blocks.
+            scene.resetScene()
+            scene.initScene()
+            player.inventory.initWindow()
+            player.reset_for_world()
+            world_menu.error = "This world could not be loaded. Its save was not changed."
+            mainFunction = draw_world_menu
+            return False
     if not loaded:
-        scene.worldGen = worldGenerator(scene, translateSeed(seed_text))
+        seed = entry.seed if entry.seed is not None else translateSeed("")
+        scene.worldGen = worldGenerator(scene, seed)
         for slot in player.inventory.inventory:
             player.inventory.inventory[slot] = ["", 0]
         player.inventory.durability.clear()
         player.inventory.draggingItem = []
+
+    log_deb("starting new game, hang on tight!")
+    sound.musicPlayer.stop()
+    sound.initMusic(True)
     mainFunction = gen_world
+    return True
 
 def pause():
     log_deb("pausing")
@@ -436,6 +492,15 @@ def draw_settings_menu(mc):
     difficulty_button.y = scene.HEIGHT // 2 - (difficulty_button.button.height // 2) + 70
     difficulty_button.update(mp, mc)
 
+    ui_settings_button = Button(
+        scene, "UI Settings...", 0, 0,
+        text_x=scene.WIDTH // 2 - (400 // 2) + 170,
+    )
+    ui_settings_button.setEvent(show_ui_settings)
+    ui_settings_button.x = scene.WIDTH // 2 - (ui_settings_button.button.width // 2) + 170
+    ui_settings_button.y = scene.HEIGHT // 2 - (ui_settings_button.button.height // 2) - 180
+    ui_settings_button.update(mp, mc)
+
     sound.musicPlayer.set_volume(soundVolumeSliderBox.val / 100)
     sound.volume = soundVolumeSliderBox.val / 100
 
@@ -486,6 +551,12 @@ def gen_world(mc):
             gui.drawImage(tex, ix, iy, layer=0)
             gui.drawImage(tex2, ix, iy, layer=1)
     needs_spawn = scene.startPlayerPos == [0, -9000, 0]
+    if needs_spawn and scene.worldGen.generated_count == 0:
+        # Center initial generation on dry terrain instead of generating an
+        # ocean first and later falling back to a water spawn.
+        land = scene.worldGen.find_land_column()
+        if land is not None:
+            player.position[0], player.position[2] = land
     generated_before_update = scene.worldGen.generated_count > chunk_cnt
     if generated_before_update:
         # Stop expanding the initial radius and drain blocks already generated.
@@ -493,21 +564,26 @@ def gen_world(mc):
     else:
         scene.genWorld()
     mesh_center = (player.position if not needs_spawn else
-                   [0, settings.SEA_LEVEL + settings.PLAYER_EYE_HEIGHT, 0])
+                   [player.position[0], settings.SEA_LEVEL + settings.PLAYER_EYE_HEIGHT,
+                    player.position[2]])
     scene.cubes.rebuild_dirty_chunks(
         mesh_center, max_rebuilds=8, cube_budget=1024, time_budget=0
     )
     generated_enough = scene.worldGen.generated_count > chunk_cnt
     pending_blocks_ready = not scene.worldGen.loading and not scene.worldGen.pending_columns
     if generated_enough and pending_blocks_ready and needs_spawn:
-        spawn = scene.worldGen.find_safe_spawn(0, 0, radius=48)
-        if spawn is None:
-            spawn = scene.worldGen.find_safe_spawn(0, 0, radius=48, allow_water=True)
+        # Never use the ocean as a fallback. If the initially loaded area is
+        # all water, keep expanding it until a safe land column is available.
+        spawn = scene.worldGen.find_safe_spawn(
+            player.position[0], player.position[2], radius=96,
+        )
         if spawn is not None:
             scene.startPlayerPos = list(spawn)
             player.position = list(spawn)
             player.lastPlayerPosOnGround = list(spawn)
             needs_spawn = False
+        else:
+            scene.genWorld()
     initial_chunks = scene.cubes.chunks_within_distance(
         player.position if not needs_spawn else mesh_center
     )
@@ -577,6 +653,36 @@ def draw_main_menu(mc):
                   label_color=(255, 255, 0), shadow_color=(63, 63, 0))
     glPopMatrix()
     host.flip()
+
+def draw_ui_settings_menu(mc):
+    """Choose the world selector's classic or animated modern presentation."""
+    scene.set2d()
+    background = gui.GUI_TEXTURES["options_background"]
+    shade = gui.GUI_TEXTURES["black"]
+    for ix in range(0, scene.WIDTH, background.width):
+        for iy in range(0, scene.HEIGHT, background.height):
+            gui.drawImage(background, ix, iy, layer=0)
+            gui.drawImage(shade, ix, iy, layer=1)
+    mp = host.mouse_pos
+    drawInfoLabel(scene, "UI Settings", xx=scene.WIDTH // 2,
+                  yy=scene.HEIGHT - 52, style=[('', '')], size=20,
+                  anchor_x='center')
+    style_name = "Minecraft" if settings.WORLD_MENU_STYLE == "minecraft" else "Modern"
+    style_button = Button(scene, f"World Menu: {style_name}", 0, 0)
+    style_button.setEvent(cycle_world_menu_style)
+    style_button.x = scene.WIDTH // 2 - style_button.button.width // 2
+    style_button.y = scene.HEIGHT // 2 - 60
+    style_button.update(mp, mc)
+    drawInfoLabel(scene, "Minecraft uses classic gray controls.\nModern uses a swift, animated theme.",
+                  xx=scene.WIDTH // 2, yy=scene.HEIGHT // 2 + 5,
+                  style=[('', '')], size=11, anchor_x='center')
+    back_button = Button(scene, "Back", 0, 0)
+    back_button.setEvent(close_ui_settings)
+    back_button.x = scene.WIDTH // 2 - back_button.button.width // 2
+    back_button.y = scene.HEIGHT // 2 + 90
+    back_button.update(mp, mc)
+    host.flip()
+
 
 def draw_shader_settings_menu(mc):
     """Dedicated blank page for the Zentra shader controls."""
@@ -702,7 +808,7 @@ sound = Sound()
 def quit_game(*_args):
     """Save the active world, then release the single GL context and exit."""
     if scene is not None and not IN_MENU and scene.player is not None:
-        saveWorld(scene.worldGen, "saves/Current_world")
+        saveWorld(scene.worldGen, active_world_path, world_name=active_world_name)
     try:
         sound.shutdown()
     except Exception:
@@ -737,7 +843,36 @@ scene.sound = sound
 scene.player = player
 
 scene.deathScreen = death_screen
+startup_progress = StartupProgress()
+startup_screen = StartupScreen(scene, startup_progress)
+
+
+def render_startup(fraction, stage, detail, activity=None):
+    startup_progress.update(fraction, stage, detail, activity)
+    scene.set2d()
+    glClearColor(0.03, 0.05, 0.08, 1)
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT)
+    startup_screen.draw(logo)
+    host.flip()
+
+
+def report_mod_progress(phase, mod_id, index, total):
+    ranges = {
+        "pre_init": (0.34, 0.55),
+        "init": (0.75, 0.90),
+        "post_init": (0.90, 0.99),
+    }
+    start, end = ranges[phase]
+    completed = index + 1
+    fraction = start + (end - start) * completed / max(1, total)
+    label = phase.replace("_", " ").title()
+    activity = f"{label}: {mod_id} ({completed}/{total})"
+    render_startup(fraction, "Loading mods", activity, activity)
+
+
+render_startup(0.05, "Initializing engine", "Creating the world renderer...")
 scene.initScene()
+render_startup(0.25, "Initializing engine", "Core resources ready")
 logging.debug("Scene initialization complete")
 # Touch mode is created after initScene() so player.inventory exists.  Pyglet
 # exposes no raw finger events on Windows, so F10 or TOUCH_MODE enables it.
@@ -747,13 +882,17 @@ scene.touchControls = TouchControls(
     pause_callback=pause,
 )
 host.touch_controls = scene.touchControls
+render_startup(0.30, "Discovering mods", "Reading mod metadata...")
 mod_manager = ModManager(
     gl=scene, sound=sound, settings=settings, player=player, gui=gui, gc=gc,
+    progress_callback=report_mod_progress,
 )
 ModLoader = mod_manager.loader
 scene.mod_manager = mod_manager
 scene.mod_loader = ModLoader
+render_startup(0.34, "Loading mods", f"{len(mod_manager.infos)} mods discovered")
 mod_manager.load_pre_init()
+render_startup(0.58, "Preparing resources", "Registering silent sound tables...")
 logging.info("setting player: happyleibniz")
 logging.info("Setting up sound tables...")
 
@@ -828,27 +967,37 @@ logging.debug(
 )
 logging.debug("Audio disabled in this build; no sound is loaded or played")
 
+render_startup(0.68, "Preparing resources", "Loading GUI textures...")
 print("Loading GUI textures...")
 logging.debug("Loading GUI textures...")
 gui.loadTextures()
 
 player.inventory.initWindow()
 logging.debug("Player inventory window initialized")
+render_startup(0.75, "Loading mods", "Running initialization phases...")
 mod_manager.load_remaining()
 mods_menu = ModMenu(scene, mod_manager, on_back=close_mods)
+world_menu = WorldMenu(
+    scene, world_library, on_play=start_new_game, on_create=start_new_game,
+    on_back=close_world_menu,
+    style_provider=lambda: settings.WORLD_MENU_STYLE,
+)
 logging.debug("Mod loader initialization complete")
 
 # Optional visual styles are initialized only after original scene resources,
 # GUI textures and mods exist. Original remains the default and every anime
 # subsystem independently falls back to the original on failure.
+render_startup(0.99, "Finalizing", "Preparing menus and visual styles...")
 style_manager = VisualStyleManager(scene, host)
 scene.visual_style_manager = style_manager
 if style_manager.get_active() == "anime_illustration":
     style_manager.initialize_anime()
+startup_progress.complete()
+render_startup(1.0, "Ready", "Loading complete")
 host.before_flip = style_manager.before_flip
 logging.debug("Visual style manager initialized: %s", style_manager.get_active())
 
-showInfoLabel = False
+debug_overlay = DebugOverlay(MC_VERSION)
 
 print("Loading splashes...")
 logging.debug("Loading splashes...")
@@ -865,7 +1014,7 @@ mods_button = Button(scene, "Mods", 0, 0)
 quitButton = Button(scene, translations["quit_game"], 0, 0)
 lang_bb = Button(scene, "", 0, 0, button=gui.GUI_TEXTURES['language'],
                  button_hovered=gui.GUI_TEXTURES['language_hover'])
-singleplayer_button.setEvent(start_new_game)
+singleplayer_button.setEvent(show_world_menu)
 mods_button.setEvent(show_mods)
 quitButton.setEvent(quit_game)
 
@@ -923,7 +1072,7 @@ class GameEventHandler:
         self.mbclicked = None
 
     def on_key_press(self, symbol, modifiers):
-        global fullscreen, WIDTH, HEIGHT, resizeEvent, showInfoLabel
+        global fullscreen, WIDTH, HEIGHT, resizeEvent
         self.keys.append(symbol)
 
         if symbol == key.F11:
@@ -969,7 +1118,7 @@ class GameEventHandler:
         if symbol == key._9:
             player.inventory.activeInventory = 8
         if symbol == key.F3:
-            showInfoLabel = not showInfoLabel
+            debug_overlay.toggle()
         if symbol == key.B and self.host.key_down(key.F3):
             scene.show_hitboxes = not scene.show_hitboxes
         if symbol == key.T and not IN_MENU:
@@ -1131,18 +1280,7 @@ while not host.closed:
         if scene.touchControls is not None:
             scene.touchControls.render()
 
-        if showInfoLabel:
-            drawInfoLabel(scene, f"Minecraft {MC_VERSION} ({MC_VERSION}/vanilla)\n"
-                                 f"s fps\n"
-                                 f"XYZ: {round(player.x(), 3)} / {round(player.y(), 5)} / {round(player.z(), 3)}\n"
-                                 f"Block: {round(player.x())} / {round(player.y())} / {round(player.z())}\n"
-                                 f"Facing: {player.rotation[1]} / {player.rotation[0]}\n"
-                                 f"Biome: {getBiomeByTemp(scene.worldGen.perlinBiomes(player.x(), player.z()) * 3)}\n"
-                                 f"Looking at: {scene.lookingAt}\n"
-                                 f"Count of chunks: {scene.worldGen.generated_count} "
-                                 f"({scene.worldGen.start})",
-                          shadow=False, label_color=(224, 224, 224), xx=scene.WIDTH // 2, yy=scene.HEIGHT // 2,
-                          style=[('', '')], size=12, anchor_x='center')
+        debug_overlay.draw(scene, clock.get_fps())
         host.flip()
         clock.tick(MAX_FPS)
     elif PAUSE and not IN_MENU:

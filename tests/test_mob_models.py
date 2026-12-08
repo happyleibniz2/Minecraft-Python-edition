@@ -4,12 +4,13 @@ import unittest
 
 from game.entity.Cow import Cow
 from game.entity.Sheep import Sheep
+from game.entity.Sparrow import Sparrow
 from game.entity.Zombie import Zombie
 
 
 class MobModelTests(unittest.TestCase):
     def test_passive_mob_feet_align_with_entity_ground(self):
-        for model in (Cow, Sheep):
+        for model in (Cow, Sheep, Sparrow):
             with self.subTest(model=model.__name__):
                 root_to_feet = model.GROUND_OFFSET - 24 * model.MODEL_SCALE
                 self.assertAlmostEqual(root_to_feet, -1.25)

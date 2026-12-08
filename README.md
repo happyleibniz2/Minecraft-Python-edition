@@ -8,6 +8,8 @@
 
 ## ✨Features
 - Modern animated procedural UI and an installed-mods manager
+- Forge-style startup/mod-loading progress and a two-theme world selector
+- Custom lamp, sparrow, water bottle, glass bottle, and book-and-quill content
 - Documented mod SDK, templates, permissions, lazy loading, profiling, and crash quarantine
 - NumPy chunk mesh compilation, consolidated VBOs, frustum/occlusion culling, and texture batching
 - Spatial entity indexing, staggered/vectorized AI, and prioritized block updates
@@ -143,9 +145,10 @@ Ancient Debris (from debug inventory)
 Debug Block (placeholder)
 Clouds (rendered in the sky)
 Water (fluid, but placed as a block)
+Lamp (custom emissive block)
 ```
 ## 🧟Mobs
-- Zombie, cow, and sheep
+- Zombie, cow, sheep, and sparrow
 - 116 Genshin character/costume mob variants from 96 character directories,
   provided as the unofficial `GenshinCharacters` mod. All 117 source FBX files
   and 1,080 PNGs are copied into the mod; one corrupt Xiangling costume FBX is
@@ -229,6 +232,10 @@ available and can be switched at runtime without restarting the game:
 | `original` | Default look matching the original game assets |
 | `dark` | Dark neutral panels and subdued text |
 | `contrast` | High-contrast panels and bright borders |
+
+Singleplayer opens a save-slot world selector. Use **Settings → UI Settings →
+World Menu** to switch between the default **Minecraft** style and the animated
+**Modern** style; the choice is saved in `gui/options.json`.
 
 ## 🚀 Installation
 

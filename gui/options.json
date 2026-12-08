@@ -9,6 +9,7 @@
   "difficulty": "EASY",
   "sound_volume": 0.01,
   "visual_style": "original",
+  "world_menu_style": "minecraft",
   "anime_bloom": true,
   "fbx_texture_resolution": 16
 }

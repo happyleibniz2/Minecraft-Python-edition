@@ -62,6 +62,28 @@ class WorldGenerationTests(unittest.TestCase):
         self.assertIsNone(generator._column_spawn(1, 0, allow_water=False))
         self.assertEqual(generator._column_spawn(1, 0, allow_water=True), [1, 65.12, 0])
 
+    def test_initial_generation_center_is_on_land(self):
+        generator = worldGenerator(SimpleNamespace(), seed=1)
+        generator.sample_height = lambda x, z: 64 if (x, z) == (1, 0) else 60
+        self.assertEqual(generator.find_land_column(radius=2), [1, 0])
+
+    def test_spawn_search_skips_ocean_and_unloaded_columns(self):
+        scene = SimpleNamespace(startPlayerPos=[0, -9000, 0])
+        scene.cubes = SimpleNamespace(
+            cubes={
+                (0, 63, 0): SimpleNamespace(name="water"),
+                (1, 64, 0): SimpleNamespace(name="grass"),
+            },
+            sky_heights={(0, 0): 62, (1, 0): 64},
+        )
+        generator = worldGenerator(scene, seed=1)
+        self.assertEqual(generator.find_safe_spawn(0, 0, radius=2), [1, 66.12, 0])
+        self.assertIsNone(generator._column_spawn(2, 0))
+
+        scene.cubes.cubes[(1, 64, 0)] = SimpleNamespace(name="water")
+        scene.cubes.sky_heights[(1, 0)] = 62
+        self.assertIsNone(generator.find_safe_spawn(0, 0, radius=2))
+
 
 if __name__ == "__main__":
     unittest.main()

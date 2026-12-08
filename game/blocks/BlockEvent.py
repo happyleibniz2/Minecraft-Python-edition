@@ -3,6 +3,10 @@ from game.world.Explosion import Explosion
 
 
 def openBlockInventory(playerClass, blockClass, gl):
+    if blockClass.name in ("lever", "button", "door"):
+        gl.cubes.interact_redstone(blockClass.p)
+        return
+
     if blockClass.name == "crafting_table":
         craftingtable = CraftingTable(playerClass, blockClass,gl)
 
@@ -13,7 +17,7 @@ def openBlockInventory(playerClass, blockClass, gl):
 
 
 def canOpenBlock(playerClass, blockClass, gl):
-    if blockClass.name == "crafting_table":
+    if blockClass.name in ("crafting_table", "lever", "button", "door"):
         return True
 
     if blockClass.name == "tnt" and \

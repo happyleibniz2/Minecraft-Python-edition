@@ -9,3 +9,4 @@ __pycache__/
 .pytest_cache/
 .test_deps/
 test_output/
+/game/multiplayer/.test-venv

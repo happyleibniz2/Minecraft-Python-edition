@@ -38,7 +38,7 @@ def material_for_name(name):
     """Classify CPU block names without changing blocks or mesh attributes."""
     if name in ("water", "lava"):
         return WATER
-    if name in ("diamond_ore", "emerald_ore", "glowstone", "torch"):
+    if name in ("diamond_ore", "emerald_ore", "glowstone", "lamp", "torch"):
         return CRYSTAL
     if name in ("iron_block", "iron_ore", "gold_ore"):
         return METAL

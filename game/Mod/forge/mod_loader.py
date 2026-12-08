@@ -873,7 +873,10 @@ class ModLoader:
             return
         self._begin_dispatch()
         try:
-            for mod_id, module in self._ordered[:]:
+            modules = self._ordered[:]
+            for index, (mod_id, module) in enumerate(modules):
+                if self.runtime is not None:
+                    self.runtime.on_mod_progress(phase, mod_id, index, len(modules))
                 self._run_phase_for_mod(phase, mod_id, module)
         finally:
             module = None
