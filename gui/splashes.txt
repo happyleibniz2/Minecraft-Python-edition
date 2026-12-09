@@ -3,7 +3,6 @@ Awesome!
 100% pure!
 May contain nuts!
 More polygons!
-Sexy!
 Limited edition!
 Flashing letters!
 It's here!
@@ -19,10 +18,9 @@ Spiders everywhere!
 Check it out!
 Holy cow, man!
 It's a game!
-Made in Sweden!
-Uses LWJGL!
+Made in Everywhere!
+Uses Pyglet!
 Reticulating splines!
-Minecraft!
 Yaaay!
 Singleplayer!
 Keyboard compatible!
@@ -71,7 +69,7 @@ Herregud!
 Complex cellular automata!
 Yes, sir!
 Played by cowboys!
-OpenGL 2.1 (if supported)!
+OpenGL 3.3 (if supported)!
 Thousands of colors!
 Try it!
 Age of Wonders is better!
@@ -123,8 +121,6 @@ Synecdoche!
 Let's danec!
 Seecret Friday update!
 Reference implementation!
-Lewd with two dudes with food!
-Kiss the sky!
 20 GOTO 10!
 Verlet intregration!
 Peter Griffin!
@@ -204,7 +200,6 @@ Twittered about!
 Jump up, jump up, and get down!
 Joel is neat!
 A riddle, wrapped in a mystery!
-Huge tracts of land!
 Welcome to your Doom!
 Stay a while, stay forever!
 Stay a while and listen!
@@ -424,8 +419,6 @@ Also try Minecraft Dungeons!
 Vanilla!
 May contain traces of citrus!
 Zoglin!?
-Black lives matter!
-Be anti-racist!
 Learn about allyship!
 Speak OUT against injustice and UP for equality!
 Amplify and listen to BIPOC voices!

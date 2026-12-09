@@ -27,6 +27,7 @@ from game.world.DayNightCycle import DayNightCycle
 from game.world.worldGenerator import worldGenerator
 from game.blocks.CubeHandler import CubeHandler
 from game.graphics import DisposableBatch, FixedFunctionVertexList, draw_vertices
+from rendering.night_sky import NightSky
 import logging
 import settings as game_settings
 
@@ -82,6 +83,9 @@ class Scene:
         previous_clouds = getattr(self, "clouds", None)
         if previous_clouds is not None and hasattr(previous_clouds, "close"):
             previous_clouds.close()
+        previous_night_sky = getattr(self, "night_sky", None)
+        if previous_night_sky is not None:
+            previous_night_sky.close()
         previous_cubes = getattr(self, "cubes", None)
         if previous_cubes is not None and hasattr(previous_cubes, "close"):
             previous_cubes.close()
@@ -138,6 +142,8 @@ class Scene:
         logging.debug("Scene destroy overlay initialized")
         self.light = Light(self)
         self.dayNight = DayNightCycle()
+        self.night_sky = NightSky(self)
+        self._enhanced_sky_drew = False
         logging.debug("Scene lighting and day/night initialized")
 
         self.drawCounter = 0
@@ -147,7 +153,8 @@ class Scene:
     def close(self):
         """Explicitly release workers, dynamic objects and owned GPU buffers."""
         for resource in (getattr(self, "light", None), getattr(self, "cubes", None),
-                         getattr(self, "clouds", None), getattr(self, "stuffBatch", None)):
+                         getattr(self, "clouds", None), getattr(self, "night_sky", None),
+                         getattr(self, "stuffBatch", None)):
             if resource is not None and hasattr(resource, "close"):
                 resource.close()
             elif resource is not None and hasattr(resource, "dispose"):
@@ -420,8 +427,7 @@ class Scene:
         glLoadIdentity()
         self.player.updateView()
 
-        self.drawAtmosphereSky()
-        self.drawCelestialSky()
+        self.drawSky()
         self.clouds.render(self.player, self.dayNight)
         self.renderShadowMap()
         self.light.begin_render()
@@ -546,8 +552,18 @@ class Scene:
         self._galaxy_blue = np.asarray(
             [star[4] for star in galaxy], dtype=np.float32)
 
+    def drawSky(self):
+        """Draw the enhanced procedural sky, retaining the legacy fallback."""
+        self._enhanced_sky_drew = False
+        night_sky = getattr(self, "night_sky", None)
+        if night_sky is not None and night_sky.render(self.player, self.dayNight):
+            self._enhanced_sky_drew = True
+        else:
+            self.drawAtmosphereSky()
+        self.drawCelestialSky()
+
     def drawCelestialSky(self):
-        """Draw the moving sun, moon and night stars behind the world."""
+        """Draw the moving sun, moon and legacy fallback stars."""
         px, py, pz = self.player.position
         radius = 80
         sun_angle = self.dayNight.sun_angle
@@ -560,7 +576,7 @@ class Scene:
             glDepthMask(GL_FALSE)
             glEnable(GL_POINT_SMOOTH)
 
-            if self.dayNight.star_brightness > 0:
+            if self.dayNight.star_brightness > 0 and not self._enhanced_sky_drew:
                 self._ensure_star_geometry()
                 brightness = self.dayNight.star_brightness
                 star_count = len(self.dayNight.stars)

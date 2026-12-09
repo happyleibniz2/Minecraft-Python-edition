@@ -235,7 +235,12 @@ def sample_biome_many(x, z, height):
 
 
 def cave_mask_many(x, y, z, surface):
-    """Vectorised ``worldGenerator.is_cave`` for arbitrary point arrays."""
+    """Vectorised ``worldGenerator.is_cave`` for arbitrary point arrays.
+
+    Preserve the scalar generator's short-circuiting: expensive tunnel noise is
+    evaluated only for voxels not already carved by the cheese field, and the
+    second tunnel field is needed for only the small first-field candidate set.
+    """
     offsets = _OFFSETS
     noise = _WORLD_NOISE.noise_many
     valid = (y > _MIN_Y + 4) & (y <= surface)
@@ -245,15 +250,27 @@ def cave_mask_many(x, y, z, surface):
     cheese = noise((x + offsets[0]) / 44.0, (y + offsets[14]) / 34.0,
                    (z + offsets[1]) / 44.0)
     threshold = np.where(depth < 5, 0.62, 0.46 - openness * 0.10)
-    tunnel_a = np.abs(noise((x + offsets[4]) / 23.0, (y + offsets[15]) / 19.0,
-                            (z + offsets[5]) / 23.0))
-    tunnel_b = np.abs(noise((x + offsets[8]) / 27.0, (y - offsets[14]) / 21.0,
-                            (z + offsets[9]) / 27.0))
+    carved = valid & (cheese > threshold)
 
-    carved = (cheese > threshold) | (
-        (tunnel_a < 0.045) & (tunnel_b < 0.045)
-    )
-    return valid & carved
+    candidates = np.nonzero(valid & ~carved)[0]
+    if candidates.size:
+        candidate_x = x[candidates]
+        candidate_y = y[candidates]
+        candidate_z = z[candidates]
+        tunnel_a = np.abs(noise(
+            (candidate_x + offsets[4]) / 23.0,
+            (candidate_y + offsets[15]) / 19.0,
+            (candidate_z + offsets[5]) / 23.0,
+        ))
+        candidates = candidates[tunnel_a < 0.045]
+        if candidates.size:
+            tunnel_b = np.abs(noise(
+                (x[candidates] + offsets[8]) / 27.0,
+                (y[candidates] - offsets[14]) / 21.0,
+                (z[candidates] + offsets[9]) / 27.0,
+            ))
+            carved[candidates[tunnel_b < 0.045]] = True
+    return carved
 
 
 def ore_ids_many(x, y, z, biome):

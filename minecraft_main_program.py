@@ -249,6 +249,17 @@ def close_shader_settings():
     global mainFunction
     mainFunction = draw_settings_menu
 
+
+def show_effects_settings():
+    global mainFunction
+    mainFunction = draw_effects_settings_menu
+
+
+def close_effects_settings():
+    global mainFunction
+    mainFunction = draw_shader_settings_menu
+
+
 def toggle_shaders():
     settings.set_shaders(not settings.SHADERS)
     scene.light.set_enabled(settings.SHADERS)
@@ -282,6 +293,36 @@ def cycle_cloud_quality():
     quality = qualities[(current + 1) % len(qualities)]
     settings.set_cloud_quality(quality)
     scene.clouds.set_quality(quality)
+
+def cycle_sky_quality():
+    qualities = settings.VISUAL_QUALITY_LEVELS
+    current = qualities.index(settings.SKY_QUALITY)
+    quality = qualities[(current + 1) % len(qualities)]
+    settings.set_sky_quality(quality)
+    scene.night_sky.set_quality(quality)
+
+
+def toggle_black_hole():
+    enabled = not settings.BLACK_HOLE_ENABLED
+    settings.set_black_hole_enabled(enabled)
+    scene.night_sky.set_black_hole_enabled(enabled)
+
+
+def cycle_water_visual_style():
+    styles = settings.WATER_VISUAL_STYLES
+    current = styles.index(settings.WATER_VISUAL_STYLE)
+    style = styles[(current + 1) % len(styles)]
+    settings.set_water_visual_style(style)
+    scene.cubes.set_water_visuals(style=style)
+
+
+def cycle_water_quality():
+    qualities = settings.VISUAL_QUALITY_LEVELS
+    current = qualities.index(settings.WATER_QUALITY)
+    quality = qualities[(current + 1) % len(qualities)]
+    settings.set_water_quality(quality)
+    scene.cubes.set_water_visuals(quality=quality)
+
 
 def toggle_anti_aliasing():
     enabled = not settings.ANTI_ALIASING
@@ -684,6 +725,46 @@ def draw_ui_settings_menu(mc):
     host.flip()
 
 
+def draw_effects_settings_menu(mc):
+    """Tune the procedural celestial sky and water independently."""
+    scene.set2d()
+    background = gui.GUI_TEXTURES["options_background"]
+    shade = gui.GUI_TEXTURES["black"]
+    for ix in range(0, scene.WIDTH, background.width):
+        for iy in range(0, scene.HEIGHT, background.height):
+            gui.drawImage(background, ix, iy, layer=0)
+            gui.drawImage(shade, ix, iy, layer=1)
+
+    mp = host.mouse_pos
+    drawInfoLabel(scene, "Sky & Water Settings", xx=scene.WIDTH // 2,
+                  yy=scene.HEIGHT - 42, style=[('', '')], size=18,
+                  anchor_x='center')
+    options = (
+        (f"Night Sky Quality: {settings.SKY_QUALITY}", cycle_sky_quality),
+        (f"Black Hole: {'ON' if settings.BLACK_HOLE_ENABLED else 'OFF'}", toggle_black_hole),
+        (f"Water Visuals: {settings.WATER_VISUAL_STYLE.title()}", cycle_water_visual_style),
+        (f"Water Quality: {settings.WATER_QUALITY}", cycle_water_quality),
+    )
+    for index, (text, callback) in enumerate(options):
+        button = Button(scene, text, 0, 0, text_x=scene.WIDTH // 2)
+        button.setEvent(callback)
+        button.x = scene.WIDTH // 2 - button.button.width // 2
+        button.y = scene.HEIGHT // 2 - 105 + index * 52
+        button.update(mp, mc)
+    drawInfoLabel(
+        scene, "POTATO saves GPU power; higher presets add detail and reflections.",
+        xx=scene.WIDTH // 2, yy=scene.HEIGHT // 2 + 112,
+        style=[('', '')], size=10, anchor_x='center',
+    )
+    back_button = Button(scene, "Back", 0, 0)
+    back_button.setEvent(close_effects_settings)
+    back_button.x = scene.WIDTH // 2 - back_button.button.width // 2
+    back_button.y = scene.HEIGHT // 2 + 145
+    back_button.update(mp, mc)
+    host.flip()
+    pyglet.gl.glViewport(0, 0, WIDTH, HEIGHT)
+
+
 def draw_shader_settings_menu(mc):
     """Dedicated blank page for the Zentra shader controls."""
     scene.set2d()
@@ -718,6 +799,7 @@ def draw_shader_settings_menu(mc):
         (f"Dynamic Lighting: {'YES' if settings.DYNAMIC_LIGHTING else 'NO'}", toggle_dynamic_lighting),
         (f"Player Shadows: {'YES' if settings.PLAYER_SHADOWS else 'NO'}", toggle_player_shadows),
         (f"Leaves Sway: {'YES' if settings.LEAVES_SWAY else 'NO'}", toggle_leaves_sway),
+        ("Sky & Water Settings...", show_effects_settings),
     )
     for index, (text, callback) in enumerate(options):
         button = Button(scene, text, 0, 0, text_x=center_x)
@@ -751,7 +833,7 @@ def draw_shader_settings_menu(mc):
     back_button = Button(scene, "Back", 0, 0)
     back_button.setEvent(close_shader_settings)
     back_button.x = scene.WIDTH // 2 - back_button.button.width // 2
-    back_button.y = scene.HEIGHT // 2 + 145
+    back_button.y = scene.HEIGHT // 2 + 190
     back_button.update(mp, mc)
 
     host.flip()

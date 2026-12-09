@@ -82,6 +82,9 @@ class StrictJSONTests(unittest.TestCase):
             encode_message(nested)
         with self.assertRaises(ProtocolError):
             decode_message(('{"n":' + str(2**80) + "}").encode())
+        deeply_nested = b'{"n":' + b"[" * 1500 + b"0" + b"]" * 1500 + b"}"
+        with self.assertRaises(ProtocolError):
+            decode_message(deeply_nested)
 
     def test_frame_size_is_bounded_before_payload_read(self) -> None:
         left, right = socket.socketpair()

@@ -41,7 +41,10 @@ class MovementAuthorityTests(MultiplayerHarness):
         start = self.position()
         client.input(1, move=(1.0, 0.0))
         client.wait_ack(1)
-        self.assertEqual(self.position(), start)
+        end = self.position()
+        self.assertGreaterEqual(end[2], start[2])
+        self.assertLess(end[2], start[2] + self.server.config.movement_speed * FIXED_DT)
+        self.assertLessEqual(end[2] + 0.3, 1.0 + 1e-7)
 
     def test_world_bounds_override_movement_input(self) -> None:
         world = MemoryWorld(
@@ -53,7 +56,10 @@ class MovementAuthorityTests(MultiplayerHarness):
         start = self.position()
         client.input(1, move=(0.0, 1.0))
         client.wait_ack(1)
-        self.assertEqual(self.position(), start)
+        end = self.position()
+        self.assertGreaterEqual(end[0], start[0])
+        self.assertLess(end[0], start[0] + self.server.config.movement_speed * FIXED_DT)
+        self.assertLessEqual(end[0] + 0.3, 2.0 + 1e-7)
 
     def test_client_position_and_impossible_move_are_fatal_not_trusted(self) -> None:
         self.start_server()
@@ -119,6 +125,27 @@ class MovementAuthorityTests(MultiplayerHarness):
         client.input(1)
         client.input(2)
         client.wait_error("rate_limited")
+
+    def test_outgoing_queue_full_disconnects_a_slow_peer(self) -> None:
+        class SlowTransport:
+            shutdown_called = False
+
+            def shutdown(self, how: int) -> None:
+                self.shutdown_called = True
+
+        transport = SlowTransport()
+        session = _Session(
+            transport=transport,  # type: ignore[arg-type]
+            player=PlayerState("alice", [0.5, 1.0, 0.5]),
+            input_queue_size=1,
+            output_queue_size=1,
+            rate_limit=1000,
+            rate_burst=1000,
+        )
+        self.assertTrue(session.enqueue_output({"type": "players", "tick": 1, "players": []}))
+        self.assertFalse(session.enqueue_output({"type": "players", "tick": 2, "players": []}))
+        self.assertTrue(session.closing.is_set())
+        self.assertTrue(transport.shutdown_called)
 
     def test_pending_input_queue_is_bounded_and_replays_cannot_bypass_it(self) -> None:
         session = _Session(
@@ -225,12 +252,16 @@ class BlockAuthorityTests(MultiplayerHarness):
 
 
 class AdmissionLimitTests(MultiplayerHarness):
-    def test_max_players_and_duplicate_online_identity_are_enforced(self) -> None:
+    def test_max_players_is_enforced(self) -> None:
         self.start_server(ServerConfig(max_players=1))
         self.raw_client("alice")
         with self.assertRaises(ServerRejected) as full:
             self.raw_client("bob")
         self.assertEqual(full.exception.code, "server_full")
+
+    def test_duplicate_online_identity_is_enforced(self) -> None:
+        self.start_server(ServerConfig(max_players=2))
+        self.raw_client("alice")
         with self.assertRaises(ServerRejected) as duplicate:
             self.raw_client("alice")
         self.assertEqual(duplicate.exception.code, "already_online")

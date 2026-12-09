@@ -11,5 +11,9 @@
   "visual_style": "original",
   "world_menu_style": "minecraft",
   "anime_bloom": true,
-  "fbx_texture_resolution": 16
+  "fbx_texture_resolution": 16,
+  "sky_quality": "HIGH",
+  "black_hole_enabled": true,
+  "water_visual_style": "REALISTIC",
+  "water_quality": "HIGH"
 }

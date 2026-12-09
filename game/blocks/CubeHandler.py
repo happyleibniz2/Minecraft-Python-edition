@@ -8,6 +8,7 @@ from functions import roundPos, cube_vertices, adjacent
 from game.blocks.Cube import Cube
 from game.blocks.RenderChunk import RenderChunk
 from game.blocks.Water import FluidState, water_face_vertices
+from game.blocks.WaterRenderer import WaterRenderer
 from game.Frustum import Frustum
 from game.Lighting.SectionLighting import section_key as lighting_section_key
 from game.graphics import draw_batches_by_texture
@@ -52,6 +53,7 @@ class CubeHandler:
         self.biome_cache = {}
         self.sky_heights = {}  # (x, z) -> highest opaque block Y for direct sky
         self.visible_water_chunks = []
+        self.water_renderer = WaterRenderer(gl)
         self.biome_colors = BiomeColorProvider()
         self.block_tint_cache = {}
 
@@ -1072,15 +1074,26 @@ class CubeHandler:
             if dx * dx + dy * dy + dz * dz <= radius_squared:
                 chunk.render_shadow()
 
+    def set_water_visuals(self, style=None, quality=None):
+        if style is not None:
+            self.water_renderer.set_visual_style(style)
+        if quality is not None:
+            self.water_renderer.set_quality(quality)
+
     def render_water(self):
         glEnable(GL_BLEND)
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
         glDepthMask(GL_FALSE)
-        for chunk in self.visible_water_chunks:
-            chunk.render_water()
-        glDepthMask(GL_TRUE)
+        self.water_renderer.begin(self.visible_water_chunks)
+        try:
+            for chunk in self.visible_water_chunks:
+                chunk.render_water()
+        finally:
+            self.water_renderer.end()
+            glDepthMask(GL_TRUE)
 
     def close(self):
+        self.water_renderer.close()
         for chunk in self.render_chunks.values():
             chunk.close()
         self.render_chunks.clear()

@@ -308,6 +308,9 @@ class MultiplayerServer:
             except OSError:
                 break
             with self._state_lock:
+                if self._stop.is_set():
+                    raw_socket.close()
+                    break
                 if self._pending_connections >= self.config.max_pending_connections:
                     raw_socket.close()
                     continue
@@ -432,13 +435,12 @@ class MultiplayerServer:
             # Do not perform concurrent OpenSSL reads and writes on one
             # SSLSocket.  select lets the writer use the same lock while the
             # peer is idle; receive itself retains the full read timeout.
-            pending = session.transport.pending()
             readable, _, _ = select.select(
                 [session.transport], [], [], min(0.05, remaining)
             )
-            if not pending and not readable:
-                continue
             with session.send_lock:
+                if not readable and not session.transport.pending():
+                    continue
                 message = receive_message(session.transport, max_size=self.config.max_frame_bytes)
             last_message = time.monotonic()
             validate_client_message(message)
@@ -582,14 +584,19 @@ class MultiplayerServer:
     def _move_axis(self, player: PlayerState, axis: int, amount: float) -> None:
         if amount == 0.0:
             return
-        candidate = list(player.position)
-        candidate[axis] += amount
-        candidate_tuple = tuple(candidate)
-        if not self.world.bounds.contains_player(candidate_tuple, PLAYER_HALF_WIDTH, PLAYER_HEIGHT):
-            return
-        if self._player_collides(candidate_tuple):
-            return
-        player.position = candidate
+        # Substeps prevent a large (operator-configured) speed from tunnelling
+        # through a one-block wall while preserving the fixed per-tick distance.
+        steps = max(1, math.ceil(abs(amount) / 0.2))
+        step = amount / steps
+        for _ in range(steps):
+            candidate = list(player.position)
+            candidate[axis] += step
+            candidate_tuple = tuple(candidate)
+            if not self.world.bounds.contains_player(candidate_tuple, PLAYER_HALF_WIDTH, PLAYER_HEIGHT):
+                break
+            if self._player_collides(candidate_tuple):
+                break
+            player.position = candidate
 
     def _player_collides(self, position: tuple[float, float, float], ignore_solid: bool = False) -> bool:
         x, y, z = position

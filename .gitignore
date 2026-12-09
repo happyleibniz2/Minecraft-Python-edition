@@ -10,3 +10,4 @@ __pycache__/
 .test_deps/
 test_output/
 /game/multiplayer/.test-venv
+CONTENT_SAFETY_REPORT.md

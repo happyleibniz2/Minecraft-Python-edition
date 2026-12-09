@@ -30,6 +30,9 @@ def create_world(host, seed=1337, chunks=9):
     settings.SHADERS = True
     settings.SHADOW_QUALITY = "LOW"
     settings.CLOUD_QUALITY = "LOW"
+    settings.SKY_QUALITY = "POTATO"
+    settings.WATER_QUALITY = "LOW"
+    settings.WATER_VISUAL_STYLE = "REALISTIC"
     scene = Scene()
     scene.host = host
     scene.WIDTH, scene.HEIGHT = host.size

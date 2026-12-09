@@ -56,6 +56,7 @@ class Player:
         self.hurt_time = 0.0
         self.spawn_protection = 3.0
         self.fall_distance = 0.0
+        self._splash_cooldown = 0.0
         self.velocity_x = 0.0
         self.velocity_z = 0.0
         self.hand_swing = 0.0
@@ -94,6 +95,7 @@ class Player:
         self.hurt_time = 0.0
         self.spawn_protection = 3.0
         self.fall_distance = 0.0
+        self._splash_cooldown = 0.0
         self.velocity_x = 0.0
         self.velocity_z = 0.0
         self.hand_swing = 0.0
@@ -183,6 +185,7 @@ class Player:
             self.shift = max(target, self.shift - step)
 
     def updatePosition(self, dt):
+        self._splash_cooldown = max(0.0, self._splash_cooldown - max(0.0, dt))
         self.attack_cooldown += max(0.0, dt)
         self.hand_swing = max(0.0, self.hand_swing - max(0.0, dt) * 3.5)
         self._tick_damage(dt)
@@ -316,6 +319,11 @@ class Player:
             self.velocity_z = 0.0
         moved = abs(actual_x) > 1e-6 or abs(actual_z) > 1e-6
         self.is_sprinting = sprinting and moved
+        if (moved and self.in_water and not self.is_spectator
+                and self._splash_cooldown <= 0.0
+                and math.hypot(self.velocity_x, self.velocity_z) > 1.5):
+            self._spawn_splash(self.position, 0.8)
+            self._splash_cooldown = 0.30
         if moved and not self.is_spectator and not self.in_water:
             self.setCameraShake(dt)
             ground = roundPos((self.position[0],
@@ -538,6 +546,41 @@ class Player:
                 and self._has_support(self.position[0], self.position[1], self.position[2])):
             self.dy = self.JUMP_VELOCITY
 
+    def _spawn_splash(self, position, speed):
+        particles = getattr(self.gl, "particles", None)
+        spawn = getattr(particles, "add_splash", None)
+        if spawn is None:
+            return 0
+        bounds = self._player_bounds(position)
+        ranges = [
+            range(math.floor(bounds[0][axis] - 0.5),
+                  math.ceil(bounds[1][axis] + 0.5) + 1)
+            for axis in range(3)
+        ]
+        best = None
+        best_distance = float("inf")
+        feet_y = bounds[0][1]
+        for x in ranges[0]:
+            for y in ranges[1]:
+                for z in ranges[2]:
+                    water_pos = (x, y, z)
+                    if water_pos not in self.gl.cubes.fluids:
+                        continue
+                    get_height = getattr(self.gl.cubes, "get_water_height", None)
+                    height = get_height(water_pos) if get_height is not None else 1.0
+                    surface = y - 0.5 + height
+                    if not (feet_y - 0.75 <= surface <= bounds[1][1] + 0.25):
+                        continue
+                    distance = abs(surface - feet_y)
+                    if distance < best_distance:
+                        best = (water_pos, surface)
+                        best_distance = distance
+        if best is None:
+            return 0
+        water_pos, surface = best
+        water_cube = self.gl.cubes.cubes.get(water_pos)
+        return spawn((position[0], surface + 0.025, position[2]), water_cube, speed)
+
     def move(self, dt, dx, dy, dz):
         if self.is_spectator:
             dt = 0
@@ -565,6 +608,10 @@ class Player:
         self.canShake = landed
         water_contact = self.in_water or self._position_in_water(col)
         if water_contact:
+            if not self.in_water and vertical_step < -0.005 and self._splash_cooldown <= 0.0:
+                impact_speed = max(abs(self.dy), abs(vertical_step) / max(dt, 1e-6))
+                self._spawn_splash(col, impact_speed)
+                self._splash_cooldown = 0.25
             self.in_water = True
             self.bInAir = False
             self.playerFallY = 0

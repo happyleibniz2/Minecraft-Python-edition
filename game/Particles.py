@@ -1,5 +1,5 @@
 import math
-from random import choice
+from random import choice, uniform
 from OpenGL.GL import *
 from functions import *
 from game.pooling import WorldParticlePool
@@ -40,6 +40,34 @@ class Particles:
             spawned += 1
         return spawned
 
+    def add_splash(self, position, water_cube, speed=1.0, count=None):
+        """Spawn a bounded burst of ballistic, water-tinted droplets."""
+        if water_cube is None:
+            return 0
+        renderer = getattr(getattr(self.gl, "cubes", None), "water_renderer", None)
+        multiplier = getattr(renderer, "splash_multiplier", 1.0)
+        speed = max(0.2, abs(float(speed)))
+        if count is None:
+            count = round((10 + min(12.0, speed) * 1.5) * multiplier)
+        count = min(int(count), self.MAX_PARTICLES - len(self.pool))
+        spawned = 0
+        for _index in range(max(0, count)):
+            angle = uniform(0.0, math.tau)
+            horizontal = uniform(0.35, 1.15) * min(2.0, 0.65 + speed * 0.12)
+            velocity = (
+                math.cos(angle) * horizontal,
+                uniform(2.0, 3.8) + min(3.0, speed * 0.22),
+                math.sin(angle) * horizontal,
+            )
+            slot = self.pool.spawn(
+                position, water_cube, uniform(0.35, 0.85), velocity, "splash",
+                vertical_speed=0.0, acceleration=0.0,
+            )
+            if slot < 0:
+                break
+            spawned += 1
+        return spawned
+
     def drawParticles(self, dt):
         if not self.pool:
             return
@@ -58,7 +86,8 @@ class Particles:
             dx, dy, dz = x - player[0], y - player[1], z - player[2]
             if dx * dx + dy * dy + dz * dz > self.RENDER_DISTANCE ** 2:
                 continue
-            size = particle.life
+            is_splash = particle.direction == "splash"
+            size = particle.life * (0.35 if is_splash else 1.0)
             rx, ry, rz = (component * size for component in right)
             ux, uy, uz = (component * size for component in up)
             vertices = (
@@ -68,8 +97,13 @@ class Particles:
                 x - rx + ux, y - ry + uy, z - rz + uz,
             )
             tex_coords = ('t2f', (0, 0, 1, 0, 1, 1, 0, 1))
+            attributes = [('v3f', vertices), tex_coords]
+            if is_splash:
+                alpha = min(1.0, particle.life * 2.5)
+                color = (0.48, 0.78, 1.0, alpha)
+                attributes.append(('c4f', color * 4))
             self.gl.stuffBatch.add(
-                4, GL_QUADS, particle.cube.t[4], ('v3f', vertices), tex_coords,
+                4, GL_QUADS, particle.cube.t[4], *attributes,
             )
 
     def clear(self):

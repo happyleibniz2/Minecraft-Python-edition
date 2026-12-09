@@ -23,6 +23,7 @@ MODULES = (
     "tests.test_lithium_logic",
     "tests.test_starlight_lighting",
     "tests.test_memory_management",
+    "tests.test_visual_effects_settings",
     "tests.test_mod_archives",
     "tests.test_audio_disabled",
     "tests.test_debug_overlay",

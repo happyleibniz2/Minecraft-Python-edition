@@ -124,6 +124,8 @@ class ClientState:
                     ).decode_blocks(),
                 )
                 current = self.chunks.get(chunk)
+                if current is None and len(self.chunks) >= 1024:
+                    raise ProtocolError("too many replicated chunks", "chunk_limit")
                 if current is None or incoming.revision >= current.revision:
                     for position in [key for key in self.blocks if chunk_for_block(key, self.chunk_size) == chunk]:
                         del self.blocks[position]
@@ -349,13 +351,12 @@ class MultiplayerClient:
                 remaining = self.config.read_timeout - (time.monotonic() - last_message)
                 if remaining <= 0:
                     raise socket.timeout("multiplayer server read timeout")
-                pending = transport.pending()
                 readable, _, _ = select.select([transport], [], [], min(0.05, remaining))
-                if not pending and not readable:
-                    continue
                 # OpenSSL operations are serialized with send_input.  select
                 # keeps the lock available to outbound input while idle.
                 with self._io_lock:
+                    if not readable and not transport.pending():
+                        continue
                     message = receive_message(transport, max_size=self.config.max_frame_bytes)
                 last_message = time.monotonic()
                 validate_server_message(message)

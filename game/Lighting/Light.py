@@ -24,10 +24,42 @@ uniform mat4 shadowMatrix;
 uniform float leavesSway;
 uniform float gameTime;
 uniform vec2 cloudOffset;
+uniform int waterPass;
+uniform int waterStyle;
+uniform int waterQuality;
+uniform float waterWaveAmplitude;
+
+float waterWaveHeight(vec2 p) {
+    if (waterStyle == 2) {
+        float animeWave = sin(p.x * 1.15 + gameTime * 1.7) * 0.62;
+        animeWave += sin(p.y * 1.85 - gameTime * 1.25) * 0.28;
+        if (waterQuality >= 3) {
+            animeWave += sin((p.x - p.y) * 3.1 + gameTime * 2.2) * 0.10;
+        }
+        return animeWave;
+    }
+    float wave = sin(p.x * 1.32 + gameTime * 1.45) * 0.52;
+    wave += sin(p.y * 1.71 - gameTime * 1.12) * 0.30;
+    wave += sin((p.x + p.y) * 0.73 + gameTime * 0.82) * 0.18;
+    if (waterQuality >= 2) {
+        wave += sin(p.x * 3.73 - p.y * 2.41 + gameTime * 2.35) * 0.12;
+    }
+    if (waterQuality >= 4) {
+        wave += sin(p.x * 7.17 + p.y * 5.13 - gameTime * 3.10) * 0.065;
+    }
+    if (waterQuality >= 6) {
+        wave += sin(p.x * 13.10 - p.y * 9.70 + gameTime * 4.30) * 0.035;
+    }
+    return wave;
+}
 
 void main() {
     vec4 animatedPosition = gl_Vertex;
-    if (leavesSway > 0.5 && swayWeight > 0.0) {
+    if (waterPass > 0 && swayWeight > 0.0) {
+        animatedPosition.y += waterWaveHeight(gl_Vertex.xz)
+                              * waterWaveAmplitude * swayWeight;
+    }
+    if (waterPass == 0 && leavesSway > 0.5 && swayWeight > 0.0) {
         float primary = sin(gameTime * 1.65
             + gl_Vertex.x * 0.73 + gl_Vertex.z * 0.51 + cloudOffset.x * 0.035);
         float detail = sin(gameTime * 2.47
@@ -67,6 +99,14 @@ uniform vec2 cloudOffset;
 uniform float cloudCoverage;
 uniform float weatherStrength;
 uniform float dynamicLighting;
+uniform int waterPass;
+uniform int waterStyle;
+uniform int waterQuality;
+uniform float waterWaveAmplitude;
+uniform float waterReflectionStrength;
+uniform sampler2D reflectionMap;
+uniform vec2 screenResolution;
+uniform mat4 inverseViewMatrix;
 varying vec4 vertexColor;
 varying float torchLight;
 varying float voxelSkyLight;
@@ -90,6 +130,61 @@ float noise21(vec2 p) {
 
 float cloudNoise(vec2 p) {
     return noise21(p);
+}
+
+float waterWaveHeight(vec2 p) {
+    if (waterStyle == 2) {
+        float animeWave = sin(p.x * 1.15 + gameTime * 1.7) * 0.62;
+        animeWave += sin(p.y * 1.85 - gameTime * 1.25) * 0.28;
+        if (waterQuality >= 3) {
+            animeWave += sin((p.x - p.y) * 3.1 + gameTime * 2.2) * 0.10;
+        }
+        return animeWave;
+    }
+    float wave = sin(p.x * 1.32 + gameTime * 1.45) * 0.52;
+    wave += sin(p.y * 1.71 - gameTime * 1.12) * 0.30;
+    wave += sin((p.x + p.y) * 0.73 + gameTime * 0.82) * 0.18;
+    if (waterQuality >= 2) {
+        wave += sin(p.x * 3.73 - p.y * 2.41 + gameTime * 2.35) * 0.12;
+    }
+    if (waterQuality >= 4) {
+        wave += sin(p.x * 7.17 + p.y * 5.13 - gameTime * 3.10) * 0.065;
+    }
+    if (waterQuality >= 6) {
+        wave += sin(p.x * 13.10 - p.y * 9.70 + gameTime * 4.30) * 0.035;
+    }
+    return wave;
+}
+
+vec3 waterNormal(vec2 p) {
+    float epsilon = 0.035;
+    float center = waterWaveHeight(p);
+    float dx = (waterWaveHeight(p + vec2(epsilon, 0.0)) - center) / epsilon;
+    float dz = (waterWaveHeight(p + vec2(0.0, epsilon)) - center) / epsilon;
+    return normalize(vec3(-dx * waterWaveAmplitude, 1.0,
+                          -dz * waterWaveAmplitude));
+}
+
+vec3 reflectedWorld(vec2 uv) {
+    vec2 texel = 1.0 / max(screenResolution, vec2(1.0));
+    vec3 reflected = texture2D(reflectionMap, uv).rgb * 0.40;
+    if (waterQuality >= 3) {
+        reflected += texture2D(reflectionMap, uv + vec2(texel.x, 0.0)).rgb * 0.15;
+        reflected += texture2D(reflectionMap, uv - vec2(texel.x, 0.0)).rgb * 0.15;
+        reflected += texture2D(reflectionMap, uv + vec2(0.0, texel.y)).rgb * 0.15;
+        reflected += texture2D(reflectionMap, uv - vec2(0.0, texel.y)).rgb * 0.15;
+    } else {
+        reflected = texture2D(reflectionMap, uv).rgb;
+    }
+    if (waterQuality >= 5) {
+        vec2 diagonal = texel * 1.5;
+        vec3 soft = texture2D(reflectionMap, uv + diagonal).rgb;
+        soft += texture2D(reflectionMap, uv - diagonal).rgb;
+        soft += texture2D(reflectionMap, uv + vec2(diagonal.x, -diagonal.y)).rgb;
+        soft += texture2D(reflectionMap, uv + vec2(-diagonal.x, diagonal.y)).rgb;
+        reflected = mix(reflected, soft * 0.25, 0.35);
+    }
+    return reflected;
 }
 
 float realtimeShadow() {
@@ -155,6 +250,50 @@ void main() {
     color = max(vec3(0.0), (color - 0.025) * 1.035 + 0.025);
     color = pow(color, vec3(0.96));
 
+    if (waterPass > 0) {
+        vec3 normal = waterNormal(worldPosition.xz);
+        vec3 cameraPosition = (inverseViewMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+        vec3 viewDirection = normalize(cameraPosition - worldPosition);
+        float facing = max(dot(normal, viewDirection), 0.0);
+        float fresnel = 0.025 + 0.975 * pow(1.0 - facing, 5.0);
+        vec2 screenUV = gl_FragCoord.xy / max(screenResolution, vec2(1.0));
+        vec2 distortion = normal.xz * (0.018 + waterWaveAmplitude * 0.12);
+        vec2 reflectionUV = clamp(vec2(screenUV.x, 1.0 - screenUV.y) + distortion,
+                                  vec2(0.002), vec2(0.998));
+
+        if (waterReflectionStrength > 0.001) {
+            vec3 reflected = reflectedWorld(reflectionUV);
+            float reflectionAmount = clamp(
+                waterReflectionStrength * (0.35 + fresnel * 0.85), 0.0, 0.78);
+            if (waterStyle == 2) {
+                reflected = floor(reflected * 6.0 + 0.5) / 6.0;
+                reflected = mix(reflected, vec3(0.18, 0.64, 0.88), 0.20);
+                reflectionAmount *= 0.72;
+            } else {
+                reflected *= vec3(0.76, 0.91, 1.0);
+            }
+            color = mix(color, reflected, reflectionAmount);
+        }
+
+        if (waterStyle == 1) {
+            vec3 halfVector = normalize(viewDirection + normalize(vec3(0.35, 0.85, 0.40)));
+            float sparkle = pow(max(dot(normal, halfVector), 0.0),
+                                waterQuality >= 5 ? 180.0 : 96.0);
+            color += vec3(1.0, 0.88, 0.65) * sparkle * (0.35 + dayAmount * 1.8);
+            float depthTint = 0.025 + 0.035 * sin(worldPosition.x * 0.4
+                                                  + worldPosition.z * 0.3 + gameTime);
+            color += vec3(0.0, depthTint * 0.65, depthTint);
+        } else if (waterStyle == 2) {
+            color = floor(color * 7.0 + 0.5) / 7.0;
+            float ribbon = sin(worldPosition.x * 2.6 + worldPosition.z * 1.9
+                               - gameTime * 2.0 + waterWaveHeight(worldPosition.xz) * 3.0);
+            float foam = smoothstep(0.91, 0.99, ribbon) * (0.35 + normal.x * normal.x);
+            color = mix(color, vec3(0.62, 0.94, 1.0), foam * 0.52);
+            float celSpecular = step(0.985, dot(normal, normalize(viewDirection + vec3(0.0, 1.0, 0.0))));
+            color += vec3(0.45, 0.75, 1.0) * celSpecular * 0.20;
+        }
+    }
+
     float fogRange = max(0.001, fogEnd - fogStart);
     float fogAmount = smoothstep(0.0, 1.0,
                           clamp((fogDistance - fogStart) / fogRange, 0.0, 1.0));
@@ -199,6 +338,7 @@ class Light:
         self.dynamic_lighting_uniform = None
         self.leaves_sway_uniform = None
         self.sway_attribute_location = -1
+        self.water_uniforms = {}
         self.fog_color = (0.5, 0.7, 1.0)
         self.fog_start = 10.0
         self.fog_end = 80.0
@@ -293,6 +433,13 @@ class Light:
             self.dynamic_lighting_uniform = glGetUniformLocation(self.shader, "dynamicLighting")
             self.leaves_sway_uniform = glGetUniformLocation(self.shader, "leavesSway")
             self.sway_attribute_location = glGetAttribLocation(self.shader, "swayWeight")
+            self.water_uniforms = {
+                name: glGetUniformLocation(self.shader, name) for name in (
+                    "waterPass", "waterStyle", "waterQuality",
+                    "waterWaveAmplitude", "waterReflectionStrength",
+                    "reflectionMap", "screenResolution",
+                )
+            }
             self._initialize_shadow_map()
             return True
         except Exception as error:
@@ -468,6 +615,15 @@ class Light:
         """Per-vertex wind weight for leaves/grass, using a generic attribute."""
         if self.sway_attribute_location < 0 or cube is None:
             return None
+        if cube.name == "water":
+            cubes = getattr(self.gl, "cubes", None)
+            height = cubes.get_water_height(cube.p) if cubes is not None else 1.0
+            top = cube.p[1] - 0.5 + height
+            weights = tuple(
+                1.0 if abs(face_vertices[index * 3 + 1] - top) < 0.002 else 0.0
+                for index in range(4)
+            )
+            return f"{self.sway_attribute_location}g1f", weights
         if not (cube.name.startswith("leaves_") or cube.name == "tall_grass"):
             return None
 
@@ -481,6 +637,33 @@ class Light:
             else:
                 weights.append(0.35 + height * 0.65)
         return f"{self.sway_attribute_location}g1f", tuple(weights)
+
+    def set_water_pass(self, style, quality, amplitude, reflection, resolution):
+        """Switch the shared world shader between ordinary and water draws."""
+        if not self.shader:
+            return
+        values = {
+            "waterPass": 1 if style else 0,
+            "waterStyle": int(style),
+            "waterQuality": int(quality),
+        }
+        for name, value in values.items():
+            location = self.water_uniforms.get(name, -1)
+            if location >= 0:
+                glUniform1i(location, value)
+        for name, value in (
+                ("waterWaveAmplitude", amplitude),
+                ("waterReflectionStrength", reflection)):
+            location = self.water_uniforms.get(name, -1)
+            if location >= 0:
+                glUniform1f(location, float(value))
+        location = self.water_uniforms.get("reflectionMap", -1)
+        if location >= 0:
+            glUniform1i(location, 2)
+        location = self.water_uniforms.get("screenResolution", -1)
+        if location >= 0:
+            width, height = resolution
+            glUniform2f(location, max(1.0, float(width)), max(1.0, float(height)))
 
     def begin_render(self):
         if not self.enabled:
@@ -513,6 +696,10 @@ class Light:
         glUniform1f(self.weather_uniform, self.weather_strength)
         glUniform1f(self.dynamic_lighting_uniform, 1.0 if settings.DYNAMIC_LIGHTING else 0.0)
         glUniform1f(self.leaves_sway_uniform, 1.0 if settings.LEAVES_SWAY else 0.0)
+        self.set_water_pass(
+            0, 0, 0.0, 0.0,
+            (getattr(self.gl, "WIDTH", 1), getattr(self.gl, "HEIGHT", 1)),
+        )
 
         if self.shadow_ready:
             glActiveTexture(GL_TEXTURE1)

@@ -13,8 +13,9 @@ from game.multiplayer import (
     ServerIdentity,
     break_action,
     place_action,
+    receive_message,
 )
-from game.multiplayer.security import InviteStore
+from game.multiplayer.security import InviteStore, client_tls_context
 from tests.test_multiplayer_helpers import MultiplayerHarness
 
 
@@ -155,6 +156,18 @@ class TimeoutLoopbackTests(MultiplayerHarness):
         while server.players() and time.monotonic() < deadline:
             time.sleep(0.01)
         self.assertEqual(server.players(), [])
+
+    def test_auth_timeout_closes_tls_peer_that_never_sends_join(self) -> None:
+        server = self.start_server(ServerConfig(auth_timeout=0.1))
+        raw = socket.create_connection(server.address, timeout=1.0)
+        try:
+            raw.settimeout(1.0)
+            tls = client_tls_context().wrap_socket(raw, server_hostname=server.address[0])
+            message = receive_message(tls, timeout=1.0)
+            self.assertEqual(message, {"type": "error", "code": "read_timeout", "fatal": True})
+            tls.close()
+        finally:
+            raw.close()
 
     def test_tls_handshake_timeout_closes_silent_tcp_connection(self) -> None:
         server = self.start_server(ServerConfig(handshake_timeout=0.1))

@@ -1,5 +1,6 @@
 """Deterministic scalar/vectorized terrain and safe-spawn regression tests."""
 
+import time
 import unittest
 from types import SimpleNamespace
 
@@ -38,6 +39,24 @@ class WorldGenerationTests(unittest.TestCase):
         self.assertEqual(expected, vectorized.blocks)
         self.assertEqual(len(expected), 2048)
         log("PASS: scalar/vectorized generated chunk exact match (2048 blocks)")
+
+    def test_chunk_generation_performance_is_below_one_second(self):
+        generator = worldGenerator(None, seed=7331)
+        generator._configure_fastgen()
+        gen_worker.generate_chunk((0, 0))  # warm NumPy and noise tables
+        samples = []
+        for origin in ((0, 0), (4, 0), (8, 0), (12, 0), (16, 0)):
+            started = time.perf_counter()
+            gen_worker.generate_chunk(origin)
+            elapsed_ms = (time.perf_counter() - started) * 1000.0
+            samples.append(elapsed_ms)
+            self.assertLess(elapsed_ms, 1000.0)
+        average = sum(samples) / len(samples)
+        self.assertLess(average, 1000.0)
+        log(
+            f"Chunk generation benchmark: average={average:.3f} ms; "
+            f"max={max(samples):.3f} ms; samples={len(samples)}"
+        )
 
     def test_seed_changes_terrain_and_reconfiguration_has_no_residue(self):
         first_generator = worldGenerator(None, seed=101)

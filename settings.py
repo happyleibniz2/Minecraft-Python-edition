@@ -43,6 +43,11 @@ if not pyglet.options['headless']:
 mainFont = None
 
 OPTIONS_FILE = os.path.join("gui", "options.json")
+VISUAL_QUALITY_LEVELS = (
+    "POTATO", "LOW", "NORMAL", "HIGH", "ULTRA", "MAX",
+    "I PAID FOR MY GPU!!!",
+)
+WATER_VISUAL_STYLES = ("MINECRAFT", "REALISTIC", "ANIME")
 
 
 def load_options():
@@ -69,6 +74,10 @@ def save_options():
             "world_menu_style": WORLD_MENU_STYLE,
             "anime_bloom": ANIME_BLOOM,
             "fbx_texture_resolution": FBX_TEXTURE_RESOLUTION,
+            "sky_quality": SKY_QUALITY,
+            "black_hole_enabled": BLACK_HOLE_ENABLED,
+            "water_visual_style": WATER_VISUAL_STYLE,
+            "water_quality": WATER_QUALITY,
         }, options_file, indent=2)
 
 
@@ -105,6 +114,40 @@ def set_cloud_quality(quality):
         if quality in ("LOW", "MEDIUM", "HIGH", "ULTRA", "INSANE")
         else "ULTRA"
     )
+    save_options()
+
+
+def validate_visual_quality(value):
+    value = str(value).upper()
+    return value if value in VISUAL_QUALITY_LEVELS else "HIGH"
+
+
+def set_sky_quality(quality):
+    global SKY_QUALITY
+    SKY_QUALITY = validate_visual_quality(quality)
+    save_options()
+
+
+def set_black_hole_enabled(enabled):
+    global BLACK_HOLE_ENABLED
+    BLACK_HOLE_ENABLED = bool(enabled)
+    save_options()
+
+
+def validate_water_visual_style(value):
+    value = str(value).upper()
+    return value if value in WATER_VISUAL_STYLES else "REALISTIC"
+
+
+def set_water_visual_style(style):
+    global WATER_VISUAL_STYLE
+    WATER_VISUAL_STYLE = validate_water_visual_style(style)
+    save_options()
+
+
+def set_water_quality(quality):
+    global WATER_QUALITY
+    WATER_QUALITY = validate_visual_quality(quality)
     save_options()
 
 
@@ -212,6 +255,12 @@ ANIME_BLOOM = bool(_options.get("anime_bloom", True))
 FBX_TEXTURE_RESOLUTION = validate_fbx_texture_resolution(
     _options.get("fbx_texture_resolution", 16)
 )
+SKY_QUALITY = validate_visual_quality(_options.get("sky_quality", "HIGH"))
+BLACK_HOLE_ENABLED = bool(_options.get("black_hole_enabled", True))
+WATER_VISUAL_STYLE = validate_water_visual_style(
+    _options.get("water_visual_style", "REALISTIC")
+)
+WATER_QUALITY = validate_visual_quality(_options.get("water_quality", "HIGH"))
 
 WIDTH = 854
 HEIGHT = 480

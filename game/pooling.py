@@ -128,7 +128,13 @@ class WorldParticlePool:
         while active_position < self.active_count:
             slot = self.slots[self.active_indices[active_position]]
             direction = slot.direction
-            if direction != "no":
+            if direction == "splash":
+                # Splash velocities use blocks/second and a ballistic arc. The
+                # legacy block-particle directions retain their tick units.
+                slot.velocity[1] -= 9.8 * dt
+                for axis in range(3):
+                    slot.position[axis] += slot.velocity[axis] * dt
+            elif direction != "no":
                 current = (slot.position[0], slot.position[1], slot.position[2])
                 blocked = collision(current) if collision is not None else False
                 if not blocked:

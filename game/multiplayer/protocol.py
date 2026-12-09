@@ -162,7 +162,7 @@ def decode_message(payload: bytes, max_size: int = MAX_FRAME_BYTES) -> dict[str,
         )
     except ProtocolError:
         raise
-    except (UnicodeError, json.JSONDecodeError, ValueError) as exc:
+    except (UnicodeError, json.JSONDecodeError, ValueError, RecursionError) as exc:
         raise ProtocolError("malformed JSON payload", "invalid_json") from exc
     _check_tree(value)
     if not isinstance(value, dict):

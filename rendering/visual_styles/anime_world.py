@@ -284,10 +284,8 @@ class AnimeWorldRenderer:
         post = self.manager.postprocess
         post_active = bool(post is not None and post.begin())
         try:
-            scene.drawAtmosphereSky()
-            self._check_gl("atmosphere")
-            scene.drawCelestialSky()
-            self._check_gl("celestial sky")
+            scene.drawSky()
+            self._check_gl("atmosphere and celestial sky")
             scene.clouds.render(scene.player, scene.dayNight)
             self._check_gl("clouds")
             self.render_chunks()
