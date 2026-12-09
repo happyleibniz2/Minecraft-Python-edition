@@ -138,13 +138,13 @@ class worldGenerator:
                 break
 
         block_budget = max_blocks_per_call
-        blocks_loaded = 0
+        pending_blocks = []
         while self.loading and block_budget > 0:
             p, t = self.loading.popleft()
             if p not in self.gl.cubes.cubes:
-                self.gl.cubes.add(p, t)
-                blocks_loaded += 1
+                pending_blocks.append((p, t))
             block_budget -= 1
+        blocks_loaded = self.gl.cubes.add_generated_blocks(pending_blocks)
         return columns_generated, blocks_loaded
 
     @property
@@ -220,7 +220,7 @@ class worldGenerator:
             self._executor.shutdown(wait=False)
         self._executor = None
 
-    def _collect_future(self, future):
+    def _collect_future(self, future, defer_lighting=False):
         origin = self._futures.pop(future, None)
         if origin is None:
             return 0
@@ -236,7 +236,7 @@ class worldGenerator:
             self._configure_fastgen()
             payload = gen_worker.generate_chunk(origin)
         self.generated_chunks.add(origin)
-        return self._ingest_payload(payload)
+        return self._ingest_payload(payload, defer_lighting=defer_lighting)
 
     def _submit_origin(self, origin):
         if origin in self.generated_chunks or origin in self.generating_chunks:
@@ -263,11 +263,15 @@ class worldGenerator:
             if self._submit_origin(origin):
                 submitted += 1
 
-        # Harvest every completed future.  Each one is a complete chunk, so
-        # there is no partial-column bookkeeping to do.
-        for future in [item for item in self._futures if item.done()]:
-            blocks_loaded += self._collect_future(future)
+        # Harvest a bounded number of complete chunks so a busy worker pool
+        # cannot make one UI frame ingest every queued result at once.
+        completed = [item for item in self._futures if item.done()]
+        if max_chunks_per_call > 0:
+            completed = completed[:max_chunks_per_call]
+        for future in completed:
+            blocks_loaded += self._collect_future(future, defer_lighting=True)
             columns_generated += CHUNK_SIZE[0] * CHUNK_SIZE[2]
+        self.gl.cubes.flush_generated_lighting()
 
         if max_chunks_per_call <= 0 and not self._futures:
             # The initial-load budget is satisfied; return to the incremental
@@ -285,6 +289,7 @@ class worldGenerator:
         blocks_loaded = 0
         generated = 0
         if max_chunks_per_call <= 0:
+            self.gl.cubes.flush_generated_lighting()
             return columns_generated, blocks_loaded
         while self.queue and generated < max_chunks_per_call:
             origin = self.queue.popleft()
@@ -293,12 +298,13 @@ class worldGenerator:
                 continue
             payload = gen_worker.generate_chunk(origin)
             self.generated_chunks.add(origin)
-            blocks_loaded += self._ingest_payload(payload)
+            blocks_loaded += self._ingest_payload(payload, defer_lighting=True)
             columns_generated += CHUNK_SIZE[0] * CHUNK_SIZE[2]
             generated += 1
+        self.gl.cubes.flush_generated_lighting()
         return columns_generated, blocks_loaded
 
-    def _ingest_payload(self, payload):
+    def _ingest_payload(self, payload, defer_lighting=False):
         """Copy a compact worker result into the live cube handler.
 
         Worker processes return a *flat* ``uint8`` array to keep the IPC
@@ -314,7 +320,8 @@ class worldGenerator:
         cubes = getattr(self.gl, "cubes", None)
         if cubes is not None and hasattr(cubes, "add_generated_chunk"):
             return cubes.add_generated_chunk(
-                origin, block_array, gen_worker.BLOCK_NAMES, self.MIN_Y
+                origin, block_array, gen_worker.BLOCK_NAMES, self.MIN_Y,
+                defer_lighting=defer_lighting,
             )
 
         # Headless fallback (tests/benchmarks): only the save-format dict is

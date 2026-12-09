@@ -607,11 +607,20 @@ def gen_world(mc):
     mesh_center = (player.position if not needs_spawn else
                    [player.position[0], settings.SEA_LEVEL + settings.PLAYER_EYE_HEIGHT,
                     player.position[2]])
+    # Commit lighting while the loading screen is visible.  Deferring hundreds
+    # of commits until gameplay repeatedly dirties meshes and causes the first
+    # in-game seconds to run at only a few frames per second.
+    scene.light.update(dt)
     scene.cubes.rebuild_dirty_chunks(
-        mesh_center, max_rebuilds=8, cube_budget=1024, time_budget=0
+        mesh_center, max_rebuilds=4, cube_budget=512, time_budget=0.012
     )
     generated_enough = scene.worldGen.generated_count > chunk_cnt
-    pending_blocks_ready = not scene.worldGen.loading and not scene.worldGen.pending_columns
+    pending_blocks_ready = (
+        not scene.worldGen.loading and not scene.worldGen.pending_columns
+        and not scene.worldGen.generating_chunks
+    )
+    lighting = scene.light.voxel_lighting
+    lighting_ready = not (lighting.pending or lighting.scheduled or lighting.completed)
     if generated_enough and pending_blocks_ready and needs_spawn:
         # Never use the ocean as a fallback. If the initially loaded area is
         # all water, keep expanding it until a safe land column is available.
@@ -629,7 +638,8 @@ def gen_world(mc):
         player.position if not needs_spawn else mesh_center
     )
     initial_meshes_ready = all(not chunk.dirty for chunk in initial_chunks)
-    if generated_enough and pending_blocks_ready and not needs_spawn and initial_meshes_ready:
+    if (generated_enough and pending_blocks_ready and lighting_ready
+            and not needs_spawn and initial_meshes_ready):
         scene.genTime = 2
         IN_MENU = False
         PAUSE = False

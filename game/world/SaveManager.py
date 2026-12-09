@@ -89,13 +89,10 @@ def restore_world(scene, data):
     )
 
     fluid_data = data.get("fluids", {})
-    for position, name in world_gen.blocks.items():
-        position = tuple(position)
-        level, source, falling = fluid_data.get(position, (0, None, False))
-        scene.cubes.add(
-            position, name, fluid_level=level,
-            fluid_source=source, fluid_falling=falling,
-        )
+    # A save can contain hundreds of thousands of blocks.  Per-block insertion
+    # used to rebuild the same 16^3 lighting section thousands of times before
+    # the loading screen could even be drawn.
+    scene.cubes.add_generated_blocks(world_gen.blocks, fluid_data=fluid_data)
 
     block_states = data.get("block_states", {})
     if not isinstance(block_states, dict):

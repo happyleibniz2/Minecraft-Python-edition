@@ -161,6 +161,20 @@ class PygletGUITests(unittest.TestCase):
         self.assertNotIn("fixed_function", pyglet.image.Texture.blit.__name__)
         self.assertNotIn("synced", pyglet.text.layout.TextLayout.draw.__name__)
 
+    def test_07_escape_is_handled_without_closing_window(self):
+        pressed = []
+        self.host.event_handler = SimpleNamespace(
+            on_key_press=lambda symbol, _modifiers: pressed.append(symbol),
+        )
+        try:
+            self.host.window.dispatch_event("on_key_press", key.ESCAPE, 0)
+            self.assertEqual(pressed, [key.ESCAPE])
+            self.assertFalse(self.host.closed)
+        finally:
+            self.host.event_handler = None
+            self.host.on_key_release(key.ESCAPE, 0)
+            self.host.closed = False
+
 
 if __name__ == "__main__":
     unittest.main()

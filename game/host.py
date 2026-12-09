@@ -288,6 +288,10 @@ class PygletHost:
         self.keys_down.add(symbol)
         if self.event_handler is not None:
             self.event_handler.on_key_press(symbol, modifiers)
+        # Window's default handler closes on Escape.  The game handles Escape
+        # itself (or deliberately ignores it in a menu), so never let the event
+        # fall through to that default and terminate the process.
+        return EVENT_HANDLED
 
     def on_key_release(self, symbol, modifiers):
         self.modifiers = modifiers

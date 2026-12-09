@@ -76,6 +76,36 @@ class SaveManagerTests(unittest.TestCase):
         self.assertEqual(restored.player.inventory.inventory[4], ["book_and_quill", 1])
         self.assertEqual(restored.player.inventory.durability[2], 12)
 
+    def test_restore_coalesces_lighting_by_section(self):
+        scene = self.make_scene()
+        invalidations = []
+        scene.light = type("FakeLight", (), {
+            "invalidate_section": lambda _self, key: invalidations.append(key),
+            "addLightSource": lambda *_args: None,
+        })()
+        data = {
+            "version": 3,
+            "seed": 123,
+            "blocks": {
+                (0, 63, 0): "stone",
+                (1, 63, 0): "stone",
+                (2, 63, 0): "stone",
+                (17, 63, 0): "stone",
+                (0, 64, 0): "water",
+            },
+            "fluids": {(0, 64, 0): (3, False, True)},
+            "generated_chunks": [(0, 0)],
+        }
+
+        restore_world(scene, data)
+
+        self.assertEqual(len(scene.cubes.cubes), 5)
+        self.assertEqual(len(invalidations), 2)
+        self.assertEqual(len(set(invalidations)), 2)
+        self.assertEqual(scene.cubes.fluids[(0, 64, 0)].level, 3)
+        self.assertFalse(scene.cubes.fluids[(0, 64, 0)].source)
+        self.assertTrue(scene.cubes.fluids[(0, 64, 0)].falling)
+
     def test_legacy_raw_block_dictionary_still_loads(self):
         blocks = {(0, 63, 0): "stone"}
         with tempfile.TemporaryDirectory() as directory:

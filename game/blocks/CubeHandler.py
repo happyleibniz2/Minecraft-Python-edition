@@ -56,6 +56,9 @@ class CubeHandler:
         self.water_renderer = WaterRenderer(gl)
         self.biome_colors = BiomeColorProvider()
         self.block_tint_cache = {}
+        # Bulk terrain/save insertion coalesces expensive 16^3 lighting
+        # snapshots.  The generator flushes this set once per batch.
+        self._pending_lighting_sections = set()
 
         # Render chunks
         self.render_chunks = {}
@@ -264,6 +267,7 @@ class CubeHandler:
         """Restore validated primitive state after all saved blocks exist."""
         self.block_states = {}
         self._redstone_positions.clear()
+        dirty = set()
         for position, cube in self.cubes.items():
             self.block_states[position] = default_block_state(cube.name)
             saved = states.get(position, states.get(str(position), {}))
@@ -272,7 +276,9 @@ class CubeHandler:
             if is_redstone_tracked(cube.name):
                 self._redstone_positions.add(position)
             self._refresh_redstone_collision(position)
-            chunk = self.render_chunks.get(self._get_chunk_key(position))
+            dirty.add(self._get_chunk_key(position))
+        for key in dirty:
+            chunk = self.render_chunks.get(key)
             if chunk is not None:
                 chunk.mark_dirty()
         self.redstone.invalidate()
@@ -384,18 +390,32 @@ class CubeHandler:
         self._notify_logic_change(p, t)
         return True
 
-    def add_generated_chunk(self, origin, block_array, palette, min_y):
-        """Bulk-insert a compact ``uint8`` chunk volume.
-
-        This is the bridge between the vectorised/parallel generator and the
-        normal cube world.  It deliberately avoids ``add()``'s per-block
-        bookkeeping (torch support checks, mod events, fluid scheduling) and
-        marks each affected render chunk dirty exactly once.
-        """
+    def add_generated_chunk(self, origin, block_array, palette, min_y,
+                            defer_lighting=False):
+        """Bulk-insert a compact ``uint8`` chunk volume."""
         x0, z0 = origin
-        size_y, size_x, size_z = block_array.shape
-        size_chunk_x, size_chunk_y, size_chunk_z = self.RENDER_CHUNK_SIZE
+        ys, xs, zs = np.nonzero(block_array)
+        ids = block_array[ys, xs, zs]
+        entries = (
+            ((x0 + local_x, min_y + local_y, z0 + local_z), palette[block_id])
+            for local_y, local_x, local_z, block_id in zip(
+                ys.tolist(), xs.tolist(), zs.tolist(), ids.tolist()
+            )
+        )
+        return self.add_generated_blocks(
+            entries, defer_lighting=defer_lighting,
+        )
 
+    def add_generated_blocks(self, blocks, fluid_data=None, defer_lighting=False):
+        """Bulk-insert generated or restored blocks without per-block snapshots.
+
+        ``blocks`` may be a mapping or an iterable of ``(position, name)``
+        pairs.  Terrain generation and save restoration both use this path:
+        render chunks are dirtied once and lighting snapshots can be coalesced
+        across the whole batch instead of rebuilt for every individual cube.
+        """
+        entries = blocks.items() if hasattr(blocks, "items") else blocks
+        size_chunk_x, size_chunk_y, size_chunk_z = self.RENDER_CHUNK_SIZE
         cubes = self.cubes
         collidable = self.collidable
         fluids = self.fluids
@@ -403,24 +423,20 @@ class CubeHandler:
         alpha_textures = self.alpha_textures
         render_chunks = self.render_chunks
         world_blocks = getattr(getattr(self.gl, "worldGen", None), "blocks", None)
+        light = getattr(self.gl, "light", None)
 
         mod_loader = getattr(self.gl, "mod_loader", None)
         listeners = getattr(getattr(mod_loader, "events", None), "listeners", None)
         notify = bool(listeners and listeners.get("block_added"))
         added_cubes = [] if notify else None
 
-        ys, xs, zs = np.nonzero(block_array)
-        ids = block_array[ys, xs, zs]
         dirty = set()
         lighting_dirty = set()
         added = 0
-
-        for local_y, local_x, local_z, block_id in zip(
-                ys.tolist(), xs.tolist(), zs.tolist(), ids.tolist()):
-            name = palette[block_id]
+        for position, name in entries:
             if name == "air":
                 continue
-            p = (x0 + local_x, min_y + local_y, z0 + local_z)
+            p = tuple(position)
             if p in cubes:
                 continue
 
@@ -433,7 +449,15 @@ class CubeHandler:
             if redstone_is_solid(name, self.block_states[p]):
                 collidable[p] = cube
             elif name == "water":
-                fluids[p] = FluidState(0, True, False)
+                level, source, falling = (
+                    fluid_data.get(p, (0, True, False))
+                    if fluid_data is not None else (0, True, False)
+                )
+                if source is None:
+                    source = level == 0 and not falling
+                fluids[p] = FluidState(
+                    max(0, min(7, level)), bool(source), bool(falling),
+                )
 
             self._note_sky_block_added(p, cube)
             lighting_dirty.add(lighting_section_key(p))
@@ -447,6 +471,8 @@ class CubeHandler:
 
             if world_blocks is not None:
                 world_blocks[p] = name
+            if name == "torch" and light is not None and hasattr(light, "addLightSource"):
+                light.addLightSource(*p)
             if notify:
                 added_cubes.append((p, cube))
             added += 1
@@ -462,10 +488,9 @@ class CubeHandler:
                 if neighbour is not None:
                     neighbour.mark_dirty()
 
-        light = getattr(self.gl, "light", None)
-        if light is not None and hasattr(light, "invalidate_section"):
-            for key in lighting_dirty:
-                light.invalidate_section(key)
+        self._pending_lighting_sections.update(lighting_dirty)
+        if not defer_lighting:
+            self.flush_generated_lighting()
 
         if notify:
             for position, cube in added_cubes:
@@ -474,6 +499,19 @@ class CubeHandler:
         if added:
             self.redstone.invalidate()
         return added
+
+    def flush_generated_lighting(self):
+        """Invalidate each section touched by bulk insertion at most once."""
+        if not self._pending_lighting_sections:
+            return 0
+        keys = self._pending_lighting_sections
+        self._pending_lighting_sections = set()
+        light = getattr(self.gl, "light", None)
+        if light is None or not hasattr(light, "invalidate_section"):
+            return 0
+        for key in keys:
+            light.invalidate_section(key)
+        return len(keys)
 
     def remove(self, p):
         if p not in self.cubes:
@@ -1108,4 +1146,5 @@ class CubeHandler:
         self.fluid_pending.clear()
         self.block_updates.clear()
         self.sky_heights.clear()
+        self._pending_lighting_sections.clear()
         self.visible_water_chunks = []
