@@ -1,6 +1,5 @@
 """GL-free Phase 3 mesh, culling, visibility, and batching tests."""
 
-import sys
 import unittest
 from types import SimpleNamespace
 from unittest import mock
@@ -8,8 +7,8 @@ from unittest import mock
 import numpy as np
 import pyglet
 pyglet.options["shadow_window"] = False
-pyglet.options["headless"] = True
-pyglet.options["audio"] = ("silent",)
+from tests.strict_mode import assert_headless, configure_pyglet
+configure_pyglet(pyglet)
 
 from game.blocks.ChunkVisibility import ChunkVisibilityGraph
 from game.blocks.Cube import Cube
@@ -40,8 +39,7 @@ def builder(batch, texture, offset=0, tex_format="t2f", color_format="c3f", sway
 
 class SodiumRendererTests(unittest.TestCase):
     def tearDown(self):
-        self.assertTrue(pyglet.options["headless"])
-        self.assertNotIn("pyglet.window", sys.modules)
+        assert_headless(self)
 
     def test_numpy_compiler_normalizes_layout_and_coalesces_texture_ranges(self):
         opaque, water = object(), object()

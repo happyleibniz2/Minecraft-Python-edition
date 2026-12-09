@@ -5,7 +5,7 @@
 #include "/pipeline_config.glsl"
 
 // Inputs from vertex shader (full-screen quad)
-in vec2 inTexCoord;
+layout(location = 0) in vec2 inTexCoord;
 
 // Input textures from deferred stage
 uniform sampler2D colortex0;   // Lit color
@@ -23,16 +23,11 @@ uniform float exposure;
 uniform float brightness;
 uniform float saturation;
 uniform float vibrance;
-uniform int bloomEnabled;
 uniform float bloomStrength;
-uniform int dofEnabled;
 uniform float dofFocus;
 uniform float dofAperture;
-uniform int motionBlurEnabled;
 uniform float motionBlurStrength;
-uniform float gameTime;
-uniform float rainStrength;
-uniform int biomeType;
+uniform float volumetricStrength;
 uniform float viewWidth;
 uniform float viewHeight;
 uniform float farPlane;
@@ -140,8 +135,8 @@ vec3 applyProperBloom(vec2 uv, vec2 texelSize) {
     // Start from LOWEST resolution (most blurred) and work UP
     // Each level adds the upsampled result from the level BELOW it
     
-    // Start with smallest resolution (level 4 - sixteenth res)
-    vec3 accumulatedGlow = bloomLevel4;
+    // Start with the thresholded full-resolution highlights and the smallest pyramid level
+    vec3 accumulatedGlow = extractedHighlights + bloomLevel4;
     
     // Upsample level 4 → level 3 resolution and ADD to level 3's own blur
     // The bilinear texture sampling during upsampling acts as the filter

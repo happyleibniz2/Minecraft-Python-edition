@@ -1,15 +1,14 @@
 """Headless procedural mod-menu interaction tests."""
 
 import os
-import sys
 import tempfile
 import unittest
 from types import SimpleNamespace
 
 import pyglet
 pyglet.options["shadow_window"] = False
-pyglet.options["headless"] = True
-pyglet.options["audio"] = ("silent",)
+from tests.strict_mode import assert_headless, configure_pyglet
+configure_pyglet(pyglet)
 
 from game.GUI.mod_menu import ModMenu
 from game.Mod.forge.mod_manager import ModManager
@@ -42,10 +41,7 @@ class ModMenuTests(unittest.TestCase):
         if self.manager is not None:
             self.manager.close()
         self.temp.cleanup()
-        self.assertTrue(pyglet.options["headless"])
-        self.assertNotIn("pyglet.window", sys.modules)
-        self.assertNotIn("pyglet.image", sys.modules)
-        self.assertNotIn("pyglet.resource", sys.modules)
+        assert_headless(self, image_modules=True)
 
     def make_menu(self, width=800, height=600):
         scene = SimpleNamespace(

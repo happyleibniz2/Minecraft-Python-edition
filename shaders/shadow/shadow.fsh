@@ -5,8 +5,8 @@
 #include "/pipeline_config.glsl"
 
 // Input from vertex shader
-in float inDepth;
-in vec3 inWorldPos;
+layout(location = 0) in float inDepth;
+layout(location = 1) in vec3 inWorldPos;
 
 // Output: single depth value to shadow texture (colortex4 or depth attachment)
 layout(location = 0) out float fragDepth;

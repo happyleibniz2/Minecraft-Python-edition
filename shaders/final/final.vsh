@@ -14,14 +14,14 @@ const vec2 quadVertices[4] = vec2[](
 
 layout(location = 0) in int inVertexID;
 
-out vec2 outTexCoord;
-out vec4 outScreenPos;
+layout(location = 0) out vec2 inTexCoord;
+layout(location = 1) out vec4 outScreenPos;
 
 void main() {
     vec2 pos = quadVertices[inVertexID];
     gl_Position = vec4(pos, 0.0, 1.0);
     
     // Convert from [-1,1] to [0,1] UV space
-    outTexCoord = pos * 0.5 + 0.5;
+    inTexCoord = pos * 0.5 + 0.5;
     outScreenPos = vec4(pos, 0.0, 1.0);
 }

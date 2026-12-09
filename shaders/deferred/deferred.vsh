@@ -14,8 +14,8 @@ const vec2 quadVertices[4] = vec2[](
 
 layout(location = 0) in int inVertexID;
 
-out vec2 outTexCoord;
-out vec4 outScreenPos;
+layout(location = 0) out vec2 outTexCoord;
+layout(location = 1) out vec4 outScreenPos;
 
 void main() {
     vec2 pos = quadVertices[inVertexID];

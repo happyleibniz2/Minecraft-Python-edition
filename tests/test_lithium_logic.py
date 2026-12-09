@@ -1,14 +1,13 @@
 """GL-free Phase 4 spatial, AI, and block scheduler tests."""
 
 import math
-import sys
 import unittest
 from types import SimpleNamespace
 
 import pyglet
 pyglet.options["shadow_window"] = False
-pyglet.options["headless"] = True
-pyglet.options["audio"] = ("silent",)
+from tests.strict_mode import assert_headless, configure_pyglet
+configure_pyglet(pyglet)
 
 from game.blocks.BlockUpdates import BlockUpdateScheduler
 from game.entity.AIScheduler import EntityAIScheduler
@@ -35,8 +34,7 @@ class Entity:
 
 class LithiumLogicTests(unittest.TestCase):
     def tearDown(self):
-        self.assertTrue(pyglet.options["headless"])
-        self.assertNotIn("pyglet.window", sys.modules)
+        assert_headless(self)
 
     def test_spatial_grid_queries_match_brute_force_and_track_movement(self):
         grid = SpatialGrid(cell_size=(4, 4, 4))

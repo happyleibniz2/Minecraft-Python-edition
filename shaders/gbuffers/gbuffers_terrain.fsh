@@ -5,23 +5,19 @@
 #include "/pipeline_config.glsl"
 
 // Inputs from vertex shader
-in vec3 inWorldPos;
-in vec3 inNormal;
-in vec4 inColor;
-in vec2 inTexCoord;
-in float inTorchLight;
-in vec4 inShadowCoord;
-in float inFogDistance;
-in vec4 inViewPos;  // NEW: View position from vertex shader for correct depth
+layout(location = 0) in vec3 inWorldPos;
+layout(location = 1) in vec3 inNormal;
+layout(location = 2) in vec4 inColor;
+layout(location = 3) in vec2 inTexCoord;
+layout(location = 4) in float inTorchLight;
+layout(location = 5) in vec4 inShadowCoord;
+layout(location = 6) in float inFogDistance;
+layout(location = 7) in vec4 inViewPos;  // NEW: View position from vertex shader for correct depth
 
 // Uniforms
 uniform sampler2D texture0;          // Main block texture
-uniform float gameTime;
-uniform int parallaxMappingEnabled;
 uniform float parallaxDepth;
-uniform int renderQuality;
 uniform float farPlane;              // For depth normalization
-uniform mat4 viewMatrix;             // For view-space depth calculation
 
 // GBuffer Outputs (matching OptiFine colortex convention)
 layout(location = 0) out vec4 colortex0;  // Albedo/Color
@@ -40,7 +36,7 @@ void main() {
     // Parallax Occlusion Mapping (POM) for advanced materials
     if (parallaxMappingEnabled == 1 && renderQuality >= QUALITY_HIGH) {
         // Simplified POM - in full implementation, would iterate depth map
-        vec2 viewDir = normalize(inWorldPos - cameraPosition);
+        vec3 viewDir = normalize(inWorldPos - cameraPosition);
         float parallaxOffset = dot(viewDir, inNormal) * parallaxDepth * inTorchLight;
         vec2 pomTexCoord = inTexCoord + viewDir.xy * parallaxOffset;
         texel = texture(texture0, clamp(pomTexCoord, 0.0, 1.0));

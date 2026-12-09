@@ -1,13 +1,12 @@
 """Strict headless tests for pools, slot allocation, and GC control."""
 
-import sys
 import unittest
 from types import SimpleNamespace
 
 import pyglet
 pyglet.options["shadow_window"] = False
-pyglet.options["headless"] = True
-pyglet.options["audio"] = ("silent",)
+from tests.strict_mode import assert_headless, configure_pyglet
+configure_pyglet(pyglet)
 
 from game.blocks.ItemPool import ItemEntityPool
 from game.blocks.RenderChunk import RenderChunk
@@ -31,8 +30,7 @@ class FakeGC:
 
 class MemoryManagementTests(unittest.TestCase):
     def tearDown(self):
-        self.assertTrue(pyglet.options["headless"])
-        self.assertNotIn("pyglet.window", sys.modules)
+        assert_headless(self)
 
     def test_world_particle_pool_reuses_expired_slots(self):
         pool = WorldParticlePool(capacity=4)

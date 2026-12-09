@@ -1,13 +1,12 @@
 """Strict headless tests for asynchronous section lighting."""
 
-import sys
 import unittest
 
 import numpy as np
 import pyglet
 pyglet.options["shadow_window"] = False
-pyglet.options["headless"] = True
-pyglet.options["audio"] = ("silent",)
+from tests.strict_mode import assert_headless, configure_pyglet
+configure_pyglet(pyglet)
 
 from game.Lighting.SectionLighting import (
     SECTION_CELLS, VoxelLightingEngine, flat_index,
@@ -16,8 +15,7 @@ from game.Lighting.SectionLighting import (
 
 class StarlightLightingTests(unittest.TestCase):
     def tearDown(self):
-        self.assertTrue(pyglet.options["headless"])
-        self.assertNotIn("pyglet.window", sys.modules)
+        assert_headless(self)
 
     def make_engine(self, asynchronous=False):
         engine = VoxelLightingEngine(asynchronous=asynchronous)

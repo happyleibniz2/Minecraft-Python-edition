@@ -254,7 +254,7 @@ pip install -r requirements.txt
 Or install them manually:
 
 ```bash
-pip install "PyOpenGL>=3.1.7,<4" pyglet==2.1.19 "numpy>=1.22"
+pip install "PyOpenGL>=3.1.7,<4" pyglet==2.1.19 "numpy>=1.22" "cryptography>=41"
 ```
 
 ### Running the Game

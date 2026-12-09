@@ -11,26 +11,20 @@ layout(location = 3) in vec4 inColor;
 layout(location = 4) in float inSwayWeight;  // For leaves/grass
 
 // Uniforms
-uniform mat4 projectionMatrix;
-uniform mat4 viewMatrix;
 uniform mat4 modelMatrix;
-uniform mat4 shadowMatrix;
-uniform mat4 inverseViewMatrix;
-uniform float gameTime;
 uniform vec2 cloudOffset;
 uniform float leavesSway;
-uniform int worldCurvatureEnabled;
 uniform float farPlane;              // For depth normalization in fragment shader
 
 // Outputs to fragment shader (GBuffer data)
-out vec3 outWorldPos;
-out vec3 outNormal;
-out vec4 outColor;
-out vec2 outTexCoord;
-out float outTorchLight;
-out vec4 outShadowCoord;
-out float outFogDistance;
-out vec4 outViewPos;  // NEW: Pass view position for correct depth reconstruction
+layout(location = 0) out vec3 outWorldPos;
+layout(location = 1) out vec3 outNormal;
+layout(location = 2) out vec4 outColor;
+layout(location = 3) out vec2 outTexCoord;
+layout(location = 4) out float outTorchLight;
+layout(location = 5) out vec4 outShadowCoord;
+layout(location = 6) out float outFogDistance;
+layout(location = 7) out vec4 outViewPos;  // NEW: Pass view position for correct depth reconstruction
 
 void main() {
     vec3 animatedPosition = inPosition;

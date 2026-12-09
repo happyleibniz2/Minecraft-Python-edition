@@ -5,8 +5,8 @@
 #include "/pipeline_config.glsl"
 
 // Inputs from vertex shader
-in vec2 inTexCoord;
-in vec4 inScreenPos;
+layout(location = 0) in vec2 inTexCoord;
+layout(location = 1) in vec4 inScreenPos;
 
 // Input textures
 uniform sampler2D colortex0;       // Composite output
@@ -15,29 +15,23 @@ uniform sampler2D colortex3;       // Depth buffer
 uniform sampler2D colortex11;      // Motion vectors
 
 // Uniforms
-uniform int taaEnabled;
-uniform int fxaaEnabled;
-uniform int frameCounter;
-uniform float gameTime;
-uniform vec2 texelSize;
 uniform mat4 inverseProjectionMatrix;
-uniform mat4 inverseViewMatrix;
 uniform mat4 previousViewProjectionMatrix;
 
 // Output to screen
 layout(location = 0) out vec4 outColor;
 
 // FXAA Edge Detection and Smoothing (NVIDIA FXAA3.11 inspired, simplified)
-vec3 applyFXAA(sampler2D tex, vec2 uv) {
+vec3 applyFXAA(sampler2D tex, vec2 uv, vec3 currentColor) {
     if (fxaaEnabled == 0) {
-        return texture(tex, uv).rgb;
+        return currentColor;
     }
     
     vec3 rgbNW = texture(tex, uv + vec2(-1.0, -1.0) * texelSize).rgb;
     vec3 rgbNE = texture(tex, uv + vec2( 1.0, -1.0) * texelSize).rgb;
     vec3 rgbSW = texture(tex, uv + vec2(-1.0,  1.0) * texelSize).rgb;
     vec3 rgbSE = texture(tex, uv + vec2( 1.0,  1.0) * texelSize).rgb;
-    vec3 rgbM  = texture(tex, uv).rgb;
+    vec3 rgbM  = currentColor;
     
     // Calculate luminance
     float lumaNW = dot(rgbNW, vec3(0.299, 0.587, 0.114));
@@ -111,8 +105,7 @@ vec3 applyTAA(vec3 currentColor, vec2 uv, float depth) {
 
 // Film grain effect (optional, for cinematic look)
 float filmGrain(vec2 uv, float time) {
-    float grain = hash(uv * 100.0 + time * 60.0);
-    grain = fract(sin(dot(uv, vec2(12.9898, 78.233))) * 43758.5453);
+    float grain = fract(sin(dot(uv, vec2(12.9898, 78.233)) + time * 60.0) * 43758.5453);
     return grain * 0.05;  // Subtle grain amount
 }
 
@@ -134,7 +127,7 @@ void main() {
     color = applyTAA(color, inTexCoord, depth);
     
     // Apply FXAA for additional spatial smoothing
-    color = applyFXAA(colortex0, inTexCoord);
+    color = applyFXAA(colortex0, inTexCoord, color);
     
     // Add subtle film grain for cinematic feel
     float grain = filmGrain(inTexCoord, gameTime);

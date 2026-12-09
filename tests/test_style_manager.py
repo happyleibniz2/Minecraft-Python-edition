@@ -58,6 +58,10 @@ class VisualStyleManagerTests(unittest.TestCase):
 
     def test_screenshots_identical(self):
         self.manager.set_active("original", persist=False)
+        # Prime first-use Pyglet batch/texture state before taking a reference.
+        # Without this warm-up, the first frame differs slightly even when the
+        # same original style is drawn twice.
+        draw_style_frame(self.scene)
         draw_style_frame(self.scene)
         original = capture_back(self.host, "phase2_original.png")
         self.manager.set_active("anime_illustration", persist=False)

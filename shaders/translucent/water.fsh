@@ -5,11 +5,11 @@
 #include "/pipeline_config.glsl"
 
 // Inputs from vertex shader
-in vec3 inWorldPos;
-in vec2 inTexCoord;
-in vec4 inColor;
-in vec3 inNormal;
-in vec4 inShadowCoord;
+layout(location = 0) in vec3 inWorldPos;
+layout(location = 1) in vec2 inTexCoord;
+layout(location = 2) in vec4 inColor;
+layout(location = 3) in vec3 inNormal;
+layout(location = 4) in vec4 inShadowCoord;
 
 // Uniforms
 uniform sampler2D colortex0;   // Scene color
@@ -17,18 +17,12 @@ uniform sampler2D colortex1;   // Normals
 uniform sampler2D colortex2;   // Specular/Material
 uniform sampler2D colortex3;   // Linear Depth (normalized by farPlane)
 uniform sampler2D texture0;    // Water texture
-uniform vec3 cameraPosition;
-uniform int ssrEnabled;
-uniform int ssrBounces;
 uniform float ssrQuality;
 uniform float waterReflectivity;
 uniform float waterRefractivity;
 uniform float foamThreshold;
-uniform float gameTime;
 uniform mat4 gbufferProjection;
 uniform mat4 gbufferProjectionInverse;
-uniform mat4 viewMatrix;       // NEW: For SSR depth calculation
-uniform mat4 inverseViewMatrix;
 uniform float viewWidth;
 uniform float viewHeight;
 uniform float farPlane;

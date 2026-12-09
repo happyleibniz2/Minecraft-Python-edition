@@ -12,13 +12,12 @@ layout(location = 2) in float inSwayWeight;  // For leaves/grass animation
 uniform mat4 shadowProjectionMatrix;
 uniform mat4 shadowViewMatrix;
 uniform mat4 modelMatrix;
-uniform float gameTime;
 uniform vec2 cloudOffset;
 uniform float leavesSway;
 
 // Output to fragment shader (depth only, but pass for debugging)
-out float outDepth;
-out vec3 outWorldPos;
+layout(location = 0) out float outDepth;
+layout(location = 1) out vec3 outWorldPos;
 
 void main() {
     vec3 animatedPosition = inPosition;
@@ -39,7 +38,7 @@ void main() {
     outWorldPos = worldPos.xyz;
     
     // Transform to shadow light's view space
-    vec4 shadowSpacePos = shadowProjectionMatrix * shadowViewMatrix * vec4(animatedPosition, 1.0);
+    vec4 shadowSpacePos = shadowProjectionMatrix * shadowViewMatrix * worldPos;
     
     gl_Position = shadowSpacePos;
     outDepth = shadowSpacePos.z / shadowSpacePos.w;

@@ -12,6 +12,12 @@ LOG_PATH = OUTPUT / "test_log.txt"
 OUTPUT.mkdir(exist_ok=True)
 if DEPS.is_dir() and str(DEPS) not in sys.path:
     sys.path.insert(0, str(DEPS))
+    # Child processes (for example multiplayer import-isolation checks) must
+    # see the same project-local dependencies as the test interpreter.
+    python_path = [str(DEPS), str(ROOT)]
+    if os.environ.get("PYTHONPATH"):
+        python_path.append(os.environ["PYTHONPATH"])
+    os.environ["PYTHONPATH"] = os.pathsep.join(python_path)
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 os.chdir(ROOT)

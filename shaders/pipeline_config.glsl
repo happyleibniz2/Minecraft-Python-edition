@@ -32,14 +32,14 @@
  */
 
 // SHADER STAGE DEFINITIONS
-const string SHADOW_STAGE = "shadow";
-const string SHADOW_COMPOSITE_STAGE = "shadow_composite";
-const string PREPARE_STAGE = "prepare";
-const string GBUFFERS_STAGE = "gbuffers";
-const string DEFERRED_STAGE = "deferred";
-const string TRANSLUCENT_STAGE = "translucent";
-const string COMPOSITE_STAGE = "composite";
-const string FINAL_STAGE = "final";
+#define SHADOW_STAGE "shadow"
+#define SHADOW_COMPOSITE_STAGE "shadow_composite"
+#define PREPARE_STAGE "prepare"
+#define GBUFFERS_STAGE "gbuffers"
+#define DEFERRED_STAGE "deferred"
+#define TRANSLUCENT_STAGE "translucent"
+#define COMPOSITE_STAGE "composite"
+#define FINAL_STAGE "final"
 
 // QUALITY PRESETS
 const int QUALITY_LOW = 0;

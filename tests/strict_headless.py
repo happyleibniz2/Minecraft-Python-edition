@@ -1,10 +1,12 @@
 """Run the zero-window, no-audio engine overhaul suite."""
 
+import os
 import sys
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+os.environ["MINECRAFT_STRICT_HEADLESS"] = "1"
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
@@ -32,6 +34,8 @@ MODULES = (
     "tests.test_world_library",
     "tests.test_world_menu",
     "tests.test_custom_content",
+    "tests.test_launcher",
+    "tests.test_shader_includes",
 )
 
 

@@ -5,8 +5,8 @@
 #include "/pipeline_config.glsl"
 
 // Inputs from vertex shader
-in vec2 inTexCoord;
-in vec4 inScreenPos;
+layout(location = 0) in vec2 inTexCoord;
+layout(location = 1) in vec4 inScreenPos;
 
 // GBuffer textures (from previous gbuffers stage)
 uniform sampler2D colortex0;  // Albedo
@@ -20,20 +20,13 @@ uniform vec3 sunDirection;
 uniform vec3 sunColor;
 uniform vec3 moonColor;
 uniform float skyLight;
-uniform float gameTime;
-uniform float rainStrength;
-uniform int shadowEnabled;
-uniform int shadowSoftness;
-uniform int volumetricLightEnabled;
 uniform float volumetricStrength;
-uniform vec3 cameraPosition;
 uniform vec2 cloudOffset;
 uniform float cloudCoverage;
-uniform mat4 shadowMatrix;
 uniform float viewWidth;
 uniform float viewHeight;
 uniform mat4 gbufferProjectionInverse;
-uniform mat4 inverseViewMatrix;
+uniform float farPlane;
 
 // Outputs (ping-pong buffers)
 layout(location = 0) out vec4 outColor;
@@ -57,7 +50,7 @@ float noise(vec2 p) {
 }
 
 // Percentage-Closer Filtering (PCF) for soft shadows - BSL style
-float calculateSoftShadow(vec3 shadowCoord) {
+float calculateSoftShadow(vec4 shadowCoord) {
     if (shadowEnabled == 0 || shadowCoord.w <= 0.0) {
         return 1.0;
     }
@@ -183,10 +176,6 @@ void main() {
     // Transform from clip space to view space using inverse projection
     vec4 viewPos = gbufferProjectionInverse * clipPos;
     viewPos /= viewPos.w;
-    
-    // Now viewPos.z is the linear depth in view space
-    // Multiply by farPlane to get actual world distance if needed
-    float linearDepth = -viewPos.z;  // This is now correct linear view-space depth
     
     // Transform to world space
     vec3 worldPos = (inverseViewMatrix * vec4(viewPos.xyz, 1.0)).xyz;

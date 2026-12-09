@@ -1,14 +1,13 @@
 """Strict headless tests for modern procedural UI and animations."""
 
-import sys
 import time
 import unittest
 from types import SimpleNamespace
 
 import pyglet
 pyglet.options["shadow_window"] = False
-pyglet.options["headless"] = True
-pyglet.options["audio"] = ("silent",)
+from tests.strict_mode import assert_headless, configure_pyglet
+configure_pyglet(pyglet)
 
 from game.GUI.animation import AnimatedValue, ScreenTransition, UIParticlePool
 from game.GUI.Button import Button
@@ -42,10 +41,7 @@ class FakeTexture:
 
 class ModernUITests(unittest.TestCase):
     def tearDown(self):
-        self.assertTrue(pyglet.options["headless"])
-        self.assertNotIn("pyglet.window", sys.modules)
-        self.assertNotIn("pyglet.image", sys.modules)
-        self.assertNotIn("pyglet.resource", sys.modules)
+        assert_headless(self, image_modules=True)
 
     def make_scene(self):
         renderer = RecordingRenderer()

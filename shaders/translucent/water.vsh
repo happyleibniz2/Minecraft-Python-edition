@@ -9,19 +9,14 @@ layout(location = 1) in vec2 inTexCoord;
 layout(location = 2) in vec4 inColor;
 
 // Uniforms
-uniform mat4 projectionMatrix;
-uniform mat4 viewMatrix;
 uniform mat4 modelMatrix;
-uniform float gameTime;
-uniform int ssrEnabled;
-uniform int ssrBounces;
 
 // Outputs to fragment shader
-out vec3 outWorldPos;
-out vec2 outTexCoord;
-out vec4 outColor;
-out vec3 outNormal;
-out vec4 outShadowCoord;
+layout(location = 0) out vec3 outWorldPos;
+layout(location = 1) out vec2 outTexCoord;
+layout(location = 2) out vec4 outColor;
+layout(location = 3) out vec3 outNormal;
+layout(location = 4) out vec4 outShadowCoord;
 
 void main() {
     // Apply wave displacement to vertices

@@ -5,18 +5,16 @@
 #include "/pipeline_config.glsl"
 
 // Inputs from vertex shader
-in vec2 inTexCoord;
-in vec3 inWorldPos;
-in float inCloudDensity;
+layout(location = 0) in vec2 inTexCoord;
+layout(location = 1) in vec3 inWorldPos;
+layout(location = 2) in float inCloudDensity;
 
 // Uniforms
 uniform float cloudCoverage;
-uniform float gameTime;
-uniform float rainStrength;
-uniform int renderQuality;
+uniform float skyLight;
 
-// Output to colortex13 (cloud overlay buffer)
-layout(location = 13) out vec4 outClouds;
+// Output attachment 0 is bound to the colortex13 cloud overlay texture
+layout(location = 0) out vec4 outClouds;
 
 // Hash function for noise
 float hash(vec2 p) {

@@ -2,15 +2,14 @@
 
 import logging
 import os
-import sys
 import tempfile
 import unittest
 from types import SimpleNamespace
 
 import pyglet
 pyglet.options["shadow_window"] = False
-pyglet.options["headless"] = True
-pyglet.options["audio"] = ("silent",)
+from tests.strict_mode import assert_headless, configure_pyglet
+configure_pyglet(pyglet)
 
 from game.Mod.forge.mod_manager import ModManager
 from game.Mod.forge.mod_security import ModPermissionError, ModRateLimitExceeded
@@ -49,10 +48,7 @@ class ModManagerTests(unittest.TestCase):
         for manager in self.managers:
             manager.close()
         self.temp.cleanup()
-        self.assertTrue(pyglet.options["headless"])
-        self.assertNotIn("pyglet.window", sys.modules)
-        self.assertNotIn("pyglet.image", sys.modules)
-        self.assertNotIn("pyglet.resource", sys.modules)
+        assert_headless(self, image_modules=True)
 
     write_mod = staticmethod(write_mod)
 
