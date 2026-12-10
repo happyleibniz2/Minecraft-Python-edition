@@ -168,6 +168,9 @@ class PygletGUITests(unittest.TestCase):
         )
         try:
             self.host.window.dispatch_event("on_key_press", key.ESCAPE, 0)
+            # Win32Window queues synthetic events; pump the queue just like the
+            # real host loop instead of assuming dispatch_event is synchronous.
+            self.host.window.dispatch_events()
             self.assertEqual(pressed, [key.ESCAPE])
             self.assertFalse(self.host.closed)
         finally:

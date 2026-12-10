@@ -11,12 +11,7 @@ pyglet.options["shadow_window"] = False
 from pyglet.gl import GL_COLOR_BUFFER_BIT, GL_VERSION, glClear, glClearColor, glGetString
 
 from tests import headless
-from tests.test_utils import (
-    capture_screenshot,
-    create_hidden_window,
-    measure_frame_time,
-    restore_context,
-)
+from tests.test_utils import capture_screenshot, measure_frame_time
 
 
 class HeadlessSmokeTests(unittest.TestCase):
@@ -24,13 +19,10 @@ class HeadlessSmokeTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.previous_context = getattr(pyglet.gl, "current_context", None)
-        cls.window = create_hidden_window(160, 120)
-
-    @classmethod
-    def tearDownClass(cls):
-        cls.window.close()
-        restore_context(cls.previous_context)
+        # Share the suite's one context.  Creating and destroying a temporary
+        # WGL context changes driver state for later world-rendering tests.
+        cls.host = headless.create_host(160, 120)
+        cls.window = cls.host.window
 
     def _draw_frame(self):
         self.window.switch_to()
@@ -47,7 +39,7 @@ class HeadlessSmokeTests(unittest.TestCase):
         self.assertGreaterEqual(version, (3, 3))
         headless.log(
             f"Smoke window: hidden={not self.window.visible}; "
-            f"requested=3.3; actual={raw_version.decode(errors='replace')}"
+            f"actual={raw_version.decode(errors='replace')}"
         )
 
     def test_ten_frame_render_loop_and_screenshot(self):

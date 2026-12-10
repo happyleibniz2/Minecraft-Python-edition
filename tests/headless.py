@@ -77,11 +77,21 @@ def create_host(width=320, height=240):
 
     host = _shared_host
     if host is not None and host.window is not None:
+        # A focused smoke test may have owned a temporary context.  Reassert
+        # the shared context and its performance contract before every fixture.
+        host.window.switch_to()
+        host.window.set_vsync(False)
         if host.size != (width, height):
             host.set_size(width, height)
             host.window.switch_to()
-            glViewport(0, 0, width, height)
+            # On invisible WGL windows the drawable does not track the logical
+            # size until native events and a swap are processed.  Without this,
+            # later tests render into the old, smaller framebuffer even though
+            # GL_VIEWPORT and Window.width/height report the new dimensions.
+            host.window.dispatch_events()
+            host.window.flip()
             log(f"Resized shared invisible context to {width}x{height}")
+        glViewport(0, 0, width, height)
         return host
 
     from game.host import PygletHost
@@ -167,6 +177,10 @@ def measure_frames(draw_frame, frames=100, budget_ms=33.0):
         started = time.perf_counter()
         draw_frame()
         samples.append(time.perf_counter() - started)
+    # Do not let asynchronous GPU work leak into the next test's scene setup or
+    # benchmark.  The fence is intentionally outside the measured samples.
+    from OpenGL.GL import glFinish
+    glFinish()
     average_ms = sum(samples) / len(samples) * 1000
     maximum_ms = max(samples) * 1000
     log(f"Performance: {frames} frames; average={average_ms:.3f} ms; max={maximum_ms:.3f} ms; budget={budget_ms:.2f} ms")

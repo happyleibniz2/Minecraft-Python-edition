@@ -72,7 +72,11 @@ class NightSkyHeadlessTests(unittest.TestCase):
         assert_no_gl_error("black-hole toggle and shader fallback")
 
     def test_03_low_quality_performance_100_frames(self):
-        metrics = measure_frames(self._draw, frames=100, budget_ms=33.0)
+        def draw_and_flip():
+            self._draw()
+            self.host.window.flip()
+
+        metrics = measure_frames(draw_and_flip, frames=100, budget_ms=33.0)
         self.assertLess(metrics["average_ms"], 33.0)
         assert_no_gl_error("100 procedural sky frames")
 

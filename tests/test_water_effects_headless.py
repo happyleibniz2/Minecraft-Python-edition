@@ -105,7 +105,7 @@ class WaterEffectsHeadlessTests(unittest.TestCase):
     def test_04_realistic_low_performance_50_frames(self):
         self.scene.cubes.set_water_visuals(style="REALISTIC", quality="LOW")
         metrics = measure_frames(
-            lambda: draw_world(self.scene, 1 / 60, flip=False), frames=50, budget_ms=33.0,
+            lambda: draw_world(self.scene, 1 / 60, flip=True), frames=50, budget_ms=33.0,
         )
         self.assertLess(metrics["average_ms"], 33.0)
         assert_no_gl_error("50 reflective water world frames")

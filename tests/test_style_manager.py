@@ -102,10 +102,14 @@ class VisualStyleManagerTests(unittest.TestCase):
         )
         self.assertLess(original_mean, 33.0)
         self.assertLess(anime_mean, 33.0)
+        # Compare total-cost means for the 5% regression budget.  Millisecond
+        # quantization can move the two medians by a whole frame even when the
+        # means differ by only 1--2%, especially on the shared WGL path.
         self.assertLessEqual(
-            abs(anime_ms - original_ms) / max(original_ms, 0.001),
+            abs(anime_mean - original_mean) / max(original_mean, 0.001),
             0.05,
-            f"Passthrough timing changed by more than 5%: {original_ms} vs {anime_ms} ms",
+            f"Passthrough mean timing changed by more than 5%: "
+            f"{original_mean} vs {anime_mean} ms",
         )
 
     def test_settings_validation_and_persistence(self):

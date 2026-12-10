@@ -100,8 +100,10 @@ class SaveManagerTests(unittest.TestCase):
         restore_world(scene, data)
 
         self.assertEqual(len(scene.cubes.cubes), 5)
-        self.assertEqual(len(invalidations), 2)
-        self.assertEqual(len(set(invalidations)), 2)
+        # Y=63 and Y=64 cross a 16-cell lighting-section boundary, so the
+        # five blocks touch three distinct sections: (0,3), (1,3), and (0,4).
+        self.assertEqual(len(invalidations), 3)
+        self.assertEqual(len(set(invalidations)), 3)
         self.assertEqual(scene.cubes.fluids[(0, 64, 0)].level, 3)
         self.assertFalse(scene.cubes.fluids[(0, 64, 0)].source)
         self.assertTrue(scene.cubes.fluids[(0, 64, 0)].falling)

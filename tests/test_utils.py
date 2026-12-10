@@ -63,22 +63,32 @@ def restore_context(context):
 
 
 def capture_screenshot(window, path: str) -> None:
-    """Save the current window's color buffer and verify the PNG on disk."""
+    """Save the back buffer without initializing Pyglet's global buffer manager."""
+    from OpenGL.GL import (
+        GL_BACK, GL_PACK_ALIGNMENT, GL_RGBA, GL_UNSIGNED_BYTE, GLubyte,
+        glPixelStorei, glReadBuffer, glReadPixels,
+    )
+
     destination = Path(path)
     destination.parent.mkdir(parents=True, exist_ok=True)
     window.switch_to()
     pyglet.gl.glFinish()
-    color_buffer = pyglet.image.get_buffer_manager().get_color_buffer()
-    color_buffer.save(str(destination))
+    width, height = int(window.width), int(window.height)
+    pixels = (GLubyte * (width * height * 4))()
+    glReadBuffer(GL_BACK)
+    glPixelStorei(GL_PACK_ALIGNMENT, 1)
+    glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels)
+    image = Image.frombytes("RGBA", (width, height), bytes(pixels))
+    image.transpose(Image.Transpose.FLIP_TOP_BOTTOM).save(destination, format="PNG")
 
     if not destination.is_file() or destination.stat().st_size == 0:
         raise AssertionError(f"Screenshot is empty: {destination}")
-    with Image.open(destination) as image:
-        image.verify()
-    with Image.open(destination) as image:
-        if image.width <= 0 or image.height <= 0:
-            raise AssertionError(f"Invalid screenshot dimensions: {image.size}")
-        extrema = image.convert("RGB").getextrema()
+    with Image.open(destination) as saved:
+        saved.verify()
+    with Image.open(destination) as saved:
+        if saved.width <= 0 or saved.height <= 0:
+            raise AssertionError(f"Invalid screenshot dimensions: {saved.size}")
+        extrema = saved.convert("RGB").getextrema()
     headless.log(
         f"Screenshot {destination}: {destination.stat().st_size} bytes; extrema={extrema}"
     )
@@ -98,6 +108,7 @@ def measure_frame_time(window, n_frames: int = 100) -> float:
         window.clear()
         window.flip()
         samples.append(time.perf_counter() - started)
+    pyglet.gl.glFinish()
     average_ms = sum(samples) / len(samples) * 1000.0
     maximum_ms = max(samples) * 1000.0
     headless.log(
