@@ -36,7 +36,7 @@ from game.sound.audio import load_sound, shutdown_audio
 from game.Scene import Scene
 from game.TouchControls import TouchControls
 from game.world.worldGenerator import worldGenerator
-from game.world.SaveManager import read_world, restore_world, save_world
+from game.world.SaveManager import WorldRestore, read_world, save_world
 from game.world.WorldLibrary import WorldLibrary
 from settings import *
 import settings
@@ -58,6 +58,7 @@ gc_controller = GCController()
 world_library = WorldLibrary("saves")
 active_world_path = os.path.join("saves", "Current_world")
 active_world_name = "Current World"
+pending_restore = None
 
 
 def log_deb(msg):
@@ -148,6 +149,19 @@ def saveWorld(worldGen, save_path, sceneClass=None, world_name=None):
         return False
     print("Successfully saved world")
     return True
+
+
+def fail_world_load():
+    """Discard a partial restore and return to a clean world selector."""
+    global mainFunction
+    scene.resetScene()
+    scene.initScene()
+    player.inventory.initWindow()
+    player.reset_for_world()
+    world_menu.error = "This world could not be loaded. Its save was not changed."
+    mainFunction = draw_world_menu
+    return False
+
 
 def quit_to_menu():
     log_deb("quitting to menu...")
@@ -361,7 +375,8 @@ def close_settings():
 
 def start_new_game(entry=None):
     """Load the selected world, or allocate a fresh one without overwriting."""
-    global mainFunction, active_world_path, active_world_name
+    global mainFunction, active_world_path, active_world_name, pending_restore
+    pending_restore = None
     if entry is None:
         entry = world_library.create_world(
             "New World", translateSeed(seedEditArea.text.strip()),
@@ -370,24 +385,15 @@ def start_new_game(entry=None):
     active_world_name = entry.name
     os.makedirs(active_world_path, exist_ok=True)
 
-    loaded = False
     if entry.has_save:
         try:
-            restore_world(scene, read_world(active_world_path))
-            loaded = True
-            logging.info("Restored saved world: %s", active_world_path)
+            # Block insertion is advanced by gen_world in small batches; do not
+            # freeze the world selector while unpickling a large save's cubes.
+            pending_restore = WorldRestore(scene, read_world(active_world_path))
         except (OSError, ValueError, TypeError, KeyError, pickle.UnpicklingError):
             logging.exception("Selected world could not be loaded: %s", active_world_path)
-            # Restoration may fail halfway through a damaged save. Reset the
-            # scene so a different selection cannot inherit partial blocks.
-            scene.resetScene()
-            scene.initScene()
-            player.inventory.initWindow()
-            player.reset_for_world()
-            world_menu.error = "This world could not be loaded. Its save was not changed."
-            mainFunction = draw_world_menu
-            return False
-    if not loaded:
+            return fail_world_load()
+    else:
         seed = entry.seed if entry.seed is not None else translateSeed("")
         scene.worldGen = worldGenerator(scene, seed)
         for slot in player.inventory.inventory:
@@ -581,7 +587,7 @@ def pause_menu(mc):
     host.flip()
 
 def gen_world(mc):
-    global IN_MENU, PAUSE, resizeEvent
+    global IN_MENU, PAUSE, resizeEvent, pending_restore
     gc_controller.collect_loading(0)
     scene.set2d()
     chunk_cnt = 220
@@ -591,6 +597,30 @@ def gen_world(mc):
         for iy in range(0, scene.HEIGHT, tex.height):
             gui.drawImage(tex, ix, iy, layer=0)
             gui.drawImage(tex2, ix, iy, layer=1)
+    if pending_restore is not None:
+        try:
+            restored = False
+            restore_deadline = time.perf_counter() + 0.012
+            while not restored:
+                restored = pending_restore.step(block_budget=256, lighting_budget=1)
+                if restored or time.perf_counter() >= restore_deadline:
+                    break
+        except (OSError, ValueError, TypeError, KeyError, pickle.UnpicklingError):
+            logging.exception("Selected world could not be restored: %s", active_world_path)
+            pending_restore = None
+            fail_world_load()
+            return
+        if not restored:
+            proc = round(pending_restore.progress * 100)
+            drawInfoLabel(scene, translations["load.world"], xx=scene.WIDTH // 2,
+                          yy=scene.HEIGHT // 2, style=[('', '')], size=12, anchor_x='center')
+            drawInfoLabel(scene, translations["gen.terrain"] + f" {proc}%...",
+                          xx=scene.WIDTH // 2, yy=scene.HEIGHT // 2 - 39,
+                          style=[('', '')], size=12, anchor_x='center')
+            host.flip()
+            return
+        pending_restore = None
+        logging.info("Restored saved world: %s", active_world_path)
     needs_spawn = scene.startPlayerPos == [0, -9000, 0]
     if needs_spawn and scene.worldGen.generated_count == 0:
         # Center initial generation on dry terrain instead of generating an
@@ -611,9 +641,6 @@ def gen_world(mc):
     # of commits until gameplay repeatedly dirties meshes and causes the first
     # in-game seconds to run at only a few frames per second.
     scene.light.update(dt)
-    scene.cubes.rebuild_dirty_chunks(
-        mesh_center, max_rebuilds=4, cube_budget=512, time_budget=0.012
-    )
     generated_enough = scene.worldGen.generated_count > chunk_cnt
     pending_blocks_ready = (
         not scene.worldGen.loading and not scene.worldGen.pending_columns
@@ -637,9 +664,19 @@ def gen_world(mc):
     initial_chunks = scene.cubes.chunks_within_distance(
         player.position if not needs_spawn else mesh_center
     )
+    loading_data_ready = (
+        generated_enough and pending_blocks_ready and lighting_ready
+        and not needs_spawn
+    )
+    if loading_data_ready:
+        # Mesh only after generation and lighting stop invalidating sections.
+        # Otherwise every small lighting commit can restart the same mesh and
+        # multiply the total loading work by dozens of passes.
+        scene.cubes.rebuild_dirty_chunks(
+            mesh_center, max_rebuilds=4, cube_budget=512, time_budget=0.012
+        )
     initial_meshes_ready = all(not chunk.dirty for chunk in initial_chunks)
-    if (generated_enough and pending_blocks_ready and lighting_ready
-            and not needs_spawn and initial_meshes_ready):
+    if loading_data_ready and initial_meshes_ready:
         scene.genTime = 2
         IN_MENU = False
         PAUSE = False

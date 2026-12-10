@@ -2,6 +2,7 @@
 
 import os
 import pickle
+from itertools import islice
 
 from game.blocks.Water import FluidState
 from game.world.WorldLibrary import touch_world
@@ -67,60 +68,109 @@ def read_world(save_path):
     return data
 
 
-def restore_world(scene, data):
-    """Restore a save into the freshly initialized scene and return its generator."""
-    from game.world.worldGenerator import worldGenerator
+class WorldRestore:
+    """Incrementally restore a save while the loading screen keeps drawing."""
 
-    seed = data.get("seed")
-    if seed is None:
-        seed = getattr(scene.worldGen, "seed", 43242)
-    world_gen = worldGenerator(scene, seed)
-    scene.worldGen = world_gen
-    world_gen.blocks = dict(data["blocks"])
+    def __init__(self, scene, data):
+        from game.world.worldGenerator import worldGenerator
 
-    generated = {
-        tuple(origin) for origin in data.get("generated_chunks", ())
-        if isinstance(origin, (tuple, list)) and len(origin) == 2
-    }
-    world_gen.generated_chunks = generated
-    world_gen.queued_chunks.difference_update(generated)
-    world_gen.queue = type(world_gen.queue)(
-        origin for origin in world_gen.queue if origin not in generated
-    )
+        self.scene = scene
+        self.data = data
+        seed = data.get("seed")
+        if seed is None:
+            seed = getattr(scene.worldGen, "seed", 43242)
+        self.world_gen = worldGenerator(scene, seed)
+        scene.worldGen = self.world_gen
+        self.world_gen.blocks = dict(data["blocks"])
 
-    fluid_data = data.get("fluids", {})
-    # A save can contain hundreds of thousands of blocks.  Per-block insertion
-    # used to rebuild the same 16^3 lighting section thousands of times before
-    # the loading screen could even be drawn.
-    scene.cubes.add_generated_blocks(world_gen.blocks, fluid_data=fluid_data)
-
-    block_states = data.get("block_states", {})
-    if not isinstance(block_states, dict):
-        raise ValueError("World save has invalid block state")
-    scene.cubes.restore_block_states(block_states)
-
-    # Revalidate only non-source flow. Natural/source water stays dormant until
-    # a neighbouring edit, while edited flow settles without becoming sources.
-    for position, state in scene.cubes.fluids.items():
-        if not state.source:
-            scene.cubes._schedule_fluid(position)
-
-    player_data = data.get("player")
-    if player_data:
-        scene.player.reset_for_world(player_data.get("position", (0, -90, 0)))
-        scene.player.rotation = list(player_data.get("rotation", (0, 0)))
-        scene.player.hp = max(1, player_data.get("hp", 20))
-        inventory = scene.player.inventory
-        for slot in inventory.inventory:
-            inventory.inventory[slot] = ["", 0]
-        inventory.draggingItem = []
-        inventory.activeInventory = max(0, min(8, int(player_data.get("active_slot", 0))))
-        for slot, stack in player_data.get("inventory", {}).items():
-            if slot in inventory.inventory:
-                inventory.inventory[slot] = [stack[0], int(stack[1])]
-        inventory.durability = {
-            slot: int(value) for slot, value in player_data.get("durability", {}).items()
+        generated = {
+            tuple(origin) for origin in data.get("generated_chunks", ())
+            if isinstance(origin, (tuple, list)) and len(origin) == 2
         }
-        scene.startPlayerPos = list(scene.player.position)
-        scene.player.lastPlayerPosOnGround = list(scene.player.position)
-    return world_gen
+        self.world_gen.generated_chunks = generated
+        self.world_gen.queued_chunks.difference_update(generated)
+        self.world_gen.queue = type(self.world_gen.queue)(
+            origin for origin in self.world_gen.queue if origin not in generated
+        )
+
+        self.fluid_data = data.get("fluids", {})
+        self.block_states = data.get("block_states", {})
+        if not isinstance(self.block_states, dict):
+            raise ValueError("World save has invalid block state")
+        self._entries = iter(self.world_gen.blocks.items())
+        self.total_blocks = len(self.world_gen.blocks)
+        self.loaded_blocks = 0
+        self._blocks_finished = False
+        self.complete = False
+
+    @property
+    def progress(self):
+        if self.complete:
+            return 1.0
+        if not self.total_blocks:
+            return 0.0
+        return min(1.0, self.loaded_blocks / self.total_blocks)
+
+    def step(self, block_budget=2048, lighting_budget=2):
+        """Insert a bounded block/light batch and return whether restore is done."""
+        if self.complete:
+            return True
+        cubes = self.scene.cubes
+        if not self._blocks_finished:
+            if block_budget is None:
+                batch = self._entries
+                count = self.total_blocks - self.loaded_blocks
+            else:
+                batch = list(islice(self._entries, max(1, int(block_budget))))
+                count = len(batch)
+            if count:
+                cubes.add_generated_blocks(
+                    batch, fluid_data=self.fluid_data,
+                    block_states=self.block_states, defer_lighting=True,
+                )
+                self.loaded_blocks += count
+                if block_budget is not None:
+                    return False
+            self._blocks_finished = True
+
+        if cubes._pending_lighting_sections:
+            cubes.flush_generated_lighting(max_sections=lighting_budget)
+            if cubes._pending_lighting_sections:
+                return False
+        self._finish()
+        return True
+
+    def _finish(self):
+        # Revalidate only non-source flow. Natural/source water stays dormant
+        # until a neighbouring edit, while edited flow settles normally.
+        for position, state in self.scene.cubes.fluids.items():
+            if not state.source:
+                self.scene.cubes._schedule_fluid(position)
+
+        player_data = self.data.get("player")
+        if player_data:
+            player = self.scene.player
+            player.reset_for_world(player_data.get("position", (0, -90, 0)))
+            player.rotation = list(player_data.get("rotation", (0, 0)))
+            player.hp = max(1, player_data.get("hp", 20))
+            inventory = player.inventory
+            for slot in inventory.inventory:
+                inventory.inventory[slot] = ["", 0]
+            inventory.draggingItem = []
+            inventory.activeInventory = max(0, min(8, int(player_data.get("active_slot", 0))))
+            for slot, stack in player_data.get("inventory", {}).items():
+                if slot in inventory.inventory:
+                    inventory.inventory[slot] = [stack[0], int(stack[1])]
+            inventory.durability = {
+                slot: int(value) for slot, value in player_data.get("durability", {}).items()
+            }
+            self.scene.startPlayerPos = list(player.position)
+            player.lastPlayerPosOnGround = list(player.position)
+        self.complete = True
+
+
+def restore_world(scene, data):
+    """Synchronously restore a save using the incremental restore machinery."""
+    task = WorldRestore(scene, data)
+    task.step(block_budget=None, lighting_budget=None)
+    return task.world_gen

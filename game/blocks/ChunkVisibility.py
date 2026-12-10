@@ -70,9 +70,16 @@ class ChunkVisibilityGraph:
     def sync(self, chunks, size):
         chunks = {self.key_for_chunk(chunk): chunk for chunk in chunks}
         stale = set(self.nodes) - set(chunks)
+        invalidated = set()
+
+        def invalidate_with_neighbors(key):
+            invalidated.add(key)
+            for direction in DIRECTIONS:
+                invalidated.add(tuple(key[index] + direction[index] for index in range(3)))
+
         for key in stale:
             self.nodes.pop(key, None)
-        changed = False
+            invalidate_with_neighbors(key)
         for key, chunk in chunks.items():
             node = self.nodes.get(key)
             revision = int(getattr(chunk, "revision", 0))
@@ -82,15 +89,14 @@ class ChunkVisibilityGraph:
             if node.revision != revision or node.dirty != dirty:
                 node.revision = revision
                 node.dirty = dirty
-                node.portals = {}
-                changed = True
-        if stale:
-            changed = True
-        if changed:
+                invalidate_with_neighbors(key)
+        if invalidated or stale:
             self.revision += 1
-            for key, chunk in chunks.items():
-                # A neighbor edit can change both sides of a portal, so rebuild
-                # the local graph as one consistent generation.
+            for key in invalidated & set(chunks):
+                # Both sides of an edited boundary must be recomputed.  Clear
+                # old portals first so an open face that becomes solid cannot
+                # leave a stale connection through the world.
+                self.nodes[key].portals = {}
                 self._build_portals(key, chunks, size)
         return self
 

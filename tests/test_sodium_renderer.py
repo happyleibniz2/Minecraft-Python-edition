@@ -137,6 +137,35 @@ class SodiumRendererTests(unittest.TestCase):
         self.assertGreaterEqual(graph.portal_builds, 6)
         self.assertIsNone(graph.visible_keys((20, 0, 0), chunks, chunks, size))
 
+    def test_visibility_graph_closes_reverse_portals_and_syncs_locally(self):
+        size = (2, 2, 2)
+
+        def chunk(cx):
+            return SimpleNamespace(
+                cx=cx, cy=0, cz=0, cubes={}, dirty=False, revision=1,
+            )
+
+        chunks = [chunk(cx) for cx in range(10)]
+        graph = ChunkVisibilityGraph()
+        graph.sync(chunks, size)
+        initial_builds = graph.portal_builds
+
+        chunks[5].revision += 1
+        graph.sync(chunks, size)
+        self.assertEqual(graph.portal_builds - initial_builds, 3)
+        graph.sync(chunks, size)
+        self.assertEqual(graph.portal_builds - initial_builds, 3)
+
+        # An open boundary that becomes solid must close the portal stored on
+        # both sections, not just the section whose revision changed.
+        chunks[5].cubes = {
+            (x, y, z): Cube("stone", (x, y, z), None, "solid")
+            for x in range(10, 12) for y in range(2) for z in range(2)
+        }
+        chunks[5].revision += 1
+        visible = graph.visible_keys((0, 0, 0), chunks, chunks, size)
+        self.assertNotIn((6, 0, 0), visible)
+
 
 if __name__ == "__main__":
     unittest.main()

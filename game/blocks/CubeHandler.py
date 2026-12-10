@@ -10,7 +10,6 @@ from game.blocks.RenderChunk import RenderChunk
 from game.blocks.Water import FluidState, water_face_vertices
 from game.blocks.WaterRenderer import WaterRenderer
 from game.Frustum import Frustum
-from game.Lighting.SectionLighting import section_key as lighting_section_key
 from game.graphics import draw_batches_by_texture
 from game.blocks.ChunkVisibility import ChunkVisibilityGraph
 from game.blocks.BlockUpdates import BlockUpdateScheduler
@@ -267,20 +266,25 @@ class CubeHandler:
         """Restore validated primitive state after all saved blocks exist."""
         self.block_states = {}
         self._redstone_positions.clear()
-        dirty = set()
         for position, cube in self.cubes.items():
-            self.block_states[position] = default_block_state(cube.name)
-            saved = states.get(position, states.get(str(position), {}))
+            state = default_block_state(cube.name)
+            saved = states.get(position)
+            if saved is None and states:
+                saved = states.get(str(position))
             if isinstance(saved, dict):
-                self.block_states[position].update(saved)
+                state.update(saved)
+            # Ordinary terrain has no state.  Keeping an empty dictionary for
+            # every stone/dirt cube wastes substantial memory on large saves.
+            if state:
+                self.block_states[position] = state
             if is_redstone_tracked(cube.name):
                 self._redstone_positions.add(position)
-            self._refresh_redstone_collision(position)
-            dirty.add(self._get_chunk_key(position))
-        for key in dirty:
-            chunk = self.render_chunks.get(key)
-            if chunk is not None:
-                chunk.mark_dirty()
+            if redstone_is_solid(cube.name, state):
+                self.collidable[position] = cube
+            else:
+                self.collidable.pop(position, None)
+        for chunk in self.render_chunks.values():
+            chunk.mark_dirty()
         self.redstone.invalidate()
 
     def interact_redstone(self, position):
@@ -361,11 +365,13 @@ class CubeHandler:
             self._clear_fluid(p)
         cube = self.cubes[p] = Cube(t, p, self.block[t],
                                     self.block_render_type(t, self.alpha_textures))
-        self.block_states[p] = default_block_state(t)
+        state = default_block_state(t)
+        if state:
+            self.block_states[p] = state
         if is_redstone_tracked(t):
             self._redstone_positions.add(p)
 
-        if redstone_is_solid(cube.name, self.block_states[p]):
+        if redstone_is_solid(cube.name, state):
             self.collidable[p] = cube
         elif cube.name == "water":
             source = fluid_level == 0 and not fluid_falling if fluid_source is None else fluid_source
@@ -406,7 +412,8 @@ class CubeHandler:
             entries, defer_lighting=defer_lighting,
         )
 
-    def add_generated_blocks(self, blocks, fluid_data=None, defer_lighting=False):
+    def add_generated_blocks(self, blocks, fluid_data=None, block_states=None,
+                             defer_lighting=False):
         """Bulk-insert generated or restored blocks without per-block snapshots.
 
         ``blocks`` may be a mapping or an iterable of ``(position, name)``
@@ -443,10 +450,18 @@ class CubeHandler:
             cube = Cube(name, p, block_table[name],
                         self.block_render_type(name, alpha_textures))
             cubes[p] = cube
-            self.block_states[p] = default_block_state(name)
+            state = default_block_state(name)
+            if block_states:
+                saved_state = block_states.get(p)
+                if saved_state is None:
+                    saved_state = block_states.get(str(p))
+                if isinstance(saved_state, dict):
+                    state.update(saved_state)
+            if state:
+                self.block_states[p] = state
             if is_redstone_tracked(name):
                 self._redstone_positions.add(p)
-            if redstone_is_solid(name, self.block_states[p]):
+            if redstone_is_solid(name, state):
                 collidable[p] = cube
             elif name == "water":
                 level, source, falling = (
@@ -460,7 +475,10 @@ class CubeHandler:
                 )
 
             self._note_sky_block_added(p, cube)
-            lighting_dirty.add(lighting_section_key(p))
+            # Generated/saved positions are integer voxel coordinates, for
+            # which section_key(p) is exactly p // 16.  Avoid three float
+            # conversions and a Python function call for every terrain block.
+            lighting_dirty.add((p[0] // 16, p[1] // 16, p[2] // 16))
             chunk_key = (p[0] // size_chunk_x, p[1] // size_chunk_y,
                          p[2] // size_chunk_z)
             chunk = render_chunks.get(chunk_key)
@@ -500,12 +518,16 @@ class CubeHandler:
             self.redstone.invalidate()
         return added
 
-    def flush_generated_lighting(self):
+    def flush_generated_lighting(self, max_sections=None):
         """Invalidate each section touched by bulk insertion at most once."""
         if not self._pending_lighting_sections:
             return 0
-        keys = self._pending_lighting_sections
-        self._pending_lighting_sections = set()
+        keys = sorted(self._pending_lighting_sections)
+        if max_sections is not None:
+            keys = keys[:max(0, int(max_sections))]
+        if not keys:
+            return 0
+        self._pending_lighting_sections.difference_update(keys)
         light = getattr(self.gl, "light", None)
         if light is None or not hasattr(light, "invalidate_section"):
             return 0

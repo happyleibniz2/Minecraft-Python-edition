@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 from game.blocks.CubeHandler import CubeHandler
-from game.world.SaveManager import read_world, restore_world, save_world
+from game.world.SaveManager import WorldRestore, read_world, restore_world, save_world
 from game.world.worldGenerator import worldGenerator
 from tests.test_gameplay_mechanics import make_player
 
@@ -107,6 +107,38 @@ class SaveManagerTests(unittest.TestCase):
         self.assertEqual(scene.cubes.fluids[(0, 64, 0)].level, 3)
         self.assertFalse(scene.cubes.fluids[(0, 64, 0)].source)
         self.assertTrue(scene.cubes.fluids[(0, 64, 0)].falling)
+
+    def test_incremental_restore_preserves_bounded_progress_and_final_state(self):
+        scene = self.make_scene()
+        scene.light = type("FakeLight", (), {
+            "invalidate_section": lambda *_args: None,
+            "addLightSource": lambda *_args: None,
+        })()
+        data = {
+            "version": 3,
+            "seed": 123,
+            "blocks": {(x, 63, 0): "stone" for x in range(7)},
+            "fluids": {},
+            "block_states": {(0, 63, 0): {"custom": "preserved"}},
+            "generated_chunks": [(0, 0)],
+        }
+        task = WorldRestore(scene, data)
+
+        self.assertFalse(task.step(block_budget=2, lighting_budget=1))
+        self.assertEqual(len(scene.cubes.cubes), 2)
+        self.assertGreater(task.progress, 0)
+        self.assertLess(task.progress, 1)
+        for _ in range(20):
+            if task.step(block_budget=2, lighting_budget=1):
+                break
+        else:
+            self.fail("Incremental restore did not finish")
+
+        self.assertTrue(task.complete)
+        self.assertEqual(task.progress, 1.0)
+        self.assertEqual(len(scene.cubes.cubes), 7)
+        self.assertEqual(scene.cubes.state_at((0, 63, 0))["custom"], "preserved")
+        self.assertEqual(scene.worldGen.seed, 123)
 
     def test_legacy_raw_block_dictionary_still_loads(self):
         blocks = {(0, 63, 0): "stone"}
