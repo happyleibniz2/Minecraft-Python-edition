@@ -204,6 +204,26 @@ class PygletGUITests(unittest.TestCase):
         self.assertEqual(renderer._cache, {})
         self.assertEqual(renderer._drawables, [])
 
+    def test_09_animated_text_scale_reuses_glyphs(self):
+        renderer = self.gui.renderer
+        label = renderer.text("Splash", 40, 40, size=30, scale=1.0)
+        base_positions = label._ui_base_positions
+        original = [positions[:] for _, positions in base_positions]
+        renderer.render()
+
+        scaled = renderer.text("Splash", 40, 40, size=30, scale=1.01)
+        self.assertIs(scaled, label)
+        self.assertIs(scaled._ui_base_positions, base_positions)
+        self.assertEqual(scaled._ui_scale, 1.01)
+        for vertex_list, positions in zip(scaled._vertex_lists, original):
+            self.assertNotEqual(vertex_list.position[:], positions)
+        renderer.render()
+
+        restored = renderer.text("Splash", 40, 40, size=30, scale=1.0)
+        self.assertIs(restored, label)
+        for vertex_list, positions in zip(restored._vertex_lists, original):
+            self.assertEqual(vertex_list.position[:], positions)
+
 
 if __name__ == "__main__":
     unittest.main()

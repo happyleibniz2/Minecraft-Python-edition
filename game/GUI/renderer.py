@@ -110,6 +110,31 @@ class UIRenderer:
         sprite.rotation = float(rotation)
         return self._keep(sprite, key)
 
+    @staticmethod
+    def _scale_label(label, scale):
+        """Scale existing vertices instead of rebuilding glyphs every frame."""
+        scale = float(scale)
+        if getattr(label, "_ui_scale", None) == scale:
+            return
+        base_positions = getattr(label, "_ui_base_positions", None)
+        if base_positions is None:
+            base_positions = [
+                (vertex_list, vertex_list.position[:])
+                for vertex_list in label._vertex_lists
+            ]
+            label._ui_base_positions = base_positions
+        if scale != 1.0:
+            for vertex_list, positions in base_positions:
+                scaled = list(positions)
+                for index in range(0, len(scaled), 3):
+                    scaled[index] *= scale
+                    scaled[index + 1] *= scale
+                vertex_list.position[:] = scaled
+        else:
+            for vertex_list, positions in base_positions:
+                vertex_list.position[:] = positions
+        label._ui_scale = scale
+
     def text(self, text, x, y, size=15, color=None, shadow_color=None,
              anchor_x="left", anchor_y="baseline", opacity=1.0,
              layer=20, shadow=True, scale=1.0):
@@ -126,7 +151,8 @@ class UIRenderer:
             shadow_color += (alpha,)
         else:
             shadow_color = shadow_color[:3] + (alpha,)
-        font_size = max(1.0, float(size) * (float(scale) if scale else 1.0))
+        font_size = max(1.0, float(size))
+        scale = float(scale) if scale else 1.0
         key = (
             "text", text, float(x), float(y), font_size, color, shadow_color,
             anchor_x, anchor_y, int(layer), bool(shadow),
@@ -135,6 +161,10 @@ class UIRenderer:
         label_key = (*key, "label")
         cached_shadow = self._cached(shadow_key) if shadow else None
         cached_label = self._cached(label_key)
+        if cached_shadow is not None:
+            self._scale_label(cached_shadow, scale)
+        if cached_label is not None:
+            self._scale_label(cached_label, scale)
         if cached_label is not None and (not shadow or cached_shadow is not None):
             return cached_label
         if shadow and cached_shadow is None:
@@ -145,6 +175,7 @@ class UIRenderer:
                 color=shadow_color, batch=self.batch,
                 group=self._group(layer),
             ), shadow_key)
+            self._scale_label(self._cache[shadow_key], scale)
         if cached_label is None:
             cached_label = Label(
                 text, font_name="Minecraft Rus", font_size=font_size,
@@ -152,6 +183,7 @@ class UIRenderer:
                 color=color, batch=self.batch, group=self._group(layer + 1),
             )
             self._keep(cached_label, label_key)
+            self._scale_label(cached_label, scale)
         return cached_label
 
     def rect(self, x, y, width, height, color=None, layer=10):

@@ -1140,11 +1140,23 @@ sound.musicPlayer.set_volume(sound.volume)
 
 singleplayer_button = Button(scene, translations["singleplayer"], 0, 0)
 mods_button = Button(scene, "Mods", 0, 0)
+options_button = Button(
+    scene, translations["options"], 0, 0,
+    button=gui.GUI_TEXTURES["button_bg_half"],
+    button_hovered=gui.GUI_TEXTURES["button_bg_hover_half"],
+)
+quit_game_button = Button(
+    scene, translations["quit_game"], 0, 0,
+    button=gui.GUI_TEXTURES["button_bg_half"],
+    button_hovered=gui.GUI_TEXTURES["button_bg_hover_half"],
+)
 quitButton = Button(scene, translations["quit_game"], 0, 0)
 lang_bb = Button(scene, "", 0, 0, button=gui.GUI_TEXTURES['language'],
                  button_hovered=gui.GUI_TEXTURES['language_hover'])
 singleplayer_button.setEvent(show_world_menu)
 mods_button.setEvent(show_mods)
+options_button.setEvent(show_settings)
+quit_game_button.setEvent(quit_game)
 quitButton.setEvent(quit_game)
 
 closeSettingsButton = Button(scene, "Close", 0, 0)
