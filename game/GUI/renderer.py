@@ -20,7 +20,7 @@ from game.GUI.styles import DEFAULT_STYLE, get_style
 
 
 class UIRenderer:
-    """Own one frame's GUI batch and an explicit, leak-free style state."""
+    """Own one GUI batch and reuse unchanged drawables between frames."""
 
     def __init__(self, scene):
         self.scene = scene
@@ -28,6 +28,8 @@ class UIRenderer:
         self.batch = Batch()
         self._groups = {}
         self._drawables = []
+        self._cache = {}
+        self._used_keys = set()
         self._measure_labels = {}
         self.frames_drawn = 0
 
@@ -41,9 +43,26 @@ class UIRenderer:
         return self.style
 
     def begin_frame(self):
-        """Drop queued drawables without retaining references across frames."""
-        self.batch = Batch()
+        """Release every queued/cached drawable for an explicit full reset."""
+        for drawable in self._cache.values():
+            drawable.delete()
+        self._cache.clear()
+        self._used_keys.clear()
+        self._drawables = []
         self._groups = {}
+
+    def reset_batch(self):
+        """Rebuild GPU batches after a fixed-function pipeline mode change."""
+        self.begin_frame()
+        self.batch = Batch()
+
+    def _prune_stale(self):
+        """Remove objects that are not part of the frame about to be drawn."""
+        for key in self._cache.keys() - self._used_keys:
+            self._cache.pop(key).delete()
+
+    def _finish_frame(self):
+        self._used_keys.clear()
         self._drawables = []
 
     def _group(self, layer):
@@ -54,7 +73,16 @@ class UIRenderer:
             self._groups[layer] = group
         return group
 
-    def _keep(self, drawable):
+    def _cached(self, key):
+        drawable = self._cache.get(key)
+        if drawable is not None:
+            self._used_keys.add(key)
+            self._drawables.append(drawable)
+        return drawable
+
+    def _keep(self, drawable, key):
+        self._cache[key] = drawable
+        self._used_keys.add(key)
         self._drawables.append(drawable)
         return drawable
 
@@ -62,16 +90,25 @@ class UIRenderer:
               tint=None, opacity=255, rotation=0):
         if image is None:
             return None
+        tint = tuple(tint or self.style.image_tint)
+        opacity = max(0, min(255, int(opacity)))
+        key = (
+            "image", id(image), float(x), float(y), width, height, int(layer),
+            tint, opacity, float(rotation),
+        )
+        cached = self._cached(key)
+        if cached is not None:
+            return cached
         sprite = Sprite(image, x=float(x), y=float(y),
                         batch=self.batch, group=self._group(layer))
         if width is not None and sprite.width:
             sprite.scale_x = float(width) / sprite.width
         if height is not None and sprite.height:
             sprite.scale_y = float(height) / sprite.height
-        sprite.color = tuple(tint or self.style.image_tint)
-        sprite.opacity = max(0, min(255, int(opacity)))
+        sprite.color = tint
+        sprite.opacity = opacity
         sprite.rotation = float(rotation)
-        return self._keep(sprite)
+        return self._keep(sprite, key)
 
     def text(self, text, x, y, size=15, color=None, shadow_color=None,
              anchor_x="left", anchor_y="baseline", opacity=1.0,
@@ -90,29 +127,48 @@ class UIRenderer:
         else:
             shadow_color = shadow_color[:3] + (alpha,)
         font_size = max(1.0, float(size) * (float(scale) if scale else 1.0))
-        if shadow:
+        key = (
+            "text", text, float(x), float(y), font_size, color, shadow_color,
+            anchor_x, anchor_y, int(layer), bool(shadow),
+        )
+        shadow_key = (*key, "shadow")
+        label_key = (*key, "label")
+        cached_shadow = self._cached(shadow_key) if shadow else None
+        cached_label = self._cached(label_key)
+        if cached_label is not None and (not shadow or cached_shadow is not None):
+            return cached_label
+        if shadow and cached_shadow is None:
             self._keep(Label(
                 text, font_name="Minecraft Rus", font_size=font_size,
                 x=float(x) + 2, y=float(y) - 2,
                 anchor_x=anchor_x, anchor_y=anchor_y,
                 color=shadow_color, batch=self.batch,
                 group=self._group(layer),
-            ))
-        label = Label(
-            text, font_name="Minecraft Rus", font_size=font_size,
-            x=float(x), y=float(y), anchor_x=anchor_x, anchor_y=anchor_y,
-            color=color, batch=self.batch, group=self._group(layer + 1),
-        )
-        return self._keep(label)
+            ), shadow_key)
+        if cached_label is None:
+            cached_label = Label(
+                text, font_name="Minecraft Rus", font_size=font_size,
+                x=float(x), y=float(y), anchor_x=anchor_x, anchor_y=anchor_y,
+                color=color, batch=self.batch, group=self._group(layer + 1),
+            )
+            self._keep(cached_label, label_key)
+        return cached_label
 
     def rect(self, x, y, width, height, color=None, layer=10):
         color = tuple(color or self.style.panel_color)
+        key = (
+            "rect", float(x), float(y), float(width), float(height),
+            int(layer), color,
+        )
+        cached = self._cached(key)
+        if cached is not None:
+            return cached
         rectangle = shapes.Rectangle(
             float(x), float(y), float(width), float(height), color=color[:3],
             batch=self.batch, group=self._group(layer),
         )
         rectangle.opacity = color[3] if len(color) > 3 else 255
-        return self._keep(rectangle)
+        return self._keep(rectangle, key)
 
     @staticmethod
     def _shape_rgb(color):
@@ -122,22 +178,44 @@ class UIRenderer:
         )
 
     def circle(self, x, y, radius, color, layer=70, segments=40):
+        color = tuple(color)
+        key = (
+            "circle", float(x), float(y), float(radius), int(layer),
+            int(segments), color,
+        )
+        cached = self._cached(key)
+        if cached is not None:
+            return cached
         circle = shapes.Circle(
             float(x), float(y), float(radius), segments=segments,
             color=self._shape_rgb(color), batch=self.batch, group=self._group(layer),
         )
         circle.opacity = max(0, min(255, round(color[3] * 255)))
-        return self._keep(circle)
+        return self._keep(circle, key)
 
     def ring(self, x, y, radius, color, layer=71, thickness=2):
-        arc = shapes.Arc(
-            float(x), float(y), float(radius), segments=40,
-            angle=math.tau, closed=True, color=self._shape_rgb(color),
-            batch=self.batch, group=self._group(layer),
+        color = tuple(color)
+        key = (
+            "ring", float(x), float(y), float(radius), int(layer),
+            float(thickness), color,
         )
-        arc.opacity = max(0, min(255, round(color[3] * 255)))
-        arc.line_width = max(1.0, float(thickness))
-        return self._keep(arc)
+        cached = self._cached(key)
+        if cached is not None:
+            return cached
+        points = [
+            (
+                float(x + radius * math.cos(index * math.tau / 40)),
+                float(y + radius * math.sin(index * math.tau / 40)),
+            )
+            for index in range(40)
+        ]
+        ring = shapes.MultiLine(
+            *points, closed=True, thickness=max(1.0, float(thickness)),
+            color=self._shape_rgb(color), batch=self.batch,
+            group=self._group(layer),
+        )
+        ring.opacity = max(0, min(255, round(color[3] * 255)))
+        return self._keep(ring, key)
 
     def measure_text(self, text, size=12):
         key = (str(text), float(size))
@@ -163,10 +241,11 @@ class UIRenderer:
                 0, max(1, self.scene.HEIGHT), -1024, 1024,
             )
             window.view = Mat4()
+            self._prune_stale()
             self.batch.draw()
             self.frames_drawn += 1
         finally:
             window.projection = old_projection
             window.view = old_view
-            self.begin_frame()
+            self._finish_frame()
         return True

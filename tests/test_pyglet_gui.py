@@ -35,9 +35,17 @@ class PygletGUITests(unittest.TestCase):
 
     def tearDown(self):
         self.gui.renderer.begin_frame()
+        # Finish with an empty UI pass to restore Pyglet's projection/view and
+        # shader state before another fixture uses the shared GL context.
+        self.host.flip()
+        self.host.before_flip = None
         self.host.keys_down.clear()
         self.host.mouse_buttons = (False, False, False)
         self.host.mbclicked = None
+        # Do not retain each test's scene/font/shape graph through bound host
+        # callbacks and unittest instances for the rest of the rendering suite.
+        self.scene = None
+        self.gui = None
 
     def _frame(self, style="original"):
         from OpenGL.GL import GL_COLOR_BUFFER_BIT, GL_DEPTH_BUFFER_BIT, glClear, glClearColor
@@ -177,6 +185,24 @@ class PygletGUITests(unittest.TestCase):
             self.host.event_handler = None
             self.host.on_key_release(key.ESCAPE, 0)
             self.host.closed = False
+
+    def test_08_drawable_cache_reuses_and_prunes(self):
+        renderer = self.gui.renderer
+        texture = self.gui.GUI_TEXTURES["black"]
+        image = renderer.image(texture, 1, 2)
+        label = renderer.text("HP", 3, 4)
+        self.assertEqual(len(renderer._cache), 3)  # image, label, and shadow
+        renderer.render()
+
+        self.assertIs(renderer.image(texture, 1, 2), image)
+        self.assertIs(renderer.text("HP", 3, 4), label)
+        renderer.render()
+        self.assertEqual(len(renderer._cache), 3)
+
+        # No new draw calls means every cached object is stale after this pass.
+        renderer.render()
+        self.assertEqual(renderer._cache, {})
+        self.assertEqual(renderer._drawables, [])
 
 
 if __name__ == "__main__":
