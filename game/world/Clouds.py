@@ -88,6 +88,17 @@ float hash12(vec2 p) {
     return fract((p3.x + p3.y) * p3.z);
 }
 
+float valueNoise2(vec2 p) {
+    vec2 cell = floor(p);
+    vec2 local = fract(p);
+    local = local * local * (3.0 - 2.0 * local);
+    return mix(
+        mix(hash12(cell), hash12(cell + vec2(1.0, 0.0)), local.x),
+        mix(hash12(cell + vec2(0.0, 1.0)), hash12(cell + vec2(1.0)), local.x),
+        local.y
+    );
+}
+
 vec3 hash33(vec3 p3) {
     p3 = fract(p3 * vec3(0.1031, 0.1030, 0.0973));
     p3 += dot(p3, p3.yxz + 33.33);
@@ -249,7 +260,27 @@ float cloudHeight(vec3 world) {
     return (world.y - localBase) / max(localTop - localBase, 1.0);
 }
 
+// LOW keeps the same volume and weather response without evaluating the
+// expensive 3D Perlin/Worley field for every ray-march sample.
+float lowCloudDensity(vec3 world) {
+    float height = (world.y - cloudBase) / max(cloudTop - cloudBase, 1.0);
+    if (height <= 0.0 || height >= 1.0) {
+        return 0.0;
+    }
+    float heightGradient = smoothstep(0.0, 0.08, height)
+                         * (1.0 - smoothstep(0.90, 1.0, height));
+    vec2 samplePosition = (world.xz + windOffset) * 0.018;
+    float shape = valueNoise2(samplePosition) * 0.72;
+    shape += valueNoise2(samplePosition * 2.07 + vec2(17.3, 9.2)) * 0.28;
+    float threshold = 0.60 - coverage * 0.30 - weatherStrength * 0.12;
+    float density = smoothstep(threshold, threshold + 0.25, shape) * 1.8;
+    return clamp(density * heightGradient, 0.0, 1.0);
+}
+
 float cloudDensity(vec3 world) {
+    if (qualityLevel == 0) {
+        return lowCloudDensity(world);
+    }
     float height = cloudHeight(world);
     if (height <= 0.0 || height >= 1.0) {
         return 0.0;
@@ -376,7 +407,7 @@ void main() {
         maxSteps = 64;
         emptyMultiplier = 2.0;
     } else {                         // LOW
-        maxSteps = 48;
+        maxSteps = 32;
         emptyMultiplier = 2.5;
     }
 
@@ -404,15 +435,22 @@ void main() {
             float extinction = density * stepSize * extinctionCoefficient;
             float stepAlpha = 1.0 - exp(-extinction);
 
-            // Secondary light march with exponentially growing samples.
-            float lightDensity = 0.0;
-            float lightDistance = 1.5;
-            for (int j = 0; j < 5; ++j) {
-                lightDensity += cloudDensityLight(
-                    position + sunDirection * lightDistance) * lightDistance;
-                lightDistance *= 1.9;
+            // LOW uses an analytic local estimate. Five additional 3D density
+            // samples per occupied step made LOW nearly as costly as ULTRA.
+            float lightTransmittance;
+            if (qualityLevel == 0) {
+                lightTransmittance = exp(-density * 0.65);
+            } else {
+                // Secondary light march with exponentially growing samples.
+                float lightDensity = 0.0;
+                float lightDistance = 1.5;
+                for (int j = 0; j < 5; ++j) {
+                    lightDensity += cloudDensityLight(
+                        position + sunDirection * lightDistance) * lightDistance;
+                    lightDistance *= 1.9;
+                }
+                lightTransmittance = exp(-lightDensity * 0.12);
             }
-            float lightTransmittance = exp(-lightDensity * 0.12);
 
             // Dual-lobe Henyey-Greenstein phase.
             float cosTheta = dot(rayDir, sunDirection);
@@ -519,8 +557,8 @@ class Clouds:
         self.volume_uniforms = {}
 
     def _resolve_quality(self):
-        quality = str(getattr(settings, "CLOUD_QUALITY", "ULTRA")).upper()
-        return self.QUALITY_LEVELS.get(quality, 3)
+        quality = str(getattr(settings, "CLOUD_QUALITY", "LOW")).upper()
+        return self.QUALITY_LEVELS.get(quality, 0)
 
     @property
     def shadow_offset(self):
