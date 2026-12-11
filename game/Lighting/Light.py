@@ -475,7 +475,16 @@ class Light:
         self.sky_brightness = max(0.06, min(1.0, float(brightness)))
 
     def set_enabled(self, enabled):
+        previous = self.enabled
         self.enabled = bool(enabled)
+        if previous != self.enabled:
+            # Pyglet batches must be rebuilt after switching between the legacy
+            # fixed-function path and the lighting shader; cached GUI geometry
+            # otherwise retains state from the previous pipeline mode.
+            gui = getattr(self.gl, "gui", None)
+            renderer = getattr(gui, "renderer", None)
+            if renderer is not None and hasattr(renderer, "reset_batch"):
+                renderer.reset_batch()
         if not self.enabled:
             glUseProgram(0)
         elif self.shader is None:
