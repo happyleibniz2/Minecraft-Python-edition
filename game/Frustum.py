@@ -93,3 +93,9 @@ class Frustum:
                      + z * planes[None, :, 2]
                      + planes[None, :, 3])
         return np.all(distances >= -self.CULLING_MARGIN, axis=1)
+
+    def sections_in_frustum(self, centers, size):
+        """All section boxes have the same maximum extent along each plane."""
+        normals = self.planes[:, :3]
+        extent = np.abs(normals) @ (np.asarray(size, dtype=np.float32) * 0.5)
+        return np.all(centers @ normals.T + self.planes[:, 3] + extent >= -self.CULLING_MARGIN, axis=1)

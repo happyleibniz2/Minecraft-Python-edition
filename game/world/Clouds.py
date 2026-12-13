@@ -387,7 +387,9 @@ void main() {
     float tNear = max(max(tMin.x, tMin.y), max(tMin.z, 0.0));
     float tFar = min(min(tMax.x, tMax.y), min(tMax.z, drawDistance));
 
-    if (tFar <= tNear) {
+    // At the draw limit distanceFade below is exactly zero. In a horizontal
+    // gameplay view these rays otherwise march the whole slab for no pixels.
+    if (tFar <= tNear || tFar >= drawDistance) {
         fragColor = vec4(0.0);
         return;
     }

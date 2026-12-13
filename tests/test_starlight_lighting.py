@@ -93,6 +93,32 @@ class StarlightLightingTests(unittest.TestCase):
         self.assertEqual(engine.sample((0, 0, 0))[0], 15.0)
         self.assertGreaterEqual(engine.submitted, 1)
 
+    def test_new_and_resnapshotted_neighbors_receive_existing_face_light(self):
+        # A terrain stream can publish the receiving section several frames
+        # after its source finished. Cover all three axes and both signs.
+        for axis in range(3):
+            for sign in (-1, 1):
+                with self.subTest(axis=axis, sign=sign):
+                    engine = self.make_engine()
+                    source = [3, 5, 7]
+                    source[axis] = 15 if sign == 1 else 0
+                    target = source.copy()
+                    target[axis] += sign
+                    neighbor = [0, 0, 0]
+                    neighbor[axis] = sign
+                    empty = np.zeros(SECTION_CELLS, dtype=bool)
+                    emission = np.zeros(SECTION_CELLS, dtype=np.uint8)
+                    emission[flat_index(*source)] = 12
+                    engine.submit_section((0, 0, 0), empty, emission)
+                    self.assertTrue(engine.flush())
+                    for revision in (1, 2):
+                        engine.submit_section(tuple(neighbor), empty, revision=revision)
+                        self.assertTrue(engine.flush())
+                        self.assertEqual(engine.sample(target)[1], 11)
+                    engine.submit_section((0, 0, 0), empty, revision=3)
+                    self.assertTrue(engine.flush())
+                    self.assertEqual(engine.sample(target)[1], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

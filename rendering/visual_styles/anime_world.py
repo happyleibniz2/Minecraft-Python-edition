@@ -5,7 +5,6 @@ import logging
 import weakref
 from pathlib import Path
 
-import numpy as np
 import pyglet
 
 pyglet.options["shadow_window"] = False
@@ -13,8 +12,7 @@ pyglet.options["shadow_window"] = False
 from pyglet.gl import *
 
 import settings
-from game.blocks.MeshCompiler import CompiledMesh, CompiledRange
-from game.graphics import DisposableBatch
+from game.graphics import InterleavedVertexRange, draw_runs, submit_run
 from rendering.visual_styles.gl_utils import (
     bind_group_texture,
     load_program,
@@ -134,10 +132,6 @@ class AnimeWorldRenderer:
         self._geometry = {}
         self._geometry_prune_countdown = 0
         self.merge_visible_meshes = True
-        self._merge_candidate = None
-        self._merge_stable_frames = 0
-        self._merged_signature = None
-        self._merged_batches = {}
         self._water_chunks = ()
         self._materials = {}
         self._debug = False
@@ -254,7 +248,10 @@ class AnimeWorldRenderer:
         self._uniform1f("u_alpha_scale", alpha_scale)
         bound_group = object()
         active_geometry = None
-        for mode, group, vertex_list in entries:
+        combine = self.merge_visible_meshes and all(isinstance(e[2], InterleavedVertexRange) for e in entries)
+        runs = draw_runs(entries) if combine else ((entry,) for entry in entries)
+        for run in runs:
+            mode, group, vertex_list = run[0]
             if group is not bound_group:
                 if not bind_group_texture(group):
                     continue
@@ -266,133 +263,34 @@ class AnimeWorldRenderer:
             if geometry is not active_geometry:
                 geometry.bind()
                 active_geometry = geometry
-            geometry.draw(mode, vertex_list)
-            self._check_gl("quad range draw")
-
-    def _draw_batch(self, batch, cutoff, alpha_scale=1.0, group_textures=False):
-        self._draw_entries(
-            batch._entries, cutoff, alpha_scale, group_textures=group_textures,
-        )
-
-    @staticmethod
-    def _mesh_signature(visible):
-        # A dirty chunk still draws its last *committed* batches while the new
-        # mesh is built. Its edit revision doesn't change again at the swap.
-        return tuple(
-            (chunk.batch, chunk.cutout_batch, chunk.overlay_batch) for chunk in visible
-        )
-
-    @staticmethod
-    def _merge_pass(visible, batch_name):
-        """Concatenate one visible pass into texture-grouped quad ranges."""
-        entries = [
-            entry for chunk in visible
-            for entry in getattr(chunk, batch_name)._entries
-        ]
-        entries.sort(key=lambda entry: id(entry[1]))
-        total = sum(entry[2].count for entry in entries)
-        vertices = np.empty((total, 12), dtype=np.float32)
-        ranges = []
-        first = 0
-        for mode, group, vertex_list in entries:
-            owner = getattr(vertex_list, "owner", None)
-            source = getattr(owner, "vertices", None)
-            if source is None:
-                return None
-            count = int(vertex_list.count)
-            end = first + count
-            vertices[first:end] = source[
-                vertex_list.first:vertex_list.first + count
-            ]
-            if ranges and ranges[-1].group is group and ranges[-1].mode == mode:
-                previous = ranges[-1]
-                ranges[-1] = CompiledRange(
-                    mode, group, previous.first, previous.count + count,
-                )
+            if len(run) == 1:
+                geometry.draw(mode, vertex_list)
             else:
-                ranges.append(CompiledRange(mode, group, first, count))
-            first = end
-        batch = DisposableBatch()
-        if total:
-            batch.add_compiled(CompiledMesh(vertices, tuple(ranges)))
-        return batch
-
-    def _update_merged_passes(self, visible, signature):
-        if not self.merge_visible_meshes or signature == self._merged_signature:
-            return
-        if signature == self._merge_candidate:
-            self._merge_stable_frames += 1
-        else:
-            self._merge_candidate = signature
-            self._merge_stable_frames = 1
-        if self._merge_stable_frames < 2:
-            return
-
-        # Build first, then release the previous arena. Changing cameras or
-        # dirty meshes simply use the ordinary path until the set stabilizes.
-        merged = {
-            name: (signature, self._merge_pass(visible, name))
-            for name in ("batch", "cutout_batch")
-        }
-        overlay_groups = {
-            id(entry[1]) for chunk in visible
-            for entry in chunk.overlay_batch._entries
-        }
-        # Reordering different translucent textures could change blending, but
-        # the normal grass overlay has one texture and can be merged exactly.
-        merged["overlay_batch"] = (
-            signature,
-            self._merge_pass(visible, "overlay_batch")
-            if len(overlay_groups) <= 1 else None,
-        )
-        previous = self._merged_batches
-        self._merged_batches = merged
-        self._merged_signature = signature
-        for _old_signature, batch in previous.values():
-            if batch is not None:
-                batch.dispose()
-
-    def _merged_entries(self, batch_name, signature):
-        if not self.merge_visible_meshes:
-            return None
-        record = self._merged_batches.get(batch_name)
-        if record is None or record[0] != signature or record[1] is None:
-            return None
-        return record[1]._entries
+                submit_run(run)
+            self._check_gl("quad range draw")
 
     def render_chunks(self):
         self._prune_geometry()
         visible = self._visible_chunks()
-        signature = self._mesh_signature(visible)
-        self._update_merged_passes(visible, signature)
         self._begin_material_pass()
 
         glEnable(GL_DEPTH_TEST)
         glDepthMask(GL_TRUE)
         glDisable(GL_BLEND)
-        opaque = self._merged_entries("batch", signature)
         self._draw_entries(
-            opaque if opaque is not None else
             (entry for chunk in visible for entry in chunk.batch._entries),
-            0.01, group_textures=opaque is None,
+            0.01, group_textures=True,
         )
-        cutout = self._merged_entries("cutout_batch", signature)
         self._draw_entries(
-            cutout if cutout is not None else
             (entry for chunk in visible for entry in chunk.cutout_batch._entries),
-            0.5, group_textures=cutout is None,
+            0.5, group_textures=True,
         )
 
         glEnable(GL_BLEND)
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
         glEnable(GL_POLYGON_OFFSET_FILL)
         glPolygonOffset(-1.0, -1.0)
-        overlay = self._merged_entries("overlay_batch", signature)
-        if overlay is not None:
-            self._draw_entries(overlay, 0.1)
-        else:
-            for chunk in visible:
-                self._draw_batch(chunk.overlay_batch, 0.1)
+        self._draw_entries((entry for chunk in visible for entry in chunk.overlay_batch._entries), 0.1)
         glDisable(GL_POLYGON_OFFSET_FILL)
 
         # Water remains back-to-front and is submitted after the far-depth sky
@@ -475,11 +373,6 @@ class AnimeWorldRenderer:
         return True
 
     def close(self):
-        for _signature, batch in self._merged_batches.values():
-            if batch is not None:
-                batch.dispose()
-        self._merged_batches.clear()
-        self._merged_signature = None
         for _, geometry in self._geometry.values():
             geometry.close()
         self._geometry.clear()

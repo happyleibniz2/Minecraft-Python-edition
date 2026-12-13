@@ -5,6 +5,7 @@ import sys
 import time
 from collections import deque
 from concurrent.futures import ProcessPoolExecutor
+from itertools import islice
 
 import numpy as np
 
@@ -56,8 +57,8 @@ class worldGenerator:
         self.queued_chunks = set(q)
         self.generated_chunks = set()
         self.generating_chunks = set()
-        self.pending_columns = deque()
-        self._remaining_columns = {}
+        self._stream_origin = None
+        self._stream_future = None
         self._last_queue_center = None
 
         self.start = len(self.queue)
@@ -88,64 +89,89 @@ class worldGenerator:
             player.hp = 20
         self._queue_around(player.position)
 
-        # Initial loading uses the vectorised generator (and, when the entry
-        # point is multiprocessing-safe, a process pool).  Background loading
-        # keeps the incremental time-budgeted path below.
-        if self._executor is not None:
+        # Drain outstanding initial jobs before switching to sliced streaming.
+        if self._executor is not None and not self._parallel_complete:
             return self._gen_parallel(max_chunks_per_call, max_blocks_per_call)
-        if time_budget <= 0 and not self._parallel_failed and not self._parallel_complete:
+        if self._stream_origin is not None or time_budget > 0:
+            return self._stream_chunk(max_chunks_per_call, max_blocks_per_call, time_budget)
+        if not self._parallel_failed and not self._parallel_complete:
             self._ensure_executor()
             if self._executor is not None:
                 return self._gen_parallel(max_chunks_per_call, max_blocks_per_call)
-        if time_budget <= 0:
-            return self._gen_fast_sequential(max_chunks_per_call)
+        return self._gen_fast_sequential(max_chunks_per_call)
 
-        pending_limit = max_blocks_per_call * 4
-        chunks_started = 0
+    def _stream_chunk(self, chunk_budget, block_budget, time_budget):
+        """Poll one nearby terrain job without waiting; publish at most one block slice."""
+        deadline = time.perf_counter() + time_budget
         columns_generated = 0
-        column_budget = max(1, max_blocks_per_call // 64)
-        deadline = time.perf_counter() + time_budget if time_budget > 0 else None
-        while column_budget > 0 and len(self.loading) < pending_limit:
-            if not self.pending_columns:
-                if not self.queue or chunks_started >= max_chunks_per_call:
-                    break
-                if time_budget > 0:
-                    origin = self.queue[0]
-                    center_x = math.floor(player.position[0] / CHUNK_SIZE[0]) * CHUNK_SIZE[0]
-                    center_z = math.floor(player.position[2] / CHUNK_SIZE[2]) * CHUNK_SIZE[2]
-                    dx, dz = origin[0] - center_x, origin[1] - center_z
-                    if dx * dx + dz * dz > self.BACKGROUND_GENERATION_RADIUS ** 2:
-                        break
-                origin = self.queue.popleft()
-                self.queued_chunks.discard(origin)
-                self.generating_chunks.add(origin)
-                self._remaining_columns[origin] = CHUNK_SIZE[0] * CHUNK_SIZE[2]
-                for x in range(origin[0], origin[0] + CHUNK_SIZE[0]):
-                    for z in range(origin[1], origin[1] + CHUNK_SIZE[2]):
-                        self.pending_columns.append((x, z, origin))
-                chunks_started += 1
+        self.gl.cubes.flush_generated_lighting(max_sections=1)
+        if self._stream_origin is None and not self.loading:
+            if not self.queue or chunk_budget <= 0:
+                return 0, 0
+            origin = self.queue[0]
+            cx, cz = self._last_queue_center
+            if (origin[0] - cx) ** 2 + (origin[1] - cz) ** 2 > self.BACKGROUND_GENERATION_RADIUS ** 2:
+                return 0, 0
+            self.queue.popleft()
+            self.queued_chunks.discard(origin)
+            self.generating_chunks.add(origin)
+            self._stream_origin = origin
+            self._parallel_complete = True
+            self._ensure_executor(workers=1)
+            if self._executor is not None:
+                try:
+                    self._stream_future = self._executor.submit(gen_worker.worker_generate, origin)
+                except (OSError, RuntimeError) as error:
+                    self._stream_worker_failed(error)
 
-            x, z, origin = self.pending_columns.popleft()
-            self._generate_column(x, z)
-            columns_generated += 1
-            self._remaining_columns[origin] -= 1
-            if self._remaining_columns[origin] == 0:
-                del self._remaining_columns[origin]
-                self.generating_chunks.discard(origin)
-                self.generated_chunks.add(origin)
-            column_budget -= 1
-            if deadline is not None and time.perf_counter() >= deadline:
-                break
+        if not self.loading and self._stream_origin is not None:
+            future = self._stream_future
+            if future is not None and not future.done():
+                return 0, 0
+            payload = None
+            if future is not None:
+                try:
+                    payload = future.result()
+                except Exception as error:
+                    self._stream_worker_failed(error)
+                self._stream_future = None
+            if payload is None:
+                # Direct/embedded entry points cannot safely spawn a process.
+                self._configure_fastgen()
+                payload = gen_worker.generate_chunk(self._stream_origin)
+            origin, volume = payload
+            volume = volume.reshape(self.MAX_Y - self.MIN_Y + 1, CHUNK_SIZE[0], CHUNK_SIZE[2])
+            # Publish the surface first, so collision and top faces are available
+            # while the underground slices and their lighting catch up.
+            self.loading.extendleft(gen_worker.block_entries(origin, volume, gen_worker.BLOCK_NAMES, self.MIN_Y))
+            columns_generated = CHUNK_SIZE[0] * CHUNK_SIZE[2]
+            if self.loading and time_budget > 0 and time.perf_counter() >= deadline:
+                return columns_generated, 0
 
-        block_budget = max_blocks_per_call
-        pending_blocks = []
-        while self.loading and block_budget > 0:
-            p, t = self.loading.popleft()
-            if p not in self.gl.cubes.cubes:
-                pending_blocks.append((p, t))
-            block_budget -= 1
-        blocks_loaded = self.gl.cubes.add_generated_blocks(pending_blocks)
-        return columns_generated, blocks_loaded
+        return columns_generated, self._publish_blocks(block_budget)
+
+    def _stream_worker_failed(self, error):
+        print(f"Warning: terrain worker unavailable ({error}); using local generation")
+        self._parallel_failed = True
+        self._shutdown_executor()
+        self.generating_chunks.add(self._stream_origin)
+
+    def _publish_blocks(self, block_budget):
+        batch = list(islice(self.loading, max(0, block_budget)))
+        added = self.gl.cubes.add_generated_blocks(batch, defer_lighting=True)
+        for _ in batch:
+            self.loading.popleft()
+        if not self.loading and self._stream_origin is not None:
+            self.generated_chunks.add(self._stream_origin)
+            self.generating_chunks.discard(self._stream_origin)
+            self._stream_origin = None
+        return added
+
+    def finish_partial_chunk(self):
+        # Do not mark a partially published chunk complete in the save, or
+        # regenerate over player edits on reload. An unstarted job can be retried.
+        if self._stream_origin is not None and self.loading:
+            self._publish_blocks(len(self.loading))
 
     @property
     def generated_count(self):
@@ -168,7 +194,7 @@ class worldGenerator:
         )
         self._fast_configured = True
 
-    def _ensure_executor(self):
+    def _ensure_executor(self, workers=None):
         """Create a spawn-based worker pool when the entry point is safe.
 
         ``multiprocessing`` re-imports ``__main__`` on Windows.  The project's
@@ -185,7 +211,8 @@ class worldGenerator:
             return
         try:
             import multiprocessing
-            workers = max(1, min(6, os.cpu_count() or 1))
+            if workers is None:
+                workers = max(1, min(6, os.cpu_count() or 1))
             context = multiprocessing.get_context("spawn")
             self._executor = ProcessPoolExecutor(
                 max_workers=workers,
@@ -213,6 +240,9 @@ class worldGenerator:
             elif future.done():
                 self._collect_future(future)
         self._futures.clear()
+        if self._stream_future is not None:
+            self._stream_future.cancel()
+            self._stream_future = None
         self.generating_chunks.clear()
         try:
             self._executor.shutdown(wait=False, cancel_futures=cancel)

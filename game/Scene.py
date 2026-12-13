@@ -349,6 +349,7 @@ class Scene:
         self.cubes.process_block_updates()
         self.cubes.update_redstone(dt)
         self.cubes.update_fluids(dt)
+        self.light.update(dt)
         if not generated_world:
             self.cubes.rebuild_dirty_chunks(self.player.position)
         self.in_water = roundPos(self.player.position) in self.cubes.fluids
@@ -390,8 +391,6 @@ class Scene:
 
         if self.mod_loader is not None:
             self.mod_loader.post("client_tick", scene=self, dt=dt)
-
-        self.light.update(dt)
 
         blockByVec = self.cubes.hitTest(self.player.position, self.player.get_sight_vector())
         if blockByVec[0]:

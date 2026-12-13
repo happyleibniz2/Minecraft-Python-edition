@@ -1,4 +1,4 @@
-"""Ad-hoc FPS benchmark harness (not part of the test suite)."""
+"""FPS benchmarks: use --live for the visible launcher with terrain streaming."""
 import os
 import sys
 import time
@@ -7,14 +7,12 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT)
 os.chdir(ROOT)
 
-from tests.headless import create_host
-
-import settings
-
 PROFILE = os.environ.get("PROFILE") == "1"
 
 
 def main():
+    from tests.headless import create_host
+    import settings
     frames = int(sys.argv[1]) if len(sys.argv) > 1 else 120
     scale = float(sys.argv[2]) if len(sys.argv) > 2 else 1.0
     fullworld = os.environ.get("FULLWORLD") == "1"
@@ -132,5 +130,85 @@ def main():
     host.close()
 
 
+def live_gameplay():
+    """Measure actual pump-to-pump wall time, including loading work during play."""
+    import argparse
+    import math
+    import runpy
+    import shutil
+    import tempfile
+    from unittest.mock import patch
+
+    parser = argparse.ArgumentParser(description=live_gameplay.__doc__)
+    parser.add_argument('--live', action='store_true')
+    parser.add_argument('--world', default=os.path.join('saves', 'Current_world'))
+    parser.add_argument('--seconds', type=float, default=10, help='seconds of simulated movement')
+    parser.add_argument('--style', choices=('original', 'anime_illustration'))
+    args = parser.parse_args()
+    if not os.path.isfile(os.path.join(args.world, 'world.dat')):
+        parser.error('expected a saved world containing world.dat')
+    if not math.isfinite(args.seconds) or args.seconds <= 0:
+        parser.error('--seconds must be positive and finite')
+
+    import numpy as np
+    import pyglet
+    pyglet.options['debug_gl'] = False
+    pyglet.options['shadow_window'] = False
+    from pyglet.window import key
+    from game.host import PygletHost
+    import settings
+
+    pump = PygletHost.pump
+    started = False
+    last_frame = None
+    elapsed_simulation = 0.0
+    initial_chunks = initial_blocks = 0
+    samples = []
+
+    def drive(host):
+        nonlocal started, last_frame, elapsed_simulation, initial_chunks, initial_blocks
+        pump(host)
+        game = sys.modules['minecraft_main_program']
+        if not started:
+            game.start_new_game(game.world_library.entry(copy_path))
+            started = True
+        if host.closed or game.IN_MENU or game.PAUSE:
+            if last_frame is not None:
+                host.closed = True
+            return
+        scene = game.scene
+        now = time.perf_counter()
+        if last_frame is None:
+            initial_chunks = scene.worldGen.generated_count
+            initial_blocks = len(scene.cubes.cubes)
+            print(f'Live gameplay: {settings.VISUAL_STYLE}, {host.size}, {initial_blocks} blocks', flush=True)
+            scene.player.rotation[0] = -5  # look across the terrain, even if saved facing down
+        else:
+            samples.append(now - last_frame)
+            elapsed_simulation += game.dt
+        last_frame = now
+        if elapsed_simulation >= args.seconds:
+            ms = np.array(samples) * 1000
+            print(f'Live result: {len(ms)} frames, {1000/ms.mean():.1f} FPS, '
+                  f'p50={np.median(ms):.2f}ms p95={np.percentile(ms, 95):.2f}ms '
+                  f'max={ms.max():.2f}ms; streamed {scene.worldGen.generated_count-initial_chunks} '
+                  f'chunks, {len(scene.cubes.cubes)-initial_blocks} blocks', flush=True)
+            host.closed = True
+            return
+        host.keys_down.update((key.W, key.LCTRL))
+        scene.player.queue_look(40 * game.dt, 0)
+
+    with tempfile.TemporaryDirectory(prefix='minecraft-benchmark-') as directory:
+        copy_path = shutil.copytree(args.world, os.path.join(directory, 'world'))
+        with patch.object(PygletHost, 'pump', drive), \
+             patch.object(settings, 'OPTIONS_FILE', os.path.join(directory, 'options.json')), \
+             patch.object(settings, 'VISUAL_STYLE', args.style or settings.VISUAL_STYLE), \
+             patch.dict(os.environ, {'MINECRAFT_HEADLESS': '0'}):
+            runpy.run_path(os.path.join(ROOT, 'start.py'), run_name='__main__')
+
+
 if __name__ == "__main__":
-    main()
+    if '--live' in sys.argv:
+        live_gameplay()
+    else:
+        main()

@@ -365,7 +365,7 @@ class Light:
         self.voxel_lighting = VoxelLightingEngine(
             snapshot_provider=self._snapshot_light_section,
             asynchronous=True, workers=getattr(settings, "LIGHT_WORKERS", 1),
-            on_commit=self._light_section_committed,
+            on_commit=self._light_section_committed, notify_unchanged=False,
         )
 
     def invalidate_block(self, position):
@@ -388,7 +388,8 @@ class Light:
             for y in range(0, size, sy):
                 for z in range(0, size, sz):
                     for x in range(0, size, sx):
-                        chunk = cubes.render_chunks.get(((x0+x)//sx, (y0+y)//sy, (z0+z)//sz))
+                        chunk_key = (x0 + x) // sx, (y0 + y) // sy, (z0 + z) // sz
+                        chunk = cubes.render_chunks.get(chunk_key)
                         if chunk is not None:
                             opacity[y:y+sy, z:z+sz, x:x+sx] = chunk.opaque
                             emission[y:y+sy, z:z+sz, x:x+sx] = chunk.emission
@@ -620,18 +621,51 @@ class Light:
         """UV plus independent propagated block/sky channels in Z/W."""
         uv = ((0, 0), (1, 0), (1, 1), (0, 1))
         coords = []
-        if not self.voxel_lighting.committed and not self.lightSources:
-            # Keep the initial mesh fast path, but derive each vertex's sky
-            # channel from its column instead of assuming every cave is lit.
+        if not self.lightSources:
             for index, (u, v) in enumerate(uv):
                 vertex = face_vertices[index * 3:index * 3 + 3]
-                coords.extend((u, v, 0.0, self._default_sky_light(vertex)))
+                sky, block = self.voxel_lighting.sample(vertex, self._default_sky_light(vertex) * 15)
+                coords.extend((u, v, block / 15.0, sky / 15.0))
             return 't4f', tuple(coords)
         for index, (u, v) in enumerate(uv):
             vertex = face_vertices[index * 3:index * 3 + 3]
             coords.extend((u, v, self.get_vertex_light(vertex),
                            self.get_sky_light(vertex)))
         return 't4f', tuple(coords)
+
+    def bake_chunk_lighting(self, vertices):
+        """Fill the block/sky attributes of a compiled terrain pass in bulk.
+
+        A render section and its corners span at most eight light sections.
+        Read each committed array once, rather than doing two dictionary
+        lookups for each corner of each face while a chunk streams in.
+        """
+        x, y, z = np.floor(vertices[:, :3] + 0.5).astype(np.int64).T
+        size = SECTION_SIZE
+        cx, cy, cz = x // size, y // size, z // size
+        indices = x % size + size * (z % size + size * (y % size))
+        heights = None
+        sections_x = range(cx.min(), cx.max() + 1)
+        sections_y = range(cy.min(), cy.max() + 1)
+        sections_z = range(cz.min(), cz.max() + 1)
+        for ix in sections_x:
+            for iy in sections_y:
+                for iz in sections_z:
+                    mask = (cx == ix) & (cy == iy) & (cz == iz)
+                    section = self.voxel_lighting.committed.get((ix, iy, iz))
+                    if section is None:
+                        if heights is None:
+                            x0, x1 = x.min(), x.max() + 1
+                            z0, z1 = z.min(), z.max() + 1
+                            columns = self.gl.cubes.sky_heights
+                            heights = np.array([[columns.get((xx, zz), np.inf)
+                                                 for xx in range(x0, x1)] for zz in range(z0, z1)])
+                        vertices[mask, 9] = 0
+                        vertices[mask, 10] = vertices[mask, 1] > heights[z[mask] - z0, x[mask] - x0]
+                    else:
+                        cells = indices[mask]
+                        vertices[mask, 9] = section.block[cells] / 15.0
+                        vertices[mask, 10] = section.sky[cells] / 15.0
 
     def sway_attribute(self, face_vertices, cube):
         """Per-vertex wind weight for leaves/grass, using a generic attribute."""

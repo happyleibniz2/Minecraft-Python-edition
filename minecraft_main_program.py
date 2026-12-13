@@ -646,8 +646,7 @@ def gen_world(mc):
     scene.light.update(dt)
     generated_enough = scene.worldGen.generated_count > chunk_cnt
     pending_blocks_ready = (
-        not scene.worldGen.loading and not scene.worldGen.pending_columns
-        and not scene.worldGen.generating_chunks
+        not scene.worldGen.loading and not scene.worldGen.generating_chunks
     )
     lighting = scene.light.voxel_lighting
     lighting_ready = not (lighting.pending or lighting.scheduled or lighting.completed)
@@ -680,6 +679,11 @@ def gen_world(mc):
         )
     initial_meshes_ready = all(not chunk.dirty for chunk in initial_chunks)
     if loading_data_ready and initial_meshes_ready:
+        # Spawn the streaming worker and collect the restored terrain graph
+        # before the first interactive frame. quit_to_menu unfreezes on reset.
+        scene.worldGen.genChunk(player, max_chunks_per_call=1, max_blocks_per_call=0)
+        gc_controller.collect_loading(2, force=True)
+        gc.freeze()
         scene.genTime = 2
         IN_MENU = False
         PAUSE = False

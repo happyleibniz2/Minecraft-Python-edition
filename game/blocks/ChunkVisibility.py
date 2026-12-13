@@ -25,6 +25,7 @@ class VisibilityNode:
     revision: int = -1
     dirty: bool = True
     portals: dict = None
+    neighbors: tuple = ()
 
     def __post_init__(self):
         if self.portals is None:
@@ -80,52 +81,60 @@ class ChunkVisibilityGraph:
                 for y in range(y0, y0 + sy):
                     yield x, y, z
 
-    def sync(self, chunks, size):
-        chunks = {self.key_for_chunk(chunk): chunk for chunk in chunks}
-        stale = set(self.nodes) - set(chunks)
+    def sync(self, chunks, size, changed=None):
+        # Standalone callers provide an iterable. The live handler already
+        # tracks transitions and can provide its dictionary and just those keys.
+        if changed is None:
+            chunks = {self.key_for_chunk(chunk): chunk for chunk in chunks}
+            keys = self.nodes.keys() | chunks.keys()
+        else:
+            keys = changed
         invalidated = set()
-
-        def invalidate_with_neighbors(key):
+        connectivity_changed = False
+        for key in keys:
+            chunk = chunks.get(key)
+            if chunk is None:
+                self.nodes.pop(key, None)
+                connectivity_changed = True
+            else:
+                revision = int(getattr(chunk, 'revision', 0))
+                dirty = bool(getattr(chunk, 'dirty', True))
+                node = self.nodes.get(key)
+                if node is None:
+                    node = self.nodes[key] = VisibilityNode()
+                    connectivity_changed = True
+                elif node.dirty == dirty and (dirty or node.revision == revision):
+                    continue
+                node.dirty, node.revision = dirty, revision
             invalidated.add(key)
-            for direction in DIRECTIONS:
-                invalidated.add(tuple(key[index] + direction[index] for index in range(3)))
-
-        for key in stale:
-            self.nodes.pop(key, None)
-            invalidate_with_neighbors(key)
-        for key, chunk in chunks.items():
+            x, y, z = key
+            invalidated.update((x + dx, y + dy, z + dz) for dx, dy, dz in DIRECTIONS)
+        for key in invalidated:
             node = self.nodes.get(key)
-            revision = int(getattr(chunk, "revision", 0))
-            dirty = bool(getattr(chunk, "dirty", True))
-            if node is None:
-                node = self.nodes[key] = VisibilityNode()
-            if node.revision != revision or node.dirty != dirty:
-                node.revision = revision
-                node.dirty = dirty
-                invalidate_with_neighbors(key)
-        if invalidated or stale:
-            self.revision += 1
-            for key in invalidated & set(chunks):
-                # Both sides of an edited boundary must be recomputed.  Clear
-                # old portals first so an open face that becomes solid cannot
-                # leave a stale connection through the world.
-                self.nodes[key].portals = {}
+            if node is not None:
+                old = node.portals
+                node.portals = {}
                 self._build_portals(key, chunks, size)
+                connectivity_changed |= old != node.portals
+        if connectivity_changed or (changed is None and invalidated):
+            self.revision += 1
         return self
 
     def _build_portals(self, key, chunks, size):
         node = self.nodes[key]
         chunk = chunks[key]
+        neighbors = []
         for direction in DIRECTIONS:
-            neighbor_key = tuple(key[index] + direction[index] for index in range(3))
+            dx, dy, dz = direction
+            neighbor_key = key[0] + dx, key[1] + dy, key[2] + dz
             neighbor = chunks.get(neighbor_key)
             if neighbor is None:
                 continue
+            neighbors.append(neighbor_key)
             if node.dirty or getattr(neighbor, "dirty", True):
                 node.portals[direction] = neighbor_key
                 continue
             if hasattr(chunk, 'opaque') and hasattr(neighbor, 'opaque'):
-                dx, dy, dz = direction
                 closed = chunk.opaque[_FACE[direction]] | neighbor.opaque[_FACE[-dx, -dy, -dz]]
                 if not closed.all():
                     node.portals[direction] = neighbor_key
@@ -136,6 +145,7 @@ class ChunkVisibilityGraph:
                         and self._open(neighbor.cubes.get(adjacent))):
                     node.portals[direction] = neighbor_key
                     break
+        node.neighbors = tuple(neighbors)
         self.portal_builds += 1
 
     @staticmethod
@@ -146,7 +156,7 @@ class ChunkVisibilityGraph:
             for index in range(3)
         )
 
-    def visible_keys(self, camera_position, candidates, chunks, size, revision=None):
+    def visible_keys(self, camera_position, candidates, chunks, size, revision=None, changed=None):
         """Return a conservative visible key set, or ``None`` to fail visible.
 
         ``revision`` is the owning CubeHandler's mesh revision. Supplying it
@@ -154,17 +164,9 @@ class ChunkVisibilityGraph:
         itself is cached by camera section and graph revision; camera rotation
         only changes the candidate filter, not portal connectivity.
         """
-        if revision is None:
-            previous_graph_revision = self.revision
-            self.sync(chunks, size)
-            if self.revision != previous_graph_revision:
-                self._bfs_cache_key = None
-                self._bfs_cache_visible = None
-        elif revision != self._source_revision:
-            self.sync(chunks, size)
+        if revision is None or revision != self._source_revision:
+            self.sync(chunks, size, changed)
             self._source_revision = revision
-            self._bfs_cache_key = None
-            self._bfs_cache_visible = None
         self.queries += 1
         start = self.camera_key(camera_position, size)
         if start not in self.nodes:
@@ -178,13 +180,10 @@ class ChunkVisibilityGraph:
             while queue:
                 key = queue.popleft()
                 node = self.nodes[key]
-                for direction in DIRECTIONS:
-                    neighbor = tuple(key[index] + direction[index] for index in range(3))
-                    if neighbor not in self.nodes:
-                        continue
-                    # The first solid surface is visible even through a closed portal.
-                    visible.add(neighbor)
-                    if node.portals.get(direction) == neighbor and neighbor not in queued:
+                # Include the first solid surface behind each closed portal.
+                visible.update(node.neighbors)
+                for neighbor in node.portals.values():
+                    if neighbor not in queued:
                         queued.add(neighbor)
                         queue.append(neighbor)
             self._bfs_cache_key = cache_key

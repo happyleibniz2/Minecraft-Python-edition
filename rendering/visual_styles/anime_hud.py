@@ -46,6 +46,7 @@ class AnimeHUD:
         self.textures = {}
         self.modal_image = None
         self._quads = []
+        self._uploaded_quads = []
         self._load_textures()
         self.modal_image = self.textures.get("inventory")
         previous_vao = GLint()
@@ -247,7 +248,9 @@ class AnimeHUD:
             )
             glUniform1i(self._uniform_locations["u_texture"], 0)
             glBindVertexArray(self._vao)
-            self._upload_quads()
+            if self._quads != self._uploaded_quads:
+                self._upload_quads()
+                self._uploaded_quads = self._quads.copy()
             self._draw_consecutive_ranges()
         finally:
             glBindVertexArray(0)
@@ -262,6 +265,7 @@ class AnimeHUD:
 
     def close(self):
         self._quads.clear()
+        self._uploaded_quads.clear()
         if self._vbo.value:
             glDeleteBuffers(1, (GLuint * 1)(self._vbo.value))
         if self._vao.value:

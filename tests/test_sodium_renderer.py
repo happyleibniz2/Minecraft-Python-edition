@@ -13,6 +13,7 @@ configure_pyglet(pyglet)
 from game.blocks.ChunkVisibility import ChunkVisibilityGraph
 from game.blocks.Cube import Cube
 from game.blocks.MeshCompiler import compile_chunk_builders
+from game.blocks.RenderChunk import RenderChunk
 from game.Frustum import Frustum
 from game.graphics import InterleavedVertexList, draw_batches_by_texture
 
@@ -110,6 +111,43 @@ class SodiumRendererTests(unittest.TestCase):
         self.assertEqual(planes.shape, (6, 4))
         self.assertTrue(frustum.cube_in_frustum(-0.5, -0.5, -0.5, 0.5, 0.5, 0.5))
         self.assertFalse(frustum.cube_in_frustum(2, -0.5, -0.5, 3, 0.5, 0.5))
+
+    def test_streamed_mesh_face_mask_tracks_all_six_section_boundaries(self):
+        handler = SimpleNamespace(render_chunks={}, mesh_buffers=None)
+        scene = SimpleNamespace(cubes=handler)
+        center = RenderChunk(-1, -1, -1, (1, 1, 1), scene)
+        p = (-1, -1, -1)
+        center.set_cube(p, Cube('stone', p, (), 'solid'), mark=False)
+        handler.render_chunks[p] = center
+        for dx, dy, dz, _ in center.FACE_DIRECTIONS:
+            q = (p[0] + dx, p[1] + dy, p[2] + dz)
+            neighbor = RenderChunk(*q, (1, 1, 1), scene)
+            neighbor.set_cube(q, Cube('stone', q, (), 'solid'), mark=False)
+            handler.render_chunks[q] = neighbor
+        center._start_rebuild()
+        self.assertEqual(center._rebuild_items, [])
+        for dx, dy, dz, face in center.FACE_DIRECTIONS:
+            q = (p[0] + dx, p[1] + dy, p[2] + dz)
+            neighbor = handler.render_chunks[q]
+            neighbor.set_cube(q, Cube('glass', q, (), 'alpha'), mark=False)
+            center._start_rebuild()
+            self.assertEqual(center._rebuild_items, [(center.cubes[p], 1 << face)])
+            neighbor.set_cube(q, Cube('stone', q, (), 'solid'), mark=False)
+
+    def test_incremental_portals_reveal_dirty_section_then_close_on_commit(self):
+        size = (1, 1, 1)
+        chunks = {(x, 0, 0): SimpleNamespace(cx=x, cy=0, cz=0, dirty=False, revision=1,
+                                              opaque=np.zeros(size, dtype=bool)) for x in range(3)}
+        wall = chunks[1, 0, 0]
+        wall.opaque.fill(True)
+        graph = ChunkVisibilityGraph()
+        def visible(revision, changed):
+            return graph.visible_keys((0, 0, 0), chunks.values(), chunks, size, revision, changed)
+        self.assertNotIn((2, 0, 0), visible(1, set(chunks)))
+        wall.dirty = True
+        self.assertIn((2, 0, 0), visible(2, {(1, 0, 0)}))
+        wall.dirty = False
+        self.assertNotIn((2, 0, 0), visible(3, {(1, 0, 0)}))
 
     def test_visibility_graph_culls_behind_solid_section_and_invalidates(self):
         size = (2, 2, 2)

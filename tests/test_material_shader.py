@@ -95,6 +95,29 @@ class AnimeMaterialShaderTests(unittest.TestCase):
         )
         assert_no_gl_error("original regression after anime shader creation")
 
+    def test_releasing_a_section_keeps_other_ranges_on_the_page_live(self):
+        import numpy as np
+        from OpenGL.GL import GL_QUADS, glIsBuffer
+        from game.blocks.MeshCompiler import CompiledMesh, CompiledRange
+        from game.graphics import ChunkBufferPool, DisposableBatch
+
+        pool = ChunkBufferPool()
+        mesh = CompiledMesh(np.zeros((4, 12), dtype=np.float32), (CompiledRange(GL_QUADS, None, 0, 4),))
+        a, b = DisposableBatch(pool), DisposableBatch(pool)
+        try:
+            page = a.add_compiled(mesh)
+            self.assertIs(page, b.add_compiled(mesh))
+            self.assertNotEqual(a.vertex_lists[0].first, b.vertex_lists[0].first)
+            buffer_id = page.buffer_id
+            a.dispose()
+            self.assertTrue(glIsBuffer(buffer_id))
+            self.assertEqual(len(pool.pages), 1)
+        finally:
+            a.dispose()
+            b.dispose()
+        self.assertFalse(glIsBuffer(buffer_id))
+        self.assertEqual(pool.pages, [])
+
     def test_frame_time_acceptable(self):
         self.manager.set_active("anime_illustration", persist=False)
         draw_style_frame(self.scene, flip=True)  # warm up VAOs and FBO-free path

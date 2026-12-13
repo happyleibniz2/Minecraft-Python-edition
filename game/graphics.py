@@ -12,31 +12,42 @@ both the fixed-function pipeline and the compatibility shader.
 """
 
 import ctypes
+from itertools import groupby
 
 import numpy as np
+import pyglet
+pyglet.options['shadow_window'] = False
 from OpenGL.GL import (
     GL_ARRAY_BUFFER,
     GL_COLOR_ARRAY,
+    GL_DYNAMIC_DRAW,
     GL_FALSE,
     GL_FLOAT,
     GL_STATIC_DRAW,
     GL_TEXTURE_COORD_ARRAY,
     GL_VERTEX_ARRAY,
+    GL_VERTEX_ARRAY_BINDING,
     glBindBuffer,
+    glBindVertexArray,
     glBufferData,
     glBufferSubData,
     glColorPointer,
     glDeleteBuffers,
+    glDeleteVertexArrays,
     glDisableClientState,
     glDisableVertexAttribArray,
     glDrawArrays,
     glEnableClientState,
     glEnableVertexAttribArray,
     glGenBuffers,
+    glGenVertexArrays,
+    glGetIntegerv,
+    glIsVertexArray,
     glTexCoordPointer,
     glVertexAttribPointer,
     glVertexPointer,
 )
+from OpenGL.raw.GL.VERSION.GL_1_4 import glMultiDrawArrays
 
 
 def _float_data(values, expected):
@@ -193,6 +204,7 @@ class InterleavedVertexList:
             raise ValueError("interleaved mesh must have shape (vertices, 12)")
         self.count = int(self.vertices.shape[0])
         self.buffer_id = _upload(self.vertices) if self.count else 0
+        self._vaos = {}
 
     def view(self, first, count, sway_location=None):
         return InterleavedVertexRange(self, first, count, sway_location)
@@ -203,35 +215,60 @@ class InterleavedVertexList:
         count = self.count - first if count is None else int(count)
         if count <= 0:
             return
-        base = int(first) * self.STRIDE
-        enabled = []
+        if glBindVertexArray:
+            previous = glGetIntegerv(GL_VERTEX_ARRAY_BINDING)
+            try:
+                self.bind_layout(sway_location)
+                glDrawArrays(mode, first, count)
+            finally:
+                _restore_vertex_array(previous)
+            return
         try:
-            glBindBuffer(GL_ARRAY_BUFFER, self.buffer_id)
+            self._set_pointers(sway_location)
+            glDrawArrays(mode, first, count)
+        finally:
+            if sway_location is not None:
+                glDisableVertexAttribArray(sway_location)
+            for state in (GL_VERTEX_ARRAY, GL_COLOR_ARRAY, GL_TEXTURE_COORD_ARRAY):
+                glDisableClientState(state)
+
+    def bind_layout(self, sway_location):
+        """Bind immutable attribute pointers; caller restores its VAO."""
+        vao = self._vaos.get(sway_location)
+        if vao is None:
+            vao = int(glGenVertexArrays(1))
+            glBindVertexArray(vao)
+            try:
+                self._set_pointers(sway_location)
+            except Exception:
+                glDeleteVertexArrays(1, [vao])
+                raise
+            self._vaos[sway_location] = vao
+        else:
+            glBindVertexArray(vao)
+
+    def _set_pointers(self, sway_location):
+        glBindBuffer(GL_ARRAY_BUFFER, self.buffer_id)
+        try:
             glEnableClientState(GL_VERTEX_ARRAY)
             glEnableClientState(GL_COLOR_ARRAY)
             glEnableClientState(GL_TEXTURE_COORD_ARRAY)
-            enabled.extend((GL_VERTEX_ARRAY, GL_COLOR_ARRAY, GL_TEXTURE_COORD_ARRAY))
-            glVertexPointer(3, GL_FLOAT, self.STRIDE,
-                            ctypes.c_void_p(base + self.POSITION_OFFSET))
-            glColorPointer(4, GL_FLOAT, self.STRIDE,
-                           ctypes.c_void_p(base + self.COLOR_OFFSET))
-            glTexCoordPointer(4, GL_FLOAT, self.STRIDE,
-                              ctypes.c_void_p(base + self.TEXCOORD_OFFSET))
+            glVertexPointer(3, GL_FLOAT, self.STRIDE, ctypes.c_void_p(self.POSITION_OFFSET))
+            glColorPointer(4, GL_FLOAT, self.STRIDE, ctypes.c_void_p(self.COLOR_OFFSET))
+            glTexCoordPointer(4, GL_FLOAT, self.STRIDE, ctypes.c_void_p(self.TEXCOORD_OFFSET))
             if sway_location is not None:
                 glEnableVertexAttribArray(sway_location)
                 glVertexAttribPointer(
                     sway_location, 1, GL_FLOAT, GL_FALSE, self.STRIDE,
-                    ctypes.c_void_p(base + self.SWAY_OFFSET),
+                    ctypes.c_void_p(self.SWAY_OFFSET),
                 )
-            glDrawArrays(mode, 0, count)
         finally:
-            if sway_location is not None:
-                glDisableVertexAttribArray(sway_location)
-            for state in enabled:
-                glDisableClientState(state)
             glBindBuffer(GL_ARRAY_BUFFER, 0)
 
     def delete(self):
+        if self._vaos:
+            glDeleteVertexArrays(len(self._vaos), list(self._vaos.values()))
+            self._vaos.clear()
         if self.buffer_id:
             try:
                 glDeleteBuffers(1, [self.buffer_id])
@@ -279,6 +316,89 @@ class InterleavedVertexRange:
         self.count = 0
 
 
+class _ChunkBufferPage(InterleavedVertexList):
+    """One fixed-size GPU buffer shared by independently rebuilt sections."""
+
+    def __init__(self, capacity):
+        from pyglet.graphics.allocation import Allocator
+        self.allocator = Allocator(capacity)
+        self.count = capacity
+        self.vertices = None
+        self._vaos = {}
+        self.buffer_id = int(glGenBuffers(1))
+        glBindBuffer(GL_ARRAY_BUFFER, self.buffer_id)
+        try:
+            glBufferData(GL_ARRAY_BUFFER, capacity * self.STRIDE, None, GL_DYNAMIC_DRAW)
+        except Exception:
+            self.delete()
+            raise
+        finally:
+            glBindBuffer(GL_ARRAY_BUFFER, 0)
+
+
+class ChunkBufferPool:
+    """Publish a new range before releasing a section's last valid range."""
+
+    def __init__(self):
+        self.pages = []
+
+    def upload(self, vertices):
+        from pyglet.graphics.allocation import AllocatorMemoryException
+        count = len(vertices)
+        for page in self.pages:
+            try:
+                first = page.allocator.alloc(count)
+                break
+            except AllocatorMemoryException:
+                continue
+        else:
+            page = _ChunkBufferPage(max(131072, count))
+            self.pages.append(page)
+            first = page.allocator.alloc(count)
+        glBindBuffer(GL_ARRAY_BUFFER, page.buffer_id)
+        try:
+            glBufferSubData(GL_ARRAY_BUFFER, first * page.STRIDE, vertices.nbytes, vertices)
+        except Exception:
+            self.release(page, first, count)
+            raise
+        finally:
+            glBindBuffer(GL_ARRAY_BUFFER, 0)
+        return page, first
+
+    def release(self, page, first, count):
+        page.allocator.dealloc(first, count)
+        if not page.allocator.starts:
+            self.pages.remove(page)
+            page.delete()
+
+
+def _range_state(entry):
+    mode, group, view = entry
+    return mode, id(group), view.owner, view.sway_location
+
+
+def draw_runs(entries):
+    """Keep draw order; only adjacent ranges with identical GL state combine."""
+    for _, run in groupby(entries, key=_range_state):
+        yield list(run)
+
+
+def submit_run(run):
+    mode, _, view = run[0]
+    if len(run) == 1:
+        glDrawArrays(mode, view.first, view.count)
+    else:
+        firsts = (ctypes.c_int * len(run))(*(entry[2].first for entry in run))
+        counts = (ctypes.c_int * len(run))(*(entry[2].count for entry in run))
+        glMultiDrawArrays(mode, firsts, counts, len(run))
+
+
+def _restore_vertex_array(previous):
+    # Pyglet can finalize a retired UI batch's VAO while Python is assembling
+    # draw ranges (e.g. on a shader toggle). A deleted name cannot be rebound.
+    glBindVertexArray(previous if previous and glIsVertexArray(previous) else 0)
+
+
 def draw_vertices(mode, vertices, components=3):
     count = len(vertices) // components
     vertex_list = FixedFunctionVertexList(count, (f"v{components}f", vertices))
@@ -293,10 +413,12 @@ def draw_vertices(mode, vertices, components=3):
 class DisposableBatch:
     """Small fixed-function batch retaining the world's existing API."""
 
-    def __init__(self):
+    def __init__(self, pool=None):
         self.vertex_lists = []
         self._entries = []
         self._owners = []
+        self._pool = pool
+        self._regions = []
 
     def add(self, count, mode, group, *attributes):
         vertex_list = FixedFunctionVertexList(count, *attributes)
@@ -306,11 +428,16 @@ class DisposableBatch:
 
     def add_compiled(self, mesh):
         """Add one compiled pass; texture ranges share exactly one VBO."""
-        owner = InterleavedVertexList(mesh.vertices)
-        self._owners.append(owner)
+        if self._pool is None:
+            owner = InterleavedVertexList(mesh.vertices)
+            self._owners.append(owner)
+            first = 0
+        else:
+            owner, first = self._pool.upload(mesh.vertices)
+            self._regions.append((owner, first, mesh.vertex_count))
         for draw_range in mesh.ranges:
             vertex_list = owner.view(
-                draw_range.first, draw_range.count, draw_range.sway_location,
+                first + draw_range.first, draw_range.count, draw_range.sway_location,
             )
             self.vertex_lists.append(vertex_list)
             self._entries.append((draw_range.mode, draw_range.group, vertex_list))
@@ -338,36 +465,59 @@ class DisposableBatch:
             vertex_list.delete()
         for owner in owners:
             owner.delete()
+        for region in self._regions:
+            self._pool.release(*region)
+        self._regions.clear()
 
     def dispose(self):
         self.reset()
 
 
-def draw_batches_by_texture(batches):
+def draw_batches_by_texture(batches, sort_textures=True):
     """Draw many chunk batches with one texture state change per group.
 
     Stable sorting retains front-to-back chunk order inside each texture. Water
-    deliberately does not use this helper because it needs global back-to-front
-    chunk ordering instead.
+    disables sorting to retain its global back-to-front order.
     """
     entries = [entry for batch in batches for entry in batch._entries]
-    entries.sort(key=lambda entry: id(entry[1]))
+    if not entries:
+        return 0
+    if sort_textures:
+        entries.sort(key=lambda entry: id(entry[1]))
+    # Compiled chunk passes contain only texture groups and immutable ranges.
+    # Save the incoming VAO once for the pass, rather than once per texture
+    # range. Mixed/custom batches retain their usual vertex list semantics.
+    compiled = all(isinstance(entry[2], InterleavedVertexRange) for entry in entries) and bool(glBindVertexArray)
+    previous = glGetIntegerv(GL_VERTEX_ARRAY_BINDING) if compiled else None
+    try:
+        return _draw_texture_ranges(entries, compiled)
+    finally:
+        if compiled:
+            _restore_vertex_array(previous)
+
+
+def _draw_texture_ranges(entries, compiled):
     from OpenGL.GL import glEnable
-    index = 0
     draw_calls = 0
-    while index < len(entries):
-        group = entries[index][1]
+    for _, group_entries in groupby(entries, key=lambda entry: id(entry[1])):
+        group_entries = list(group_entries)
+        group = group_entries[0][1]
         if group is not None:
             group.set_state()
             texture = getattr(group, "texture", None)
             if texture is not None:
                 glEnable(texture.target)
         try:
-            while index < len(entries) and entries[index][1] is group:
-                mode, _group, vertex_list = entries[index]
-                vertex_list.draw(mode)
-                draw_calls += 1
-                index += 1
+            if compiled:
+                for run in draw_runs(group_entries):
+                    view = run[0][2]
+                    view.owner.bind_layout(view.sway_location)
+                    submit_run(run)
+                    draw_calls += 1
+            else:
+                for mode, _, vertex_list in group_entries:
+                    vertex_list.draw(mode)
+                    draw_calls += 1
         finally:
             if group is not None:
                 group.unset_state()
