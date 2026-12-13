@@ -1116,6 +1116,8 @@ class CubeHandler:
             if keys is not None:
                 visible = [chunk for chunk in visible
                            if (chunk.cx, chunk.cy, chunk.cz) in keys]
+        self._visible_selection_key = selection_key
+        self._visible_selection = list(visible)
         return visible
 
     @staticmethod

@@ -1186,6 +1186,7 @@ gc.freeze()
 
 # Delta time variables
 last_time = time.time()
+last_caption_update = 0.0
 first_frame_logged = False
 
 
@@ -1333,7 +1334,9 @@ while not host.closed:
         dt = 0.05
 
     pyglet.options['debug_gl'] = False
-    host.set_caption(f"Minecraft {MC_VERSION} {clock.get_fps()}")
+    if current_time - last_caption_update >= 0.25:
+        host.set_caption(f"Minecraft {MC_VERSION} {clock.get_fps()}")
+        last_caption_update = current_time
     handler.begin_frame(dt)
     host.pump()
     if host.closed:
