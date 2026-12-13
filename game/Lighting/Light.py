@@ -6,7 +6,7 @@ import numpy as np
 from OpenGL.GL import *
 from OpenGL.GLU import gluLookAt
 from game.shader_utils import compile_shader_program
-from game.Lighting.SectionLighting import VoxelLightingEngine, section_key
+from game.Lighting.SectionLighting import BLOCK_EMISSION, SECTION_SIZE, VoxelLightingEngine, section_key
 import settings
 
 
@@ -378,27 +378,32 @@ class Light:
         cubes = getattr(self.gl, "cubes", None)
         if cubes is None:
             return None
-        opacity = np.zeros(16 ** 3, dtype=bool)
-        emission = np.zeros(16 ** 3, dtype=np.uint8)
-        exposure = np.zeros(16 ** 3, dtype=bool)
-        origin = tuple(component * 16 for component in key)
-        for y in range(16):
-            for z in range(16):
-                for x in range(16):
-                    position = (origin[0] + x, origin[1] + y, origin[2] + z)
-                    index = x + 16 * (z + 16 * y)
-                    cube = cubes.cubes.get(position)
-                    if cube is not None:
-                        opacity[index] = cube.type == "solid"
-                        emission[index] = {
-                            "torch": 14, "glowstone": 15, "lamp": 15, "lava": 12,
-                        }.get(cube.name, 0)
-                    highest = cubes.sky_heights.get(
-                        (position[0], position[2]), settings.WORLD_MIN_Y - 1,
-                    )
-                    exposure[index] = position[1] > highest and not opacity[index]
+        size = SECTION_SIZE
+        x0, y0, z0 = (component * size for component in key)
+        opacity = np.zeros((size, size, size), dtype=bool)
+        emission = np.zeros(opacity.shape, dtype=np.uint8)
+        chunk_size = getattr(cubes, 'RENDER_CHUNK_SIZE', ())
+        if chunk_size and all(size % axis == 0 for axis in chunk_size):
+            sx, sy, sz = chunk_size
+            for y in range(0, size, sy):
+                for z in range(0, size, sz):
+                    for x in range(0, size, sx):
+                        chunk = cubes.render_chunks.get(((x0+x)//sx, (y0+y)//sy, (z0+z)//sz))
+                        if chunk is not None:
+                            opacity[y:y+sy, z:z+sz, x:x+sx] = chunk.opaque
+                            emission[y:y+sy, z:z+sz, x:x+sx] = chunk.emission
+        else:
+            # Dict-only worlds and custom section sizes use the same material rules.
+            for y, z, x in np.ndindex(opacity.shape):
+                cube = cubes.cubes.get((x0 + x, y0 + y, z0 + z))
+                if cube is not None:
+                    opacity[y, z, x] = cube.type == 'solid'
+                    emission[y, z, x] = BLOCK_EMISSION.get(cube.name, 0)
+        heights = np.array([[cubes.sky_heights.get((x0 + x, z0 + z), settings.WORLD_MIN_Y - 1)
+                             for x in range(size)] for z in range(size)])
+        exposure = (np.arange(y0, y0 + size)[:, None, None] > heights) & ~opacity
         return {
-            "opacity": opacity, "emission": emission, "sky_exposure": exposure,
+            "opacity": opacity.ravel(), "emission": emission.ravel(), "sky_exposure": exposure.ravel(),
             "revision": revision,
         }
 

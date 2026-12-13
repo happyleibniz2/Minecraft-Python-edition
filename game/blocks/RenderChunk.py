@@ -5,6 +5,7 @@ from OpenGL.GL import *
 from functions import cube_vertices
 from game.graphics import DisposableBatch
 from game.blocks.MeshCompiler import compile_chunk_builders
+from game.Lighting.SectionLighting import BLOCK_EMISSION
 
 class RenderChunk:
     FACE_DIRECTIONS = (
@@ -19,6 +20,8 @@ class RenderChunk:
         self.gl = gl
         self.cubes = {}          # world pos -> Cube
         self.block_slots = np.full((size[1], size[2], size[0]), None, dtype=object)
+        self.opaque = np.zeros(self.block_slots.shape, dtype=bool)
+        self.emission = np.zeros(self.block_slots.shape, dtype=np.uint8)
         self.batch = DisposableBatch()
         self.cutout_batch = DisposableBatch()
         self.water_batch = DisposableBatch()
@@ -40,7 +43,10 @@ class RenderChunk:
 
     def set_cube(self, pos, cube, mark=True):
         self.cubes[pos] = cube
-        self.block_slots[self._slot_index(pos)] = cube
+        slot = self._slot_index(pos)
+        self.block_slots[slot] = cube
+        self.opaque[slot] = getattr(cube, 'type', 'solid') == 'solid'
+        self.emission[slot] = BLOCK_EMISSION.get(cube.name, 0)
         if mark:
             self.mark_dirty()
 
@@ -50,7 +56,10 @@ class RenderChunk:
     def remove_cube(self, pos):
         if pos in self.cubes:
             del self.cubes[pos]
-            self.block_slots[self._slot_index(pos)] = None
+            slot = self._slot_index(pos)
+            self.block_slots[slot] = None
+            self.opaque[slot] = False
+            self.emission[slot] = 0
             self.mark_dirty()
 
     def mark_dirty(self):
@@ -316,6 +325,8 @@ class RenderChunk:
         for batch in batches:
             batch.dispose()
         self.block_slots.fill(None)
+        self.opaque.fill(False)
+        self.emission.fill(0)
         self.cubes.clear()
         self._rebuild_items = None
         self._builders = None

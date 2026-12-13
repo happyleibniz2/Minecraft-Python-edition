@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "id": "projectmach",
+  "version": "1.1.10-hotfix",
+  "name": "ProjecT MACH",
+  "description": "Realistic elytra flight: hover, cruise, supersonic stages and OVERDRIVE.",
+  "authors": [
+    "ProjecT MACH"
+  ],
+  "contact": {},
+  "license": "CC BY-NC-SA 4.0",
+  "icon": "icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "dev.local.elytraflightfx.fabric.ProjectMachFabric"
+    ],
+    "client": [
+      "dev.local.elytraflightfx.fabric.client.ProjectMachFabricClient"
+    ]
+  },
+  "mixins": [
+    "projectmach.mixins.json",
+    "projectmach.ysm.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.16.9",
+    "fabric-api": "*",
+    "minecraft": "~1.21.1",
+    "java": ">=21"
+  },
+  "suggests": {
+    "yes_steve_model": "*",
+    "distanthorizons": "*",
+    "iris": "*",
+    "sodium": "*",
+    "xaerominimap": "*",
+    "xaeroworldmap": "*",
+    "imblocker": "*"
+  }
+}

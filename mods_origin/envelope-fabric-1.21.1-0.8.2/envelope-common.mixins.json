@@ -1,0 +1,34 @@
+{
+  "required": true,
+  "package": "io.github.mortuusars.envelope.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "minVersion": "0.8",
+  "plugin": "io.github.mortuusars.envelope.mixin.EnvelopeMixinConfigPlugin",
+  "client": [
+    "fix_edit_box.EditBoxMixin"
+  ],
+  "mixins": [
+    "charred_pigeon_water.ThrownPotionMixin",
+    "death.InventoryMixin",
+    "death.ServerPlayerMixin",
+    "dispenser_waste_scooping.DispenserBlockMixin",
+    "equine_assurance_bureau.TameAnimalTriggerMixin",
+    "event.ServerLevelMixin",
+    "fox_tatter.FoxMixin",
+    "injected.ServerLevelMixin",
+    "paper_box_fall.EntityMixin",
+    "predators.CatMixin",
+    "predators.FoxMixin",
+    "predators.OcelotMixin",
+    "sable_compat.MailboxBlockMixin",
+    "shears_clearing.ItemStackMixin",
+    "shears_clearing.ShearsItemMixin",
+    "spawners.MinecraftServerMixin",
+    "spawners.ServerLevelMixin",
+    "tooltip.ItemStackMixin",
+    "villager_feeds_pigeon.VillagerMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

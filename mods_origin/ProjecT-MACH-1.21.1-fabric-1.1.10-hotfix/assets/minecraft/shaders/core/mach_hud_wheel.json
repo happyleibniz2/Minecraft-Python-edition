@@ -1,0 +1,29 @@
+{
+    "blend": {
+        "func": "add",
+        "srcrgb": "srcalpha",
+        "dstrgb": "1-srcalpha"
+    },
+    "vertex": "projectmach:mach_hud_wheel",
+    "fragment": "projectmach:mach_hud_wheel",
+    "attributes": [
+        "Position",
+        "UV0"
+    ],
+    "samplers": [],
+    "uniforms": [
+        { "name": "ModelViewMat", "type": "matrix4x4", "count": 16, "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ] },
+        { "name": "ProjMat", "type": "matrix4x4", "count": 16, "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ] },
+        { "name": "Center", "type": "float", "count": 2, "values": [ 0.0, 0.0 ] },
+        { "name": "Inner", "type": "float", "count": 1, "values": [ 40.0 ] },
+        { "name": "Outer", "type": "float", "count": 1, "values": [ 110.0 ] },
+        { "name": "MidAngle", "type": "float", "count": 1, "values": [ -1.5707964 ] },
+        { "name": "HalfAngle", "type": "float", "count": 1, "values": [ 0.7 ] },
+        { "name": "FillColor", "type": "float", "count": 4, "values": [ 0.04, 0.10, 0.17, 0.78 ] },
+        { "name": "EdgeColor", "type": "float", "count": 4, "values": [ 0.5, 0.8, 1.0, 0.55 ] },
+        { "name": "GlowColor", "type": "float", "count": 4, "values": [ 0.5, 0.8, 1.0, 0.0 ] },
+        { "name": "EdgeWidth", "type": "float", "count": 1, "values": [ 0.8 ] },
+        { "name": "GlowWidth", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "FadeStart", "type": "float", "count": 1, "values": [ 110.0 ] }
+    ]
+}

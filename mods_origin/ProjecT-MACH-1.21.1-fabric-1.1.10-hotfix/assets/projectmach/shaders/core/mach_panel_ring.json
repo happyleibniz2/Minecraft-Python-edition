@@ -1,0 +1,35 @@
+{
+    "blend": {
+        "func": "add",
+        "srcrgb": "srcalpha",
+        "dstrgb": "1-srcalpha"
+    },
+    "vertex": "projectmach:mach_panel_ring",
+    "fragment": "projectmach:mach_panel_ring",
+    "attributes": [
+        "Position",
+        "UV0"
+    ],
+    "samplers": [],
+    "uniforms": [
+        { "name": "ModelViewMat", "type": "matrix4x4", "count": 16, "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ] },
+        { "name": "ProjMat", "type": "matrix4x4", "count": 16, "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ] },
+        { "name": "Center", "type": "float", "count": 2, "values": [ 0.0, 0.0 ] },
+        { "name": "HalfSize", "type": "float", "count": 2, "values": [ 50.0, 50.0 ] },
+        { "name": "Radius", "type": "float", "count": 1, "values": [ 40.0 ] },
+        { "name": "Thickness", "type": "float", "count": 1, "values": [ 6.0 ] },
+        { "name": "Fill", "type": "float", "count": 1, "values": [ 0.64 ] },
+        { "name": "ColorA", "type": "float", "count": 4, "values": [ 0.165, 0.435, 0.659, 1.0 ] },
+        { "name": "ColorB", "type": "float", "count": 4, "values": [ 0.306, 0.608, 0.847, 1.0 ] },
+        { "name": "TrackColor", "type": "float", "count": 4, "values": [ 0.894, 0.933, 0.965, 1.0 ] },
+        { "name": "Ticks", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "TickWidth", "type": "float", "count": 1, "values": [ 0.7 ] },
+        { "name": "TickColor", "type": "float", "count": 4, "values": [ 0.165, 0.435, 0.659, 0.22 ] },
+        { "name": "DiscRadius", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "DiscColorA", "type": "float", "count": 4, "values": [ 1.0, 1.0, 1.0, 1.0 ] },
+        { "name": "DiscColorB", "type": "float", "count": 4, "values": [ 0.918, 0.949, 0.976, 1.0 ] },
+        { "name": "DiscStroke", "type": "float", "count": 4, "values": [ 0.165, 0.435, 0.659, 0.26 ] },
+        { "name": "DiscStrokeWidth", "type": "float", "count": 1, "values": [ 1.0 ] },
+        { "name": "Time", "type": "float", "count": 1, "values": [ 0.0 ] }
+    ]
+}

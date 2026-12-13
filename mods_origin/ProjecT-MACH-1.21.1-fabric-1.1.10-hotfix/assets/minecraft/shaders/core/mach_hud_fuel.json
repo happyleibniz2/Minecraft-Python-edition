@@ -1,0 +1,36 @@
+{
+    "blend": {
+        "func": "add",
+        "srcrgb": "srcalpha",
+        "dstrgb": "1-srcalpha"
+    },
+    "vertex": "projectmach:mach_hud_fuel",
+    "fragment": "projectmach:mach_hud_fuel",
+    "attributes": [
+        "Position",
+        "UV0"
+    ],
+    "samplers": [],
+    "uniforms": [
+        { "name": "Offline", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "ModelViewMat", "type": "matrix4x4", "count": 16, "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ] },
+        { "name": "ProjMat", "type": "matrix4x4", "count": 16, "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ] },
+        { "name": "Center", "type": "float", "count": 2, "values": [ 0.0, 0.0 ] },
+        { "name": "HalfSize", "type": "float", "count": 2, "values": [ 20.0, 20.0 ] },
+        { "name": "Color", "type": "float", "count": 4, "values": [ 0.498, 0.788, 1.0, 0.85 ] },
+        { "name": "RingColor", "type": "float", "count": 4, "values": [ 0.92, 0.96, 1.0, 0.95 ] },
+        { "name": "Thickness", "type": "float", "count": 1, "values": [ 1.2 ] },
+        { "name": "ArcThickness", "type": "float", "count": 1, "values": [ 2.6 ] },
+        { "name": "Fill", "type": "float", "count": 1, "values": [ 1.0 ] },
+        { "name": "ArcFill", "type": "float", "count": 1, "values": [ 0.38 ] },
+        { "name": "ArcColor", "type": "float", "count": 4, "values": [ 0.851, 0.373, 0.188, 0.95 ] },
+        { "name": "Slide", "type": "float", "count": 2, "values": [ 0.0, 0.0 ] },
+        { "name": "SuperFlow", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "Redness", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "OverGlitch", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "Warp", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "Heat", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "HeatAlpha", "type": "float", "count": 1, "values": [ 1.0 ] },
+        { "name": "Time", "type": "float", "count": 1, "values": [ 0.0 ] }
+    ]
+}

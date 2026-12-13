@@ -1,0 +1,4 @@
+// 1.21.1	2026-10-02T21:20:00.5145415	Tags for minecraft:entity_type mod id envelope
+5c8f968902475b799616eefa242229dd4d2f040d data/envelope/tags/entity_type/pigeonhole_inhabitors.json
+8ff8e47f8d9f262abeba4a30d5e74b98d6fe671d data/envelope/tags/entity_type/spawns_archimedes.json
+478afc2444325786584b83b61f96576997f16762 data/minecraft/tags/entity_type/fall_damage_immune.json

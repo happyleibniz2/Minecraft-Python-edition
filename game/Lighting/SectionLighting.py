@@ -12,6 +12,7 @@ import numpy as np
 
 SECTION_SIZE = 16
 SECTION_CELLS = SECTION_SIZE ** 3
+BLOCK_EMISSION = {"torch": 14, "glowstone": 15, "lamp": 15, "lava": 12}
 DIRECTIONS = (
     (-1, 0, 0), (1, 0, 0), (0, -1, 0),
     (0, 1, 0), (0, 0, -1), (0, 0, 1),
@@ -57,29 +58,46 @@ class SectionLight:
 
 
 class SectionLightingSolver:
-    """Queue-based diffuse propagation; no recursive flood fill is used."""
+    """Diffuse light over a section in native array operations.
+
+    The worker shares Python's GIL with the rendering thread. Walking every
+    voxel and all six neighbors in Python can stall even unrelated GL calls.
+    The arrays use the same (y, z, x) layout as flat_index().
+    """
+
+    _indices = np.arange(SECTION_CELLS).reshape((SECTION_SIZE,) * 3)
+    # Corresponding source/destination face indices, in DIRECTIONS order.
+    _faces = ((_indices[:, :, 0], _indices[:, :, -1]),
+              (_indices[:, :, -1], _indices[:, :, 0]),
+              (_indices[0], _indices[-1]), (_indices[-1], _indices[0]),
+              (_indices[:, 0], _indices[:, -1]), (_indices[:, -1], _indices[:, 0]))
 
     @staticmethod
     def _propagate(channel, opacity, sky=False):
-        queue = deque(np.nonzero(channel)[0].tolist())
-        while queue:
-            index = queue.popleft()
-            level = int(channel[index])
-            if level <= 0:
-                continue
-            x, y, z = coordinates(index)
-            for dx, dy, dz in DIRECTIONS:
-                nx, ny, nz = x + dx, y + dy, z + dz
-                if not (0 <= nx < SECTION_SIZE and 0 <= ny < SECTION_SIZE
-                        and 0 <= nz < SECTION_SIZE):
-                    continue
-                neighbor = flat_index(nx, ny, nz)
-                if opacity[neighbor]:
-                    continue
-                next_level = (level if sky and dy < 0 and level == 15 else level - 1)
-                if next_level > channel[neighbor]:
-                    channel[neighbor] = next_level
-                    queue.append(neighbor)
+        if not channel.any():
+            return
+        light = channel.reshape((SECTION_SIZE,) * 3)
+        solid = opacity.reshape(light.shape)
+        if sky and np.all(solid | (light == 15)):
+            return
+        incoming = np.empty_like(light)
+        while True:
+            # Start at 1 so attenuation saturates at 0 instead of wrapping a byte.
+            incoming.fill(1)
+            np.maximum(incoming[:, :, 1:], light[:, :, :-1], out=incoming[:, :, 1:])
+            np.maximum(incoming[:, :, :-1], light[:, :, 1:], out=incoming[:, :, :-1])
+            np.maximum(incoming[:, 1:], light[:, :-1], out=incoming[:, 1:])
+            np.maximum(incoming[:, :-1], light[:, 1:], out=incoming[:, :-1])
+            np.maximum(incoming[1:], light[:-1], out=incoming[1:])
+            np.maximum(incoming[:-1], light[1:], out=incoming[:-1])
+            incoming -= 1
+            if sky:
+                # Direct level-15 skylight does not attenuate downwards.
+                incoming[:-1][light[1:] == 15] = 15
+            incoming[solid] = 0
+            if not np.any(incoming > light):
+                return
+            np.maximum(light, incoming, out=light)
 
     @classmethod
     def solve(cls, snapshot):
@@ -105,26 +123,17 @@ class SectionLightingSolver:
         cls._propagate(block, opacity, sky=False)
 
         edges = {}
-        for direction in DIRECTIONS:
-            dx, dy, dz = direction
-            outgoing = {}
-            for index in range(SECTION_CELLS):
-                x, y, z = coordinates(index)
-                nx, ny, nz = x + dx, y + dy, z + dz
-                if (0 <= nx < SECTION_SIZE and 0 <= ny < SECTION_SIZE
-                        and 0 <= nz < SECTION_SIZE):
-                    continue
-                sky_level = int(sky[index])
-                block_level = int(block[index])
-                next_sky = sky_level if dy < 0 and sky_level == 15 else sky_level - 1
-                next_block = block_level - 1
-                if next_sky <= 0 and next_block <= 0:
-                    continue
-                neighbor = flat_index(nx % SECTION_SIZE, ny % SECTION_SIZE,
-                                      nz % SECTION_SIZE)
-                outgoing[neighbor] = (max(0, next_sky), max(0, next_block))
-            if outgoing:
-                edges[direction] = outgoing
+        for direction, (source, target) in zip(DIRECTIONS, cls._faces):
+            sky_face = sky[source]
+            block_face = block[source]
+            lit = (sky_face > 1) | (block_face > 1)
+            if lit.any():
+                next_sky = np.maximum(sky_face[lit], 1) - 1
+                if direction[1] < 0:
+                    next_sky[sky_face[lit] == 15] = 15
+                next_block = np.maximum(block_face[lit], 1) - 1
+                edges[direction] = dict(zip(target[lit].tolist(),
+                                            zip(next_sky.tolist(), next_block.tolist())))
         sky.setflags(write=False)
         block.setflags(write=False)
         return SectionLight(

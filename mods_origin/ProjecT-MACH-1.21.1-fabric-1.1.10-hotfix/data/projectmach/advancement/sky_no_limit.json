@@ -1,0 +1,32 @@
+{
+  "display": {
+    "icon": {
+      "id": "projectmach:mach_drive"
+    },
+    "title": {
+      "translate": "advancements.projectmach.sky_no_limit.title"
+    },
+    "description": {
+      "translate": "advancements.projectmach.sky_no_limit.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false,
+    "background": "projectmach:textures/gui/advancements/backgrounds/sky_no_limit.png"
+  },
+  "criteria": {
+    "got_drive": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "projectmach:mach_drive"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

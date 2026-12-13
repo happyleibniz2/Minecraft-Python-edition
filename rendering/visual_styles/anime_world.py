@@ -276,8 +276,10 @@ class AnimeWorldRenderer:
 
     @staticmethod
     def _mesh_signature(visible):
+        # A dirty chunk still draws its last *committed* batches while the new
+        # mesh is built. Its edit revision doesn't change again at the swap.
         return tuple(
-            (chunk.cx, chunk.cy, chunk.cz, int(chunk.revision)) for chunk in visible
+            (chunk.batch, chunk.cutout_batch, chunk.overlay_batch) for chunk in visible
         )
 
     @staticmethod
@@ -395,7 +397,7 @@ class AnimeWorldRenderer:
 
         # Water remains back-to-front and is submitted after the far-depth sky
         # and clouds so transparent surfaces retain their background.
-        self._water_chunks = list(reversed(visible))
+        self._water_chunks = [chunk for chunk in reversed(visible) if chunk.water_batch._entries]
         glBindVertexArray(0)
         use_program(0)
 
@@ -403,13 +405,14 @@ class AnimeWorldRenderer:
         chunks = getattr(self, "_water_chunks", ())
         if not chunks:
             return
-        self._begin_material_pass()
+        # The sky/cloud programs don't modify this program's world uniforms.
+        use_program(self.program)
         glEnable(GL_DEPTH_TEST)
         glDepthMask(GL_FALSE)
         glEnable(GL_BLEND)
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
-        for chunk in chunks:
-            self._draw_batch(chunk.water_batch, 0.01, alpha_scale=0.82)
+        self._draw_entries((entry for chunk in chunks for entry in chunk.water_batch._entries),
+                           0.01, alpha_scale=0.82)
         glDepthMask(GL_TRUE)
         glBindVertexArray(0)
         use_program(0)

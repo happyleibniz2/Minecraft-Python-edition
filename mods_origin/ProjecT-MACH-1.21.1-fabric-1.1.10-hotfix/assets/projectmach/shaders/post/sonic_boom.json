@@ -1,0 +1,22 @@
+{
+  "targets": [ "swap" ],
+  "passes": [
+    {
+      "name": "efx_sonic_boom",
+      "intarget": "minecraft:main",
+      "outtarget": "swap",
+      "uniforms": [
+        { "name": "Throttle", "values": [ 0.0 ] },
+        { "name": "RippleTime", "values": [ 0.0 ] },
+        { "name": "Time", "values": [ 0.0 ] },
+        { "name": "TakeoffShake", "values": [ 0.0 ] },
+        { "name": "ShakeScale", "values": [ 1.0 ] }
+      ]
+    },
+    {
+      "name": "blit",
+      "intarget": "swap",
+      "outtarget": "minecraft:main"
+    }
+  ]
+}

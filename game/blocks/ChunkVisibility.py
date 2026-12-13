@@ -3,12 +3,21 @@
 from collections import deque
 from dataclasses import dataclass
 
+import numpy as np
+
 
 DIRECTIONS = (
     (-1, 0, 0), (1, 0, 0),
     (0, -1, 0), (0, 1, 0),
     (0, 0, -1), (0, 0, 1),
 )
+
+# Matching faces have identical row order in the render chunk's (y, z, x) arrays.
+_FACE = {
+    (-1, 0, 0): np.s_[:, :, 0], (1, 0, 0): np.s_[:, :, -1],
+    (0, -1, 0): np.s_[0, :, :], (0, 1, 0): np.s_[-1, :, :],
+    (0, 0, -1): np.s_[:, 0, :], (0, 0, 1): np.s_[:, -1, :],
+}
 
 
 @dataclass
@@ -114,6 +123,12 @@ class ChunkVisibilityGraph:
                 continue
             if node.dirty or getattr(neighbor, "dirty", True):
                 node.portals[direction] = neighbor_key
+                continue
+            if hasattr(chunk, 'opaque') and hasattr(neighbor, 'opaque'):
+                dx, dy, dz = direction
+                closed = chunk.opaque[_FACE[direction]] | neighbor.opaque[_FACE[-dx, -dy, -dz]]
+                if not closed.all():
+                    node.portals[direction] = neighbor_key
                 continue
             for position in self._face_positions(key, direction, size):
                 adjacent = tuple(position[index] + direction[index] for index in range(3))
