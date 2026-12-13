@@ -137,6 +137,26 @@ class SodiumRendererTests(unittest.TestCase):
         self.assertGreaterEqual(graph.portal_builds, 6)
         self.assertIsNone(graph.visible_keys((20, 0, 0), chunks, chunks, size))
 
+    def test_visibility_bfs_is_reused_until_camera_section_or_revision_changes(self):
+        size = (2, 2, 2)
+        chunks = [
+            SimpleNamespace(cx=cx, cy=0, cz=0, cubes={}, dirty=False, revision=1)
+            for cx in range(4)
+        ]
+        graph = ChunkVisibilityGraph()
+        first = graph.visible_keys((0, 0, 0), chunks, chunks, size)
+        self.assertEqual(graph.traversals, 1)
+        self.assertEqual(
+            graph.visible_keys((0.1, 0.1, 0.1), list(reversed(chunks)), chunks, size),
+            first,
+        )
+        self.assertEqual(graph.traversals, 1)
+        graph.visible_keys((4, 0, 0), chunks, chunks, size)
+        self.assertEqual(graph.traversals, 2)
+        chunks[1].revision += 1
+        graph.visible_keys((4, 0, 0), chunks, chunks, size)
+        self.assertEqual(graph.traversals, 3)
+
     def test_visibility_graph_closes_reverse_portals_and_syncs_locally(self):
         size = (2, 2, 2)
 

@@ -41,7 +41,7 @@ layout(location = 1) in vec2 aTexCoord;
 out vec2 screenUv;
 
 void main() {
-    gl_Position = vec4(aPosition, 0.0, 1.0);
+    gl_Position = vec4(aPosition, 1.0, 1.0);
     screenUv = aTexCoord;
 }
 """
@@ -637,7 +637,8 @@ class Clouds:
         glPushMatrix()
         glLoadIdentity()
         try:
-            glDisable(GL_DEPTH_TEST)
+            glEnable(GL_DEPTH_TEST)
+            glDepthFunc(GL_LEQUAL)
             glDepthMask(GL_FALSE)
             glEnable(GL_BLEND)
             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
@@ -726,6 +727,8 @@ class Clouds:
             glEnable(GL_BLEND)
             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
             glDisable(GL_CULL_FACE)
+            glEnable(GL_DEPTH_TEST)
+            glDepthFunc(GL_LEQUAL)
             glDepthMask(GL_FALSE)
             self.texture.set_state_recursive()
             glBegin(GL_QUADS)

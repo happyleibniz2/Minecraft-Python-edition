@@ -69,6 +69,25 @@ class AnimeMaterialShaderTests(unittest.TestCase):
         )
         assert_no_gl_error("anime material generated-world frame")
 
+    def test_merged_visible_meshes_match_individual_ranges(self):
+        self.manager.set_active("anime_illustration", persist=False)
+        renderer = self.manager.world_renderer
+        renderer.merge_visible_meshes = True
+        for _ in range(4):
+            draw_style_frame(self.scene)
+        merged = capture_back(self.host, "phase3_anime_merged.png")
+        renderer.merge_visible_meshes = False
+        try:
+            draw_style_frame(self.scene)
+            individual = capture_back(self.host, "phase3_anime_individual.png")
+        finally:
+            renderer.merge_visible_meshes = True
+        self.assertTrue(
+            compare_screenshots(str(merged), str(individual)),
+            "Merged VBOs changed the rendered world",
+        )
+        assert_no_gl_error("merged versus individual anime meshes")
+
     def test_original_unchanged(self):
         self.assertTrue(
             compare_screenshots(str(self.original), str(self.original_after_creation)),

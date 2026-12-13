@@ -56,6 +56,10 @@ class RenderChunk:
     def mark_dirty(self):
         self.revision += 1
         self.dirty = True
+        handler = getattr(self.gl, "cubes", None)
+        if handler is not None:
+            handler._dirty_chunks.add(self)
+            handler.mesh_revision += 1
 
     def rebuild(self):
         """Synchronously rebuild this chunk, primarily for loading/tests."""
@@ -128,6 +132,10 @@ class RenderChunk:
         )
         self.batch, self.cutout_batch, self.water_batch, self.overlay_batch = self._build_batches
         self.dirty = False
+        handler = getattr(self.gl, "cubes", None)
+        if handler is not None:
+            handler._dirty_chunks.discard(self)
+            handler.mesh_revision += 1
         self.rebuild_restarts = 0
         self._rebuild_items = None
         self._build_batches = None

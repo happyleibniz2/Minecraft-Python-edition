@@ -6,5 +6,6 @@ out vec2 v_uv;
 
 void main() {
     v_uv = a_uv;
-    gl_Position = vec4(a_position, 0.0, 1.0);
+    // Far-plane depth lets the world pass reject every covered sky pixel.
+    gl_Position = vec4(a_position, 1.0, 1.0);
 }

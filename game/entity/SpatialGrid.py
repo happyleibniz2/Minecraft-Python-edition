@@ -92,6 +92,10 @@ class SpatialGrid:
 
     def query_aabb(self, bounds):
         self.queries += 1
+        # Most frames have no entities at all. Avoid enumerating thousands of
+        # cells for render-distance queries when the result is known already.
+        if not self.memberships:
+            return []
         identities = set()
         for key in self._keys_for_bounds(bounds):
             identities.update(self.cells.get(key, ()))

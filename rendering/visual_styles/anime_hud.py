@@ -38,6 +38,11 @@ class AnimeHUD:
     def __init__(self, scene):
         self.scene = scene
         self.program = load_program(SHADER_DIR / "panel.vert", SHADER_DIR / "panel.frag")
+        self._uniform_locations = {
+            name: uniform_location(self.program, name) for name in (
+                "u_resolution", "u_use_texture", "u_texture", "u_tint", "u_opacity",
+            )
+        }
         self.textures = {}
         self.modal_image = None
         self._quads = []
@@ -198,13 +203,13 @@ class AnimeHUD:
         )
         texture = quad["texture"]
         use_texture = texture is not None
-        glUniform1i(uniform_location(self.program, "u_use_texture"), int(use_texture))
+        glUniform1i(self._uniform_locations["u_use_texture"], int(use_texture))
         if use_texture:
             glActiveTexture(GL_TEXTURE0)
             glBindTexture(texture.target, texture.id)
-        glUniform1i(uniform_location(self.program, "u_texture"), 0)
-        glUniform4f(uniform_location(self.program, "u_tint"), *quad["tint"])
-        glUniform1f(uniform_location(self.program, "u_opacity"), quad["opacity"])
+        glUniform1i(self._uniform_locations["u_texture"], 0)
+        glUniform4f(self._uniform_locations["u_tint"], *quad["tint"])
+        glUniform1f(self._uniform_locations["u_opacity"], quad["opacity"])
         glDrawArrays(GL_TRIANGLES, 0, 6)
 
     def render(self):
@@ -219,7 +224,7 @@ class AnimeHUD:
             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
             use_program(self.program)
             glUniform2f(
-                uniform_location(self.program, "u_resolution"),
+                self._uniform_locations["u_resolution"],
                 float(self.scene.WIDTH), float(self.scene.HEIGHT),
             )
             glBindVertexArray(self._vao)

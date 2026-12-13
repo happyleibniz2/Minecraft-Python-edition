@@ -1,3 +1,4 @@
+import heapq
 import math
 import time
 from collections import deque
@@ -61,6 +62,12 @@ class CubeHandler:
 
         # Render chunks
         self.render_chunks = {}
+        # Incremented whenever chunk membership, dirtiness or mesh content may
+        # have changed. Visibility can then reuse its sync/BFS results safely.
+        self.mesh_revision = 0
+        self._dirty_chunks = set()
+        self._visible_selection_key = None
+        self._visible_selection = []
         # (cx, cz) -> set of cy. Replaces the linear dict scans in render /
         # rebuild_dirty_chunks / chunks_within_distance / render_shadow.
         self._chunks_by_column = {}
@@ -112,6 +119,8 @@ class CubeHandler:
             self.RENDER_CHUNK_SIZE, self.gl,
         )
         self.render_chunks[chunk_key] = chunk
+        self._dirty_chunks.add(chunk)
+        self.mesh_revision += 1
         column_key = (chunk_key[0], chunk_key[2])
         column = self._chunks_by_column.get(column_key)
         if column is None:
@@ -980,18 +989,36 @@ class CubeHandler:
         if time_budget is None:
             time_budget = self.rebuild_time_budget
 
-        dirty = [chunk for chunk in self._iter_chunks_near(player_pos, render_distance)
-                 if chunk.dirty]
+        if not self._dirty_chunks or max_rebuilds <= 0:
+            return
+        sx, _, sz = self.RENDER_CHUNK_SIZE
+        cx0 = int((player_pos[0] - render_distance) // sx) - 1
+        cx1 = int((player_pos[0] + render_distance) // sx) + 2
+        cz0 = int((player_pos[2] - render_distance) // sz) - 1
+        cz1 = int((player_pos[2] + render_distance) // sz) + 2
+        dirty = [
+            chunk for chunk in self._dirty_chunks
+            if chunk.dirty and cx0 <= chunk.cx < cx1 and cz0 <= chunk.cz < cz1
+        ]
         if not dirty:
             return
 
-        def priority(chunk):
-            return (chunk._rebuild_items is None,
-                    self.chunk_distance_squared(chunk, player_pos))
+        px, py, pz = player_pos
 
-        dirty.sort(key=priority)
+        def priority(chunk):
+            # Section-center distance is sufficient for scheduling and avoids
+            # constructing six AABB values for every dirty chunk every frame.
+            dx = (chunk.cx + 0.5) * sx - px
+            dy = (chunk.cy + 0.5) * self.RENDER_CHUNK_SIZE[1] - py
+            dz = (chunk.cz + 0.5) * sz - pz
+            return (chunk._rebuild_items is None, dx * dx + dy * dy + dz * dz)
+
+        # Sorting thousands of dirty sections used to consume the entire mesh
+        # deadline before even one section could finish, starving reconstruction.
+        # Select only the few sections that can actually be advanced.
+        work = heapq.nsmallest(max_rebuilds, dirty, key=priority)
         deadline = time.perf_counter() + time_budget if time_budget > 0 else None
-        for chunk in dirty[:max_rebuilds]:
+        for chunk in work:
             adaptive_budget = cube_budget * min(4, 1 << chunk.rebuild_restarts)
             if deadline is None:
                 remaining = 0
@@ -1037,6 +1064,14 @@ class CubeHandler:
             render_distance = settings.CHUNKS_RENDER_DISTANCE
         if extract_frustum:
             self.frustum.extract()
+        selection_key = (
+            tuple(player_pos), float(render_distance), bool(extract_frustum),
+            bool(occlusion), bool(settings.DISTANCE_CULLING),
+            bool(getattr(settings, "CHUNK_OCCLUSION", True)),
+            getattr(self, "mesh_revision", None), self.frustum.planes.tobytes(),
+        )
+        if selection_key == getattr(self, "_visible_selection_key", None):
+            return list(self._visible_selection)
         chunks = list(self._iter_chunks_near(player_pos, render_distance))
         if not chunks:
             return []
@@ -1076,6 +1111,7 @@ class CubeHandler:
         if occlusion and graph is not None and getattr(settings, "CHUNK_OCCLUSION", True):
             keys = graph.visible_keys(
                 player_pos, visible, self.render_chunks.values(), self.RENDER_CHUNK_SIZE,
+                revision=getattr(self, "mesh_revision", None),
             )
             if keys is not None:
                 visible = [chunk for chunk in visible
@@ -1124,14 +1160,30 @@ class CubeHandler:
         self.visible_water_chunks = list(reversed(visible))
 
     def render_shadow(self, center, radius):
-        """Render nearby opaque chunk geometry into the sun/moon depth map."""
-        radius_squared = radius * radius
-        for chunk in self._iter_chunks_near(center, radius):
-            cx = chunk.cx * self.RENDER_CHUNK_SIZE[0] + self.RENDER_CHUNK_SIZE[0] / 2
-            cz = chunk.cz * self.RENDER_CHUNK_SIZE[2] + self.RENDER_CHUNK_SIZE[2] / 2
-            cy = chunk.cy * self.RENDER_CHUNK_SIZE[1] + self.RENDER_CHUNK_SIZE[1] / 2
-            dx, dy, dz = cx - center[0], cy - center[1], cz - center[2]
-            if dx * dx + dy * dy + dz * dz <= radius_squared:
+        """Render only geometry intersecting the actual light frustum."""
+        chunks = list(self._iter_chunks_near(center, radius))
+        if not chunks:
+            return
+        count = len(chunks)
+        sx, sy, sz = self.RENDER_CHUNK_SIZE
+        cx = np.fromiter((chunk.cx for chunk in chunks), dtype=np.float32, count=count)
+        cy = np.fromiter((chunk.cy for chunk in chunks), dtype=np.float32, count=count)
+        cz = np.fromiter((chunk.cz for chunk in chunks), dtype=np.float32, count=count)
+        x0 = cx * sx - 0.5
+        y0 = cy * sy - 0.5
+        z0 = cz * sz - 0.5
+        bounds = np.stack((x0, y0, z0, x0 + sx, y0 + sy, z0 + sz), axis=1)
+        # begin_shadow_pass has just installed the orthographic light matrices.
+        # Extracting them here rejects off-map work before any draw submission.
+        self.frustum.extract()
+        mask = self.frustum.cube_in_frustum_batch(bounds)
+        visible = [chunk for chunk, keep in zip(chunks, mask) if keep]
+        if all(hasattr(chunk, "batch") and hasattr(chunk, "cutout_batch")
+               for chunk in visible):
+            draw_batches_by_texture([chunk.batch for chunk in visible])
+            draw_batches_by_texture([chunk.cutout_batch for chunk in visible])
+        else:
+            for chunk in visible:
                 chunk.render_shadow()
 
     def set_water_visuals(self, style=None, quality=None):
@@ -1158,6 +1210,8 @@ class CubeHandler:
             chunk.close()
         self.render_chunks.clear()
         self._chunks_by_column.clear()
+        self._dirty_chunks.clear()
+        self.mesh_revision += 1
         self.cubes.clear()
         self.collidable.clear()
         self.block_states.clear()

@@ -70,6 +70,9 @@ def create_host(size):
     host = PygletHost(
         size[0], size[1],
         caption=f"Minecraft {MC_VERSION} {clock.get_fps()}",
+        # MAX_FPS is the presentation cap; monitor vsync would otherwise hide
+        # renderer headroom behind a fixed 60/75/144 Hz limit.
+        vsync=False,
         headless=os.environ.get("MINECRAFT_HEADLESS", "").lower() in ("1", "true", "yes"),
     )
     if host.msaa_samples == 0:

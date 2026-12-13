@@ -281,7 +281,13 @@ class InterleavedVertexRange:
 
 def draw_vertices(mode, vertices, components=3):
     count = len(vertices) // components
-    FixedFunctionVertexList(count, (f"v{components}f", vertices)).draw(mode)
+    vertex_list = FixedFunctionVertexList(count, (f"v{components}f", vertices))
+    try:
+        vertex_list.draw(mode)
+    finally:
+        # Deletion is safe after submission: GL retains the buffer until pending
+        # commands finish. The block-selection outline uses this every frame.
+        vertex_list.delete()
 
 
 class DisposableBatch:

@@ -36,6 +36,10 @@ class ChunkVisibilityGraph:
         self.revision = 0
         self.portal_builds = 0
         self.queries = 0
+        self.traversals = 0
+        self._source_revision = None
+        self._bfs_cache_key = None
+        self._bfs_cache_visible = None
 
     @staticmethod
     def key_for_chunk(chunk):
@@ -127,28 +131,50 @@ class ChunkVisibilityGraph:
             for index in range(3)
         )
 
-    def visible_keys(self, camera_position, candidates, chunks, size):
-        """Return a conservative visible key set, or ``None`` to fail visible."""
-        self.sync(chunks, size)
+    def visible_keys(self, camera_position, candidates, chunks, size, revision=None):
+        """Return a conservative visible key set, or ``None`` to fail visible.
+
+        ``revision`` is the owning CubeHandler's mesh revision. Supplying it
+        avoids rescanning every historical chunk when nothing changed. The BFS
+        itself is cached by camera section and graph revision; camera rotation
+        only changes the candidate filter, not portal connectivity.
+        """
+        if revision is None:
+            previous_graph_revision = self.revision
+            self.sync(chunks, size)
+            if self.revision != previous_graph_revision:
+                self._bfs_cache_key = None
+                self._bfs_cache_visible = None
+        elif revision != self._source_revision:
+            self.sync(chunks, size)
+            self._source_revision = revision
+            self._bfs_cache_key = None
+            self._bfs_cache_visible = None
         self.queries += 1
         start = self.camera_key(camera_position, size)
         if start not in self.nodes:
             return None
-        visible = {start}
-        queued = {start}
-        queue = deque((start,))
-        while queue:
-            key = queue.popleft()
-            node = self.nodes[key]
-            for direction in DIRECTIONS:
-                neighbor = tuple(key[index] + direction[index] for index in range(3))
-                if neighbor not in self.nodes:
-                    continue
-                # The first solid surface is visible even through a closed portal.
-                visible.add(neighbor)
-                if node.portals.get(direction) == neighbor and neighbor not in queued:
-                    queued.add(neighbor)
-                    queue.append(neighbor)
+        cache_key = (start, self.revision)
+        if cache_key != self._bfs_cache_key:
+            self.traversals += 1
+            visible = {start}
+            queued = {start}
+            queue = deque((start,))
+            while queue:
+                key = queue.popleft()
+                node = self.nodes[key]
+                for direction in DIRECTIONS:
+                    neighbor = tuple(key[index] + direction[index] for index in range(3))
+                    if neighbor not in self.nodes:
+                        continue
+                    # The first solid surface is visible even through a closed portal.
+                    visible.add(neighbor)
+                    if node.portals.get(direction) == neighbor and neighbor not in queued:
+                        queued.add(neighbor)
+                        queue.append(neighbor)
+            self._bfs_cache_key = cache_key
+            self._bfs_cache_visible = frozenset(visible)
+        visible = self._bfs_cache_visible
         result = set()
         for chunk in candidates:
             key = self.key_for_chunk(chunk)

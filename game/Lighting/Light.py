@@ -234,11 +234,19 @@ void main() {
 
     float skyVisibility = clamp(voxelSkyLight, 0.0, 1.0);
     float sunShadowStrength = dayAmount * 0.82 * (1.0 - weatherStrength * 0.72);
-    float sunShadow = mix(1.0, realtimeShadow(), sunShadowStrength * skyVisibility);
-    float cloudField = cloudNoise((worldPosition.xz + cloudOffset) * 0.018);
-    float cloudThreshold = 0.82 - cloudCoverage * 0.45;
-    float cloudDensity = smoothstep(cloudThreshold, cloudThreshold + 0.16, cloudField);
-    float cloudShadow = 1.0 - cloudDensity * 0.24 * dayAmount * skyVisibility;
+    float shadowInfluence = sunShadowStrength * skyVisibility;
+    float sunShadow = 1.0;
+    float cloudShadow = 1.0;
+    // GLSL evaluates both mix() arguments. Branch explicitly so caves and the
+    // night side do not pay for shadow-map fetches and cloud noise that would
+    // subsequently be multiplied by zero.
+    if (shadowInfluence > 0.0001) {
+        sunShadow = mix(1.0, realtimeShadow(), shadowInfluence);
+        float cloudField = cloudNoise((worldPosition.xz + cloudOffset) * 0.018);
+        float cloudThreshold = 0.82 - cloudCoverage * 0.45;
+        float cloudDensity = smoothstep(cloudThreshold, cloudThreshold + 0.16, cloudField);
+        cloudShadow = 1.0 - cloudDensity * 0.24 * dayAmount * skyVisibility;
+    }
     // Sun and cloud shadows belong only to skylight. They must neither appear
     // in enclosed caves nor darken a torch's local block light.
     illumination = max(skylight * min(sunShadow, cloudShadow), torchColor);
@@ -782,7 +790,10 @@ class Light:
         if not self.shadow_ready:
             should_update = True
         else:
-            rate = {512: 4.0, 1024: 6.0, 2048: 8.0}.get(self.SHADOW_SIZE, 6.0)
+            # Sun direction and player movement have independent invalidation
+            # below. A slow quality-dependent refresh is enough for animated
+            # casters and avoids a full terrain submission every few frames.
+            rate = {512: 1.0, 1024: 2.0, 2048: 4.0}.get(self.SHADOW_SIZE, 2.0)
             interval = 1.0 / rate
             should_update = self.elapsed - self.last_shadow_time >= interval
 
