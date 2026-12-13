@@ -302,7 +302,13 @@ class AnimeWorldRenderer:
             vertices[first:end] = source[
                 vertex_list.first:vertex_list.first + count
             ]
-            ranges.append(CompiledRange(mode, group, first, count))
+            if ranges and ranges[-1].group is group and ranges[-1].mode == mode:
+                previous = ranges[-1]
+                ranges[-1] = CompiledRange(
+                    mode, group, previous.first, previous.count + count,
+                )
+            else:
+                ranges.append(CompiledRange(mode, group, first, count))
             first = end
         batch = DisposableBatch()
         if total:
@@ -326,6 +332,17 @@ class AnimeWorldRenderer:
             name: (signature, self._merge_pass(visible, name))
             for name in ("batch", "cutout_batch")
         }
+        overlay_groups = {
+            id(entry[1]) for chunk in visible
+            for entry in chunk.overlay_batch._entries
+        }
+        # Reordering different translucent textures could change blending, but
+        # the normal grass overlay has one texture and can be merged exactly.
+        merged["overlay_batch"] = (
+            signature,
+            self._merge_pass(visible, "overlay_batch")
+            if len(overlay_groups) <= 1 else None,
+        )
         previous = self._merged_batches
         self._merged_batches = merged
         self._merged_signature = signature
@@ -368,8 +385,12 @@ class AnimeWorldRenderer:
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
         glEnable(GL_POLYGON_OFFSET_FILL)
         glPolygonOffset(-1.0, -1.0)
-        for chunk in visible:
-            self._draw_batch(chunk.overlay_batch, 0.1)
+        overlay = self._merged_entries("overlay_batch", signature)
+        if overlay is not None:
+            self._draw_entries(overlay, 0.1)
+        else:
+            for chunk in visible:
+                self._draw_batch(chunk.overlay_batch, 0.1)
         glDisable(GL_POLYGON_OFFSET_FILL)
 
         # Water remains back-to-front and is submitted after the far-depth sky
