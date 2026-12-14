@@ -36,6 +36,14 @@ class LithiumLogicTests(unittest.TestCase):
     def tearDown(self):
         assert_headless(self)
 
+    def test_empty_spatial_grid_query_does_not_enumerate_cells(self):
+        grid = SpatialGrid()
+        grid._keys_for_bounds = lambda _bounds: self.fail(
+            "an empty grid should not enumerate query cells"
+        )
+        self.assertEqual(grid.query_radius((0, 0, 0), 96), [])
+        self.assertEqual(grid.queries, 1)
+
     def test_spatial_grid_queries_match_brute_force_and_track_movement(self):
         grid = SpatialGrid(cell_size=(4, 4, 4))
         near = Entity((-1, 0, -1))

@@ -12,6 +12,7 @@ import numpy as np
 
 SECTION_SIZE = 16
 SECTION_CELLS = SECTION_SIZE ** 3
+BLOCK_EMISSION = {"torch": 14, "glowstone": 15, "lamp": 15, "lava": 12}
 DIRECTIONS = (
     (-1, 0, 0), (1, 0, 0), (0, -1, 0),
     (0, 1, 0), (0, 0, -1), (0, 0, 1),
@@ -43,6 +44,8 @@ class SectionSnapshot:
     sky_exposure: np.ndarray
     sky_seeds: dict
     block_seeds: dict
+    local_sky_seeds: dict = None
+    local_block_seeds: dict = None
 
 
 @dataclass(frozen=True)
@@ -57,29 +60,46 @@ class SectionLight:
 
 
 class SectionLightingSolver:
-    """Queue-based diffuse propagation; no recursive flood fill is used."""
+    """Diffuse light over a section in native array operations.
+
+    The worker shares Python's GIL with the rendering thread. Walking every
+    voxel and all six neighbors in Python can stall even unrelated GL calls.
+    The arrays use the same (y, z, x) layout as flat_index().
+    """
+
+    _indices = np.arange(SECTION_CELLS).reshape((SECTION_SIZE,) * 3)
+    # Corresponding source/destination face indices, in DIRECTIONS order.
+    _faces = ((_indices[:, :, 0], _indices[:, :, -1]),
+              (_indices[:, :, -1], _indices[:, :, 0]),
+              (_indices[0], _indices[-1]), (_indices[-1], _indices[0]),
+              (_indices[:, 0], _indices[:, -1]), (_indices[:, -1], _indices[:, 0]))
 
     @staticmethod
     def _propagate(channel, opacity, sky=False):
-        queue = deque(np.nonzero(channel)[0].tolist())
-        while queue:
-            index = queue.popleft()
-            level = int(channel[index])
-            if level <= 0:
-                continue
-            x, y, z = coordinates(index)
-            for dx, dy, dz in DIRECTIONS:
-                nx, ny, nz = x + dx, y + dy, z + dz
-                if not (0 <= nx < SECTION_SIZE and 0 <= ny < SECTION_SIZE
-                        and 0 <= nz < SECTION_SIZE):
-                    continue
-                neighbor = flat_index(nx, ny, nz)
-                if opacity[neighbor]:
-                    continue
-                next_level = (level if sky and dy < 0 and level == 15 else level - 1)
-                if next_level > channel[neighbor]:
-                    channel[neighbor] = next_level
-                    queue.append(neighbor)
+        if not channel.any():
+            return
+        light = channel.reshape((SECTION_SIZE,) * 3)
+        solid = opacity.reshape(light.shape)
+        if sky and np.all(solid | (light == 15)):
+            return
+        incoming = np.empty_like(light)
+        while True:
+            # Start at 1 so attenuation saturates at 0 instead of wrapping a byte.
+            incoming.fill(1)
+            np.maximum(incoming[:, :, 1:], light[:, :, :-1], out=incoming[:, :, 1:])
+            np.maximum(incoming[:, :, :-1], light[:, :, 1:], out=incoming[:, :, :-1])
+            np.maximum(incoming[:, 1:], light[:, :-1], out=incoming[:, 1:])
+            np.maximum(incoming[:, :-1], light[:, 1:], out=incoming[:, :-1])
+            np.maximum(incoming[1:], light[:-1], out=incoming[1:])
+            np.maximum(incoming[:-1], light[1:], out=incoming[:-1])
+            incoming -= 1
+            if sky:
+                # Direct level-15 skylight does not attenuate downwards.
+                incoming[:-1][light[1:] == 15] = 15
+            incoming[solid] = 0
+            if not np.any(incoming > light):
+                return
+            np.maximum(light, incoming, out=light)
 
     @classmethod
     def solve(cls, snapshot):
@@ -105,26 +125,17 @@ class SectionLightingSolver:
         cls._propagate(block, opacity, sky=False)
 
         edges = {}
-        for direction in DIRECTIONS:
-            dx, dy, dz = direction
-            outgoing = {}
-            for index in range(SECTION_CELLS):
-                x, y, z = coordinates(index)
-                nx, ny, nz = x + dx, y + dy, z + dz
-                if (0 <= nx < SECTION_SIZE and 0 <= ny < SECTION_SIZE
-                        and 0 <= nz < SECTION_SIZE):
-                    continue
-                sky_level = int(sky[index])
-                block_level = int(block[index])
-                next_sky = sky_level if dy < 0 and sky_level == 15 else sky_level - 1
-                next_block = block_level - 1
-                if next_sky <= 0 and next_block <= 0:
-                    continue
-                neighbor = flat_index(nx % SECTION_SIZE, ny % SECTION_SIZE,
-                                      nz % SECTION_SIZE)
-                outgoing[neighbor] = (max(0, next_sky), max(0, next_block))
-            if outgoing:
-                edges[direction] = outgoing
+        for direction, (source, target) in zip(DIRECTIONS, cls._faces):
+            sky_face = sky[source]
+            block_face = block[source]
+            lit = (sky_face > 1) | (block_face > 1)
+            if lit.any():
+                next_sky = np.maximum(sky_face[lit], 1) - 1
+                if direction[1] < 0:
+                    next_sky[sky_face[lit] == 15] = 15
+                next_block = np.maximum(block_face[lit], 1) - 1
+                edges[direction] = dict(zip(target[lit].tolist(),
+                                            zip(next_sky.tolist(), next_block.tolist())))
         sky.setflags(write=False)
         block.setflags(write=False)
         return SectionLight(
@@ -137,9 +148,10 @@ class VoxelLightingEngine:
     """Versioned worker jobs with main-thread-only light commits."""
 
     def __init__(self, snapshot_provider=None, asynchronous=True, workers=1,
-                 on_commit=None):
+                 on_commit=None, notify_unchanged=True):
         self.snapshot_provider = snapshot_provider
         self.on_commit = on_commit
+        self.notify_unchanged = notify_unchanged
         self.world_token = 1
         self.next_version = 0
         self.revisions = {}
@@ -175,11 +187,23 @@ class VoxelLightingEngine:
         emission = np.zeros(SECTION_CELLS, dtype=np.uint8) if emission is None else emission
         sky_exposure = (np.zeros(SECTION_CELLS, dtype=bool) if sky_exposure is None
                         else sky_exposure)
+        key = tuple(key)
+        # A new section can appear after its neighbor already committed. Also
+        # retain border light on re-snapshot even if no neighbor changes again.
+        for dx, dy, dz in DIRECTIONS:
+            neighbor = self.committed.get((key[0] - dx, key[1] - dy, key[2] - dz))
+            if neighbor is not None and (dx, dy, dz) in neighbor.edges:
+                self.incoming[key, (dx, dy, dz)] = neighbor.edges[dx, dy, dz]
+        opacity = self._readonly(opacity, bool)
+        emission = self._readonly(emission, np.uint8)
+        sky_exposure = self._readonly(sky_exposure, bool)
+        local_sky = dict(sky_seeds) if sky_seeds else None
+        local_block = dict(block_seeds) if block_seeds else None
+        incoming_sky, incoming_block = self._merge_incoming(key, opacity, sky_exposure, emission,
+                                                            local_sky, local_block)
         snapshot = SectionSnapshot(
             tuple(key), int(revision), self._version(), self.world_token,
-            self._readonly(opacity, bool), self._readonly(emission, np.uint8),
-            self._readonly(sky_exposure, bool), dict(sky_seeds or {}),
-            dict(block_seeds or {}),
+            opacity, emission, sky_exposure, incoming_sky, incoming_block, local_sky, local_block,
         )
         self.latest[tuple(key)] = snapshot
         self._request(tuple(key))
@@ -248,20 +272,28 @@ class VoxelLightingEngine:
             if key in self.latest:
                 self._pump(key)
 
-    def _merge_incoming(self, key):
-        sky_seeds = {}
-        block_seeds = {}
+    def _merge_incoming(self, key, opacity, exposure, emission, local_sky, local_block):
+        # A border lighting an already sunlit or solid voxel doesn't change
+        # the solve. Keep the unfiltered border for future block/roof edits.
+        sky_seeds = dict(local_sky or {})
+        block_seeds = dict(local_block or {})
         for direction in DIRECTIONS:
             values = self.incoming.get((key, direction), {})
             for index, (sky, block) in values.items():
-                sky_seeds[index] = max(sky_seeds.get(index, 0), sky)
-                block_seeds[index] = max(block_seeds.get(index, 0), block)
+                if opacity[index]:
+                    continue
+                if sky and not exposure[index] and sky > sky_seeds.get(index, 0):
+                    sky_seeds[index] = sky
+                if block and block > emission[index] and block > block_seeds.get(index, 0):
+                    block_seeds[index] = block
         return sky_seeds, block_seeds
 
     def _propagate_edges(self, result):
         for direction, values in result.edges.items():
             target = tuple(result.key[index] + direction[index] for index in range(3))
             if target not in self.latest:
+                continue
+            if self.incoming.get((target, direction)) == values:
                 continue
             self.incoming[(target, direction)] = values
             self._refresh_neighbor(target)
@@ -277,7 +309,10 @@ class VoxelLightingEngine:
 
     def _refresh_neighbor(self, key):
         snapshot = self.latest[key]
-        sky_seeds, block_seeds = self._merge_incoming(key)
+        sky_seeds, block_seeds = self._merge_incoming(
+            key, snapshot.opacity, snapshot.sky_exposure, snapshot.emission,
+            snapshot.local_sky_seeds, snapshot.local_block_seeds,
+        )
         if snapshot.sky_seeds == sky_seeds and snapshot.block_seeds == block_seeds:
             return
         updated = replace(
@@ -299,10 +334,13 @@ class VoxelLightingEngine:
                 self.stale_results += 1
                 self._pump(result.key)
                 continue
+            previous = self.committed.get(result.key)
             self.committed[result.key] = result
             self.commits += 1
             committed += 1
-            if self.on_commit is not None:
+            if self.on_commit is not None and (self.notify_unchanged or previous is None
+                    or not np.array_equal(previous.sky, result.sky)
+                    or not np.array_equal(previous.block, result.block)):
                 try:
                     self.on_commit(result)
                 except Exception:
@@ -323,13 +361,14 @@ class VoxelLightingEngine:
         return not (self.pending or self.scheduled or self.completed)
 
     def sample(self, position, default_sky=15):
-        key = section_key(position)
-        light = self.committed.get(key)
+        x = math.floor(position[0] + 0.5)
+        y = math.floor(position[1] + 0.5)
+        z = math.floor(position[2] + 0.5)
+        size = SECTION_SIZE
+        light = self.committed.get((x // size, y // size, z // size))
         if light is None:
             return float(default_sky), 0.0
-        local = [int(math.floor(float(position[index]) + 0.5)) - key[index] * SECTION_SIZE
-                 for index in range(3)]
-        index = flat_index(*local)
+        index = x % size + size * (z % size + size * (y % size))
         return float(light.sky[index]), float(light.block[index])
 
     def close(self):

@@ -512,22 +512,15 @@ class Player:
         return self._position_in_water(self.position)
 
     def _position_in_water(self, position):
-        bounds = self._player_bounds(position)
-        ranges = [
-            range(math.floor(bounds[0][axis] - 0.5),
-                  math.ceil(bounds[1][axis] + 0.5) + 1)
-            for axis in range(3)
-        ]
+        low, high = self._player_bounds(position)
+        # Integer block centers strictly intersecting the player. Exclude
+        # touching faces using the same clearance as the collision solver.
+        ranges = [range(math.floor(low[i] - 0.5 + 1e-9) + 1,
+                        math.ceil(high[i] + 0.5 - 1e-9)) for i in range(3)]
         for x in ranges[0]:
             for y in ranges[1]:
                 for z in ranges[2]:
-                    if (x, y, z) not in self.gl.cubes.fluids:
-                        continue
-                    block_min = (x - 0.5, y - 0.5, z - 0.5)
-                    block_max = (x + 0.5, y + 0.5, z + 0.5)
-                    if all(bounds[1][axis] > block_min[axis] + 1e-9
-                           and bounds[0][axis] < block_max[axis] - 1e-9
-                           for axis in range(3)):
+                    if (x, y, z) in self.gl.cubes.fluids:
                         return True
         return False
 
@@ -809,41 +802,31 @@ class Player:
         if abs(amount) <= 1e-12:
             return 0.0
         bounds = self._player_bounds(position)
-        moved = position.copy()
-        moved[axis] += amount
-        moved_bounds = self._player_bounds(moved)
-        sweep_min = tuple(min(bounds[0][i], moved_bounds[0][i]) for i in range(3))
-        sweep_max = tuple(max(bounds[1][i], moved_bounds[1][i]) for i in range(3))
+        low, high = bounds
+        ranges = [range(math.floor(low[i] - 0.5 + 1e-9) + 1,
+                        math.ceil(high[i] + 0.5 - 1e-9)) for i in range(3)]
+        # Only the moving axis needs a swept, closed interval.
+        ranges[axis] = range(math.ceil(low[axis] + min(0, amount) - 0.5 - 1e-9),
+                             math.floor(high[axis] + max(0, amount) + 0.5 + 1e-9) + 1)
         allowed = amount
-
-        ranges = [
-            range(math.floor(sweep_min[i] - 0.5), math.ceil(sweep_max[i] + 0.5) + 1)
-            for i in range(3)
-        ]
         for block_x in ranges[0]:
             for block_y in ranges[1]:
                 for block_z in ranges[2]:
-                    if (block_x, block_y, block_z) not in self.gl.cubes.collidable:
+                    block = block_x, block_y, block_z
+                    if block not in self.gl.cubes.collidable:
                         continue
-                    block_min = (block_x - 0.5, block_y - 0.5, block_z - 0.5)
-                    block_max = (block_x + 0.5, block_y + 0.5, block_z + 0.5)
-                    if any(bounds[1][other] <= block_min[other] + 1e-9
-                           or bounds[0][other] >= block_max[other] - 1e-9
-                           for other in range(3) if other != axis):
-                        continue
-                    overlapping = (bounds[0][axis] < block_max[axis] - 1e-9
-                                   and bounds[1][axis] > block_min[axis] + 1e-9)
+                    center = block[axis]
+                    block_min, block_max = center - 0.5, center + 0.5
+                    overlapping = (low[axis] < block_max - 1e-9 and high[axis] > block_min + 1e-9)
                     if overlapping:
-                        block_center = (block_min[axis] + block_max[axis]) / 2
-                        moving_deeper = (abs(position[axis] + amount - block_center)
-                                         <= abs(position[axis] - block_center))
+                        moving_deeper = abs(position[axis] + amount - center) <= abs(position[axis] - center)
                         if moving_deeper:
                             allowed = 0.0
                         continue
-                    if amount > 0 and bounds[1][axis] <= block_min[axis] + 1e-9:
-                        allowed = min(allowed, block_min[axis] - bounds[1][axis])
-                    elif amount < 0 and bounds[0][axis] >= block_max[axis] - 1e-9:
-                        allowed = max(allowed, block_max[axis] - bounds[0][axis])
+                    if amount > 0 and high[axis] <= block_min + 1e-9:
+                        allowed = min(allowed, block_min - high[axis])
+                    elif amount < 0 and low[axis] >= block_max - 1e-9:
+                        allowed = max(allowed, block_max - low[axis])
         return allowed
 
     def intersects_block(self, block_position):

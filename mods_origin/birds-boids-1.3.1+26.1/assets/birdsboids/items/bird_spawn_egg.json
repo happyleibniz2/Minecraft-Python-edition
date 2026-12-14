@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "birdsboids:item/bird_spawn_egg"
+  }
+}

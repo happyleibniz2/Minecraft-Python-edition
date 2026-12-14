@@ -170,16 +170,25 @@ def capture_back(host, filename):
     return _save_color_buffer(host, filename, GL_BACK)
 
 
-def measure_frames(draw_frame, frames=100, budget_ms=33.0):
-    """Measure complete update/draw/flip frames with a monotonic clock."""
+def measure_frames(draw_frame, frames=100, budget_ms=33.0, synchronize_gpu=False):
+    """Measure complete update/draw/flip frames with a monotonic clock.
+
+    ``synchronize_gpu`` includes rendering work that OpenGL would otherwise
+    queue asynchronously. Use it for renderer benchmarks; leaving it disabled
+    retains the original update/submission timing used by older tests.
+    """
+    from OpenGL.GL import glFinish
     samples = []
     for _ in range(frames):
+        if synchronize_gpu:
+            glFinish()
         started = time.perf_counter()
         draw_frame()
+        if synchronize_gpu:
+            glFinish()
         samples.append(time.perf_counter() - started)
     # Do not let asynchronous GPU work leak into the next test's scene setup or
-    # benchmark.  The fence is intentionally outside the measured samples.
-    from OpenGL.GL import glFinish
+    # benchmark. The final fence remains outside the measured samples.
     glFinish()
     average_ms = sum(samples) / len(samples) * 1000
     maximum_ms = max(samples) * 1000

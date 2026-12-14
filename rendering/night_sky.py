@@ -136,7 +136,8 @@ class NightSky:
         previous_vao = glGetIntegerv(GL_VERTEX_ARRAY_BINDING)
         glPushAttrib(GL_ENABLE_BIT | GL_DEPTH_BUFFER_BIT | GL_COLOR_BUFFER_BIT | GL_CURRENT_BIT)
         try:
-            glDisable(GL_DEPTH_TEST)
+            glEnable(GL_DEPTH_TEST)
+            glDepthFunc(GL_LEQUAL)
             glDepthMask(GL_FALSE)
             glDisable(GL_BLEND)
             glDisable(GL_CULL_FACE)

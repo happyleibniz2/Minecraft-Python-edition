@@ -1,0 +1,34 @@
+{
+    "blend": {
+        "func": "add",
+        "srcrgb": "srcalpha",
+        "dstrgb": "1-srcalpha"
+    },
+    "vertex": "projectmach:mach_hud_shape",
+    "fragment": "projectmach:mach_hud_shape",
+    "attributes": [
+        "Position",
+        "UV0"
+    ],
+    "samplers": [],
+    "uniforms": [
+        { "name": "Offline", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "ModelViewMat", "type": "matrix4x4", "count": 16, "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ] },
+        { "name": "ProjMat", "type": "matrix4x4", "count": 16, "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ] },
+        { "name": "Center", "type": "float", "count": 2, "values": [ 0.0, 0.0 ] },
+        { "name": "HalfSize", "type": "float", "count": 2, "values": [ 50.0, 20.0 ] },
+        { "name": "FillColor", "type": "float", "count": 4, "values": [ 0.04, 0.05, 0.08, 0.55 ] },
+        { "name": "StrokeColor", "type": "float", "count": 4, "values": [ 1.0, 1.0, 1.0, 0.25 ] },
+        { "name": "GlowColor", "type": "float", "count": 4, "values": [ 0.6, 0.8, 1.0, 0.0 ] },
+        { "name": "Radius", "type": "float", "count": 1, "values": [ 10.0 ] },
+        { "name": "StrokeThickness", "type": "float", "count": 1, "values": [ 1.5 ] },
+        { "name": "GlowWidth", "type": "float", "count": 1, "values": [ 4.0 ] },
+        { "name": "Progress", "type": "float", "count": 1, "values": [ 1.0 ] },
+        { "name": "ProgressSoftness", "type": "float", "count": 1, "values": [ 1.0 ] },
+        { "name": "SweepAmount", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "SweepSpeed", "type": "float", "count": 1, "values": [ 0.35 ] },
+        { "name": "SweepWidth", "type": "float", "count": 1, "values": [ 0.06 ] },
+        { "name": "Time", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "DebugMode", "type": "float", "count": 1, "values": [ 0.0 ] }
+    ]
+}

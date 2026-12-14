@@ -1,0 +1,23 @@
+{
+  "parent": "projectmach:become_a_meteor",
+  "display": {
+    "icon": {
+      "id": "minecraft:ender_eye"
+    },
+    "title": {
+      "translate": "advancements.projectmach.transcend_time.title"
+    },
+    "description": {
+      "translate": "advancements.projectmach.transcend_time.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "code": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

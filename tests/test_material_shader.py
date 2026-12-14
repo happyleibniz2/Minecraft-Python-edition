@@ -69,12 +69,54 @@ class AnimeMaterialShaderTests(unittest.TestCase):
         )
         assert_no_gl_error("anime material generated-world frame")
 
+    def test_merged_visible_meshes_match_individual_ranges(self):
+        self.manager.set_active("anime_illustration", persist=False)
+        renderer = self.manager.world_renderer
+        renderer.merge_visible_meshes = True
+        for _ in range(4):
+            draw_style_frame(self.scene)
+        merged = capture_back(self.host, "phase3_anime_merged.png")
+        renderer.merge_visible_meshes = False
+        try:
+            draw_style_frame(self.scene)
+            individual = capture_back(self.host, "phase3_anime_individual.png")
+        finally:
+            renderer.merge_visible_meshes = True
+        self.assertTrue(
+            compare_screenshots(str(merged), str(individual)),
+            "Merged VBOs changed the rendered world",
+        )
+        assert_no_gl_error("merged versus individual anime meshes")
+
     def test_original_unchanged(self):
         self.assertTrue(
             compare_screenshots(str(self.original), str(self.original_after_creation)),
             "Creating or dispatching the anime shader altered original output",
         )
         assert_no_gl_error("original regression after anime shader creation")
+
+    def test_releasing_a_section_keeps_other_ranges_on_the_page_live(self):
+        import numpy as np
+        from OpenGL.GL import GL_QUADS, glIsBuffer
+        from game.blocks.MeshCompiler import CompiledMesh, CompiledRange
+        from game.graphics import ChunkBufferPool, DisposableBatch
+
+        pool = ChunkBufferPool()
+        mesh = CompiledMesh(np.zeros((4, 12), dtype=np.float32), (CompiledRange(GL_QUADS, None, 0, 4),))
+        a, b = DisposableBatch(pool), DisposableBatch(pool)
+        try:
+            page = a.add_compiled(mesh)
+            self.assertIs(page, b.add_compiled(mesh))
+            self.assertNotEqual(a.vertex_lists[0].first, b.vertex_lists[0].first)
+            buffer_id = page.buffer_id
+            a.dispose()
+            self.assertTrue(glIsBuffer(buffer_id))
+            self.assertEqual(len(pool.pages), 1)
+        finally:
+            a.dispose()
+            b.dispose()
+        self.assertFalse(glIsBuffer(buffer_id))
+        self.assertEqual(pool.pages, [])
 
     def test_frame_time_acceptable(self):
         self.manager.set_active("anime_illustration", persist=False)

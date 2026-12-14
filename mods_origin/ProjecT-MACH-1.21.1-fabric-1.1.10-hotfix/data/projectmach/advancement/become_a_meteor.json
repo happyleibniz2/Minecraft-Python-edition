@@ -1,0 +1,23 @@
+{
+  "parent": "projectmach:break_sound_barrier",
+  "display": {
+    "icon": {
+      "id": "minecraft:firework_rocket"
+    },
+    "title": {
+      "translate": "advancements.projectmach.become_a_meteor.title"
+    },
+    "description": {
+      "translate": "advancements.projectmach.become_a_meteor.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "code": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

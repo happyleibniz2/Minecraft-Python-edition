@@ -1,0 +1,296 @@
+{
+  "mappings": {
+    "dev/local/elytraflightfx/mixin/CameraInvoker": {
+      "rotation": "field_21518:Lorg/joml/Quaternionf;",
+      "setPosition": "method_19322(Lnet/minecraft/class_243;)V"
+    },
+    "dev/local/elytraflightfx/mixin/CameraMixin": {
+      "setup": "Lnet/minecraft/class_4184;method_19321(Lnet/minecraft/class_1922;Lnet/minecraft/class_1297;ZZF)V"
+    },
+    "dev/local/elytraflightfx/mixin/CapeLayerMixin": {
+      "render": "Lnet/minecraft/class_972;method_4177(Lnet/minecraft/class_4587;Lnet/minecraft/class_4597;ILnet/minecraft/class_742;FFFFFF)V"
+    },
+    "dev/local/elytraflightfx/mixin/ClientPacketListenerChunkMixin": {
+      "handleLevelChunkWithLight": "Lnet/minecraft/class_634;method_11128(Lnet/minecraft/class_2672;)V"
+    },
+    "dev/local/elytraflightfx/mixin/ClientPacketListenerEntitySyncMixin": {
+      "handleMoveEntity": "Lnet/minecraft/class_634;method_11155(Lnet/minecraft/class_2684;)V",
+      "handleTeleportEntity": "Lnet/minecraft/class_634;method_11086(Lnet/minecraft/class_2777;)V"
+    },
+    "dev/local/elytraflightfx/mixin/ClientPacketListenerMotionMixin": {
+      "handleSetEntityMotion": "Lnet/minecraft/class_634;method_11132(Lnet/minecraft/class_2743;)V"
+    },
+    "dev/local/elytraflightfx/mixin/EntityRenderDispatcherMixin": {
+      "render": "Lnet/minecraft/class_898;method_3954(Lnet/minecraft/class_1297;DDDFFLnet/minecraft/class_4587;Lnet/minecraft/class_4597;I)V"
+    },
+    "dev/local/elytraflightfx/mixin/EntityRenderDistanceMixin": {
+      "shouldRenderAtSqrDistance": "Lnet/minecraft/class_1297;method_5640(D)Z"
+    },
+    "dev/local/elytraflightfx/mixin/EntitySharedFlagInvoker": {
+      "setSharedFlag": "method_5729(IZ)V"
+    },
+    "dev/local/elytraflightfx/mixin/EntityTurnMixin": {
+      "turn": "Lnet/minecraft/class_1297;method_5872(DD)V"
+    },
+    "dev/local/elytraflightfx/mixin/FirstPersonHandHider": {
+      "renderHandsWithItems": "Lnet/minecraft/class_759;method_22976(FLnet/minecraft/class_4587;Lnet/minecraft/class_4597$class_4598;Lnet/minecraft/class_746;I)V"
+    },
+    "dev/local/elytraflightfx/mixin/FogRendererMixin": {
+      "setupFog": "Lnet/minecraft/class_758;method_3211(Lnet/minecraft/class_4184;Lnet/minecraft/class_758$class_4596;FZF)V"
+    },
+    "dev/local/elytraflightfx/mixin/GameRendererFovMixin": {
+      "getFov": "Lnet/minecraft/class_757;method_3196(Lnet/minecraft/class_4184;FZ)D"
+    },
+    "dev/local/elytraflightfx/mixin/GameRendererFrameMixin": {
+      "render": "Lnet/minecraft/class_757;method_3192(Lnet/minecraft/class_9779;Z)V"
+    },
+    "dev/local/elytraflightfx/mixin/GameRendererPickMixin": {
+      "pick": "Lnet/minecraft/class_757;method_3190(F)V"
+    },
+    "dev/local/elytraflightfx/mixin/GameRendererPostLevelMixin": {
+      "Lnet/minecraft/client/renderer/LevelRenderer;renderLevel(Lnet/minecraft/client/DeltaTracker;ZLnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/GameRenderer;Lnet/minecraft/client/renderer/LightTexture;Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;)V": "Lnet/minecraft/class_761;method_22710(Lnet/minecraft/class_9779;ZLnet/minecraft/class_4184;Lnet/minecraft/class_757;Lnet/minecraft/class_765;Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;)V",
+      "renderLevel": "Lnet/minecraft/class_757;method_3188(Lnet/minecraft/class_9779;)V"
+    },
+    "dev/local/elytraflightfx/mixin/GuiCrosshairMixin": {
+      "renderCrosshair": "Lnet/minecraft/class_329;method_1736(Lnet/minecraft/class_332;Lnet/minecraft/class_9779;)V"
+    },
+    "dev/local/elytraflightfx/mixin/GuiRenderMixin": {
+      "render": "Lnet/minecraft/class_329;method_1753(Lnet/minecraft/class_332;Lnet/minecraft/class_9779;)V"
+    },
+    "dev/local/elytraflightfx/mixin/HandBobMixin": {
+      "bobHurt": "Lnet/minecraft/class_757;method_3198(Lnet/minecraft/class_4587;F)V",
+      "bobView": "Lnet/minecraft/class_757;method_3186(Lnet/minecraft/class_4587;F)V"
+    },
+    "dev/local/elytraflightfx/mixin/HandBobTermMixin": {
+      "renderHandsWithItems": "Lnet/minecraft/class_759;method_22976(FLnet/minecraft/class_4587;Lnet/minecraft/class_4597$class_4598;Lnet/minecraft/class_746;I)V"
+    },
+    "dev/local/elytraflightfx/mixin/HandProbeMixin": {
+      "renderHandsWithItems": "Lnet/minecraft/class_759;method_22976(FLnet/minecraft/class_4587;Lnet/minecraft/class_4597$class_4598;Lnet/minecraft/class_746;I)V"
+    },
+    "dev/local/elytraflightfx/mixin/HumanoidArmorLayerMixin": {
+      "renderArmorPiece": "Lnet/minecraft/class_970;method_4169(Lnet/minecraft/class_4587;Lnet/minecraft/class_4597;Lnet/minecraft/class_1309;Lnet/minecraft/class_1304;ILnet/minecraft/class_572;)V"
+    },
+    "dev/local/elytraflightfx/mixin/HumanoidModelAccessor": {
+      "leftArm": "field_27433:Lnet/minecraft/class_630;",
+      "leftLeg": "field_3397:Lnet/minecraft/class_630;",
+      "rightArm": "field_3401:Lnet/minecraft/class_630;",
+      "rightLeg": "field_3392:Lnet/minecraft/class_630;"
+    },
+    "dev/local/elytraflightfx/mixin/ItemInHandRollMixin": {
+      "renderHandsWithItems": "Lnet/minecraft/class_759;method_22976(FLnet/minecraft/class_4587;Lnet/minecraft/class_4597$class_4598;Lnet/minecraft/class_746;I)V"
+    },
+    "dev/local/elytraflightfx/mixin/KeyboardHandlerMixin": {
+      "keyPress": "Lnet/minecraft/class_309;method_1466(JIIII)V"
+    },
+    "dev/local/elytraflightfx/mixin/LivingEntityFallFlyingMixin": {
+      "Lnet/minecraft/world/item/ElytraItem;isFlyEnabled(Lnet/minecraft/world/item/ItemStack;)Z": "Lnet/minecraft/class_1770;method_7804(Lnet/minecraft/class_1799;)Z",
+      "Lnet/minecraft/world/item/ItemStack;is(Lnet/minecraft/world/item/Item;)Z": "Lnet/minecraft/class_1799;method_31574(Lnet/minecraft/class_1792;)Z",
+      "updateFallFlying": "Lnet/minecraft/class_1309;method_6053()V"
+    },
+    "dev/local/elytraflightfx/mixin/LivingEntityTravelMixin": {
+      "travel": "Lnet/minecraft/class_1309;method_6091(Lnet/minecraft/class_243;)V"
+    },
+    "dev/local/elytraflightfx/mixin/LivingEntityWalkAnimMixin": {
+      "updateWalkAnimation": "Lnet/minecraft/class_1309;method_48565(F)V"
+    },
+    "dev/local/elytraflightfx/mixin/LivingFallMixin": {
+      "causeFallDamage": "Lnet/minecraft/class_1309;method_5747(FFLnet/minecraft/class_1282;)Z"
+    },
+    "dev/local/elytraflightfx/mixin/LocalPlayerCreativeFlightMixin": {
+      "aiStep": "Lnet/minecraft/class_746;method_6007()V"
+    },
+    "dev/local/elytraflightfx/mixin/LocalPlayerSendPositionMixin": {
+      "sendPosition": "Lnet/minecraft/class_746;method_3136()V"
+    },
+    "dev/local/elytraflightfx/mixin/LocalPlayerSneakMixin": {
+      "isShiftKeyDown": "Lnet/minecraft/class_746;method_5715()Z"
+    },
+    "dev/local/elytraflightfx/mixin/PlayerBreakSpeedMixin": {
+      "getDestroySpeed": "Lnet/minecraft/class_1657;method_7351(Lnet/minecraft/class_2680;)F"
+    },
+    "dev/local/elytraflightfx/mixin/PlayerDataPersistenceMixin": {
+      "addAdditionalSaveData": "Lnet/minecraft/class_1657;method_5652(Lnet/minecraft/class_2487;)V",
+      "readAdditionalSaveData": "Lnet/minecraft/class_1657;method_5749(Lnet/minecraft/class_2487;)V"
+    },
+    "dev/local/elytraflightfx/mixin/PlayerElytraFlyMixin": {
+      "tryToStartFallFlying": "Lnet/minecraft/class_1657;method_23668()Z"
+    },
+    "dev/local/elytraflightfx/mixin/PlayerElytraStartBlockMixin": {
+      "tryToStartFallFlying": "Lnet/minecraft/class_1657;method_23668()Z"
+    },
+    "dev/local/elytraflightfx/mixin/PlayerModelPoseMixin": {
+      "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V": "Lnet/minecraft/class_572;method_17087(Lnet/minecraft/class_1309;FFFFF)V"
+    },
+    "dev/local/elytraflightfx/mixin/PlayerRendererElytraPoseMixin": {
+      "setupRotations": "Lnet/minecraft/class_1007;method_4212(Lnet/minecraft/class_742;Lnet/minecraft/class_4587;FFFF)V"
+    },
+    "dev/local/elytraflightfx/mixin/ProjectileAimMixin": {
+      "shootFromRotation": "Lnet/minecraft/class_1676;method_24919(Lnet/minecraft/class_1297;FFFFF)V"
+    },
+    "dev/local/elytraflightfx/mixin/RemotePlayerRenderDistanceMixin": {
+      "shouldRenderAtSqrDistance": "Lnet/minecraft/class_745;method_5640(D)Z"
+    },
+    "dev/local/elytraflightfx/mixin/ServerFloatingGuardMixin": {
+      "tick": "Lnet/minecraft/class_3244;method_18784()V"
+    },
+    "dev/local/elytraflightfx/mixin/ServerMoveBookkeepingAccessor": {
+      "firstGoodX": "field_14130:D",
+      "firstGoodY": "field_14146:D",
+      "firstGoodZ": "field_14128:D",
+      "lastGoodX": "field_14145:D",
+      "lastGoodY": "field_14126:D",
+      "lastGoodZ": "field_14144:D"
+    },
+    "dev/local/elytraflightfx/mixin/SoundEngineMixin": {
+      "play": "Lnet/minecraft/class_1140;method_4854(Lnet/minecraft/class_1113;)V"
+    }
+  },
+  "data": {
+    "named:intermediary": {
+      "dev/local/elytraflightfx/mixin/CameraInvoker": {
+        "rotation": "field_21518:Lorg/joml/Quaternionf;",
+        "setPosition": "method_19322(Lnet/minecraft/class_243;)V"
+      },
+      "dev/local/elytraflightfx/mixin/CameraMixin": {
+        "setup": "Lnet/minecraft/class_4184;method_19321(Lnet/minecraft/class_1922;Lnet/minecraft/class_1297;ZZF)V"
+      },
+      "dev/local/elytraflightfx/mixin/CapeLayerMixin": {
+        "render": "Lnet/minecraft/class_972;method_4177(Lnet/minecraft/class_4587;Lnet/minecraft/class_4597;ILnet/minecraft/class_742;FFFFFF)V"
+      },
+      "dev/local/elytraflightfx/mixin/ClientPacketListenerChunkMixin": {
+        "handleLevelChunkWithLight": "Lnet/minecraft/class_634;method_11128(Lnet/minecraft/class_2672;)V"
+      },
+      "dev/local/elytraflightfx/mixin/ClientPacketListenerEntitySyncMixin": {
+        "handleMoveEntity": "Lnet/minecraft/class_634;method_11155(Lnet/minecraft/class_2684;)V",
+        "handleTeleportEntity": "Lnet/minecraft/class_634;method_11086(Lnet/minecraft/class_2777;)V"
+      },
+      "dev/local/elytraflightfx/mixin/ClientPacketListenerMotionMixin": {
+        "handleSetEntityMotion": "Lnet/minecraft/class_634;method_11132(Lnet/minecraft/class_2743;)V"
+      },
+      "dev/local/elytraflightfx/mixin/EntityRenderDispatcherMixin": {
+        "render": "Lnet/minecraft/class_898;method_3954(Lnet/minecraft/class_1297;DDDFFLnet/minecraft/class_4587;Lnet/minecraft/class_4597;I)V"
+      },
+      "dev/local/elytraflightfx/mixin/EntityRenderDistanceMixin": {
+        "shouldRenderAtSqrDistance": "Lnet/minecraft/class_1297;method_5640(D)Z"
+      },
+      "dev/local/elytraflightfx/mixin/EntitySharedFlagInvoker": {
+        "setSharedFlag": "method_5729(IZ)V"
+      },
+      "dev/local/elytraflightfx/mixin/EntityTurnMixin": {
+        "turn": "Lnet/minecraft/class_1297;method_5872(DD)V"
+      },
+      "dev/local/elytraflightfx/mixin/FirstPersonHandHider": {
+        "renderHandsWithItems": "Lnet/minecraft/class_759;method_22976(FLnet/minecraft/class_4587;Lnet/minecraft/class_4597$class_4598;Lnet/minecraft/class_746;I)V"
+      },
+      "dev/local/elytraflightfx/mixin/FogRendererMixin": {
+        "setupFog": "Lnet/minecraft/class_758;method_3211(Lnet/minecraft/class_4184;Lnet/minecraft/class_758$class_4596;FZF)V"
+      },
+      "dev/local/elytraflightfx/mixin/GameRendererFovMixin": {
+        "getFov": "Lnet/minecraft/class_757;method_3196(Lnet/minecraft/class_4184;FZ)D"
+      },
+      "dev/local/elytraflightfx/mixin/GameRendererFrameMixin": {
+        "render": "Lnet/minecraft/class_757;method_3192(Lnet/minecraft/class_9779;Z)V"
+      },
+      "dev/local/elytraflightfx/mixin/GameRendererPickMixin": {
+        "pick": "Lnet/minecraft/class_757;method_3190(F)V"
+      },
+      "dev/local/elytraflightfx/mixin/GameRendererPostLevelMixin": {
+        "Lnet/minecraft/client/renderer/LevelRenderer;renderLevel(Lnet/minecraft/client/DeltaTracker;ZLnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/GameRenderer;Lnet/minecraft/client/renderer/LightTexture;Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;)V": "Lnet/minecraft/class_761;method_22710(Lnet/minecraft/class_9779;ZLnet/minecraft/class_4184;Lnet/minecraft/class_757;Lnet/minecraft/class_765;Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;)V",
+        "renderLevel": "Lnet/minecraft/class_757;method_3188(Lnet/minecraft/class_9779;)V"
+      },
+      "dev/local/elytraflightfx/mixin/GuiCrosshairMixin": {
+        "renderCrosshair": "Lnet/minecraft/class_329;method_1736(Lnet/minecraft/class_332;Lnet/minecraft/class_9779;)V"
+      },
+      "dev/local/elytraflightfx/mixin/GuiRenderMixin": {
+        "render": "Lnet/minecraft/class_329;method_1753(Lnet/minecraft/class_332;Lnet/minecraft/class_9779;)V"
+      },
+      "dev/local/elytraflightfx/mixin/HandBobMixin": {
+        "bobHurt": "Lnet/minecraft/class_757;method_3198(Lnet/minecraft/class_4587;F)V",
+        "bobView": "Lnet/minecraft/class_757;method_3186(Lnet/minecraft/class_4587;F)V"
+      },
+      "dev/local/elytraflightfx/mixin/HandBobTermMixin": {
+        "renderHandsWithItems": "Lnet/minecraft/class_759;method_22976(FLnet/minecraft/class_4587;Lnet/minecraft/class_4597$class_4598;Lnet/minecraft/class_746;I)V"
+      },
+      "dev/local/elytraflightfx/mixin/HandProbeMixin": {
+        "renderHandsWithItems": "Lnet/minecraft/class_759;method_22976(FLnet/minecraft/class_4587;Lnet/minecraft/class_4597$class_4598;Lnet/minecraft/class_746;I)V"
+      },
+      "dev/local/elytraflightfx/mixin/HumanoidArmorLayerMixin": {
+        "renderArmorPiece": "Lnet/minecraft/class_970;method_4169(Lnet/minecraft/class_4587;Lnet/minecraft/class_4597;Lnet/minecraft/class_1309;Lnet/minecraft/class_1304;ILnet/minecraft/class_572;)V"
+      },
+      "dev/local/elytraflightfx/mixin/HumanoidModelAccessor": {
+        "leftArm": "field_27433:Lnet/minecraft/class_630;",
+        "leftLeg": "field_3397:Lnet/minecraft/class_630;",
+        "rightArm": "field_3401:Lnet/minecraft/class_630;",
+        "rightLeg": "field_3392:Lnet/minecraft/class_630;"
+      },
+      "dev/local/elytraflightfx/mixin/ItemInHandRollMixin": {
+        "renderHandsWithItems": "Lnet/minecraft/class_759;method_22976(FLnet/minecraft/class_4587;Lnet/minecraft/class_4597$class_4598;Lnet/minecraft/class_746;I)V"
+      },
+      "dev/local/elytraflightfx/mixin/KeyboardHandlerMixin": {
+        "keyPress": "Lnet/minecraft/class_309;method_1466(JIIII)V"
+      },
+      "dev/local/elytraflightfx/mixin/LivingEntityFallFlyingMixin": {
+        "Lnet/minecraft/world/item/ElytraItem;isFlyEnabled(Lnet/minecraft/world/item/ItemStack;)Z": "Lnet/minecraft/class_1770;method_7804(Lnet/minecraft/class_1799;)Z",
+        "Lnet/minecraft/world/item/ItemStack;is(Lnet/minecraft/world/item/Item;)Z": "Lnet/minecraft/class_1799;method_31574(Lnet/minecraft/class_1792;)Z",
+        "updateFallFlying": "Lnet/minecraft/class_1309;method_6053()V"
+      },
+      "dev/local/elytraflightfx/mixin/LivingEntityTravelMixin": {
+        "travel": "Lnet/minecraft/class_1309;method_6091(Lnet/minecraft/class_243;)V"
+      },
+      "dev/local/elytraflightfx/mixin/LivingEntityWalkAnimMixin": {
+        "updateWalkAnimation": "Lnet/minecraft/class_1309;method_48565(F)V"
+      },
+      "dev/local/elytraflightfx/mixin/LivingFallMixin": {
+        "causeFallDamage": "Lnet/minecraft/class_1309;method_5747(FFLnet/minecraft/class_1282;)Z"
+      },
+      "dev/local/elytraflightfx/mixin/LocalPlayerCreativeFlightMixin": {
+        "aiStep": "Lnet/minecraft/class_746;method_6007()V"
+      },
+      "dev/local/elytraflightfx/mixin/LocalPlayerSendPositionMixin": {
+        "sendPosition": "Lnet/minecraft/class_746;method_3136()V"
+      },
+      "dev/local/elytraflightfx/mixin/LocalPlayerSneakMixin": {
+        "isShiftKeyDown": "Lnet/minecraft/class_746;method_5715()Z"
+      },
+      "dev/local/elytraflightfx/mixin/PlayerBreakSpeedMixin": {
+        "getDestroySpeed": "Lnet/minecraft/class_1657;method_7351(Lnet/minecraft/class_2680;)F"
+      },
+      "dev/local/elytraflightfx/mixin/PlayerDataPersistenceMixin": {
+        "addAdditionalSaveData": "Lnet/minecraft/class_1657;method_5652(Lnet/minecraft/class_2487;)V",
+        "readAdditionalSaveData": "Lnet/minecraft/class_1657;method_5749(Lnet/minecraft/class_2487;)V"
+      },
+      "dev/local/elytraflightfx/mixin/PlayerElytraFlyMixin": {
+        "tryToStartFallFlying": "Lnet/minecraft/class_1657;method_23668()Z"
+      },
+      "dev/local/elytraflightfx/mixin/PlayerElytraStartBlockMixin": {
+        "tryToStartFallFlying": "Lnet/minecraft/class_1657;method_23668()Z"
+      },
+      "dev/local/elytraflightfx/mixin/PlayerModelPoseMixin": {
+        "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V": "Lnet/minecraft/class_572;method_17087(Lnet/minecraft/class_1309;FFFFF)V"
+      },
+      "dev/local/elytraflightfx/mixin/PlayerRendererElytraPoseMixin": {
+        "setupRotations": "Lnet/minecraft/class_1007;method_4212(Lnet/minecraft/class_742;Lnet/minecraft/class_4587;FFFF)V"
+      },
+      "dev/local/elytraflightfx/mixin/ProjectileAimMixin": {
+        "shootFromRotation": "Lnet/minecraft/class_1676;method_24919(Lnet/minecraft/class_1297;FFFFF)V"
+      },
+      "dev/local/elytraflightfx/mixin/RemotePlayerRenderDistanceMixin": {
+        "shouldRenderAtSqrDistance": "Lnet/minecraft/class_745;method_5640(D)Z"
+      },
+      "dev/local/elytraflightfx/mixin/ServerFloatingGuardMixin": {
+        "tick": "Lnet/minecraft/class_3244;method_18784()V"
+      },
+      "dev/local/elytraflightfx/mixin/ServerMoveBookkeepingAccessor": {
+        "firstGoodX": "field_14130:D",
+        "firstGoodY": "field_14146:D",
+        "firstGoodZ": "field_14128:D",
+        "lastGoodX": "field_14145:D",
+        "lastGoodY": "field_14126:D",
+        "lastGoodZ": "field_14144:D"
+      },
+      "dev/local/elytraflightfx/mixin/SoundEngineMixin": {
+        "play": "Lnet/minecraft/class_1140;method_4854(Lnet/minecraft/class_1113;)V"
+      }
+    }
+  }
+}

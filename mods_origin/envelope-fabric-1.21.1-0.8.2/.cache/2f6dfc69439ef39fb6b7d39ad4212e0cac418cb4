@@ -1,0 +1,15 @@
+// 1.21.1	2026-10-10T11:12:04.8051309	Tags for minecraft:item mod id envelope
+68f246f71ae9f6e70afc3b182652d81a9baf370a data/envelope/tags/item/bat_food.json
+95695b11b060515b079fa2f43cce8598b6be2640 data/envelope/tags/item/cannot_be_packaged.json
+30aab3627e54d423473ecc3fa42d19d5ceafd147 data/envelope/tags/item/courier_food.json
+b2e745bc80468e8a16661bf721fcbfc989477e46 data/envelope/tags/item/letters.json
+1ad3bd39cdcb43cd76542ff282fbe59b59a65d11 data/envelope/tags/item/mailable.json
+981dc8ce018cf7fbc7d1ed8909d82a8df8808862 data/envelope/tags/item/packages.json
+8bb27f7087e2f45d4c2487e32ea0b450e2332679 data/envelope/tags/item/pigeonholes.json
+6432049adb42ef1cbb3b48bd367f4abc1ea00f7d data/envelope/tags/item/pigeon_food.json
+9e1b107464c979b64494c1675d7e70732365a773 data/envelope/tags/item/regular_seal_stamps.json
+b372936b385d0dc6c11c3c63df6ddceb6293a29a data/envelope/tags/item/seal_stamps.json
+7ac57902a3f34c01ee83f2494b639f97006fd03a data/envelope/tags/item/villager_feeding_pigeon_food_common.json
+d6c4047d7ade6e7a1a803325e84c4939982fa0b3 data/envelope/tags/item/villager_feeding_pigeon_food_rare.json
+6871b1830ee993998ede4d3c7d711d9b6a87da45 data/envelope/tags/item/villager_feeding_pigeon_food_uncommon.json
+5e7c760621586934c47d721d06be94fdb2693f4e data/envelope/tags/item/waste_scoopable.json

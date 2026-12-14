@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "birds-boids",
+  "version": "1.3.1+26.1",
+  "name": "Birds Boids",
+  "description": "Adds birds to the game",
+  "authors": [
+    "Tomate0613"
+  ],
+  "contact": {},
+  "license": "MIT",
+  "icon": "assets/birdsboids/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "dev.doublekekse.birdsboids.BirdsBoids"
+    ],
+    "client": [
+      "dev.doublekekse.birdsboids.client.BirdsBoidsClient"
+    ]
+  },
+  "mixins": [],
+  "depends": {
+    "fabricloader": ">=0.18.5",
+    "fabric-api": "*",
+    "boids": "*",
+    "minecraft": "26.1"
+  }
+}

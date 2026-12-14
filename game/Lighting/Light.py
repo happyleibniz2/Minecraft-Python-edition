@@ -6,7 +6,7 @@ import numpy as np
 from OpenGL.GL import *
 from OpenGL.GLU import gluLookAt
 from game.shader_utils import compile_shader_program
-from game.Lighting.SectionLighting import VoxelLightingEngine, section_key
+from game.Lighting.SectionLighting import BLOCK_EMISSION, SECTION_SIZE, VoxelLightingEngine, section_key
 import settings
 
 
@@ -234,11 +234,19 @@ void main() {
 
     float skyVisibility = clamp(voxelSkyLight, 0.0, 1.0);
     float sunShadowStrength = dayAmount * 0.82 * (1.0 - weatherStrength * 0.72);
-    float sunShadow = mix(1.0, realtimeShadow(), sunShadowStrength * skyVisibility);
-    float cloudField = cloudNoise((worldPosition.xz + cloudOffset) * 0.018);
-    float cloudThreshold = 0.82 - cloudCoverage * 0.45;
-    float cloudDensity = smoothstep(cloudThreshold, cloudThreshold + 0.16, cloudField);
-    float cloudShadow = 1.0 - cloudDensity * 0.24 * dayAmount * skyVisibility;
+    float shadowInfluence = sunShadowStrength * skyVisibility;
+    float sunShadow = 1.0;
+    float cloudShadow = 1.0;
+    // GLSL evaluates both mix() arguments. Branch explicitly so caves and the
+    // night side do not pay for shadow-map fetches and cloud noise that would
+    // subsequently be multiplied by zero.
+    if (shadowInfluence > 0.0001) {
+        sunShadow = mix(1.0, realtimeShadow(), shadowInfluence);
+        float cloudField = cloudNoise((worldPosition.xz + cloudOffset) * 0.018);
+        float cloudThreshold = 0.82 - cloudCoverage * 0.45;
+        float cloudDensity = smoothstep(cloudThreshold, cloudThreshold + 0.16, cloudField);
+        cloudShadow = 1.0 - cloudDensity * 0.24 * dayAmount * skyVisibility;
+    }
     // Sun and cloud shadows belong only to skylight. They must neither appear
     // in enclosed caves nor darken a torch's local block light.
     illumination = max(skylight * min(sunShadow, cloudShadow), torchColor);
@@ -357,7 +365,7 @@ class Light:
         self.voxel_lighting = VoxelLightingEngine(
             snapshot_provider=self._snapshot_light_section,
             asynchronous=True, workers=getattr(settings, "LIGHT_WORKERS", 1),
-            on_commit=self._light_section_committed,
+            on_commit=self._light_section_committed, notify_unchanged=False,
         )
 
     def invalidate_block(self, position):
@@ -370,27 +378,33 @@ class Light:
         cubes = getattr(self.gl, "cubes", None)
         if cubes is None:
             return None
-        opacity = np.zeros(16 ** 3, dtype=bool)
-        emission = np.zeros(16 ** 3, dtype=np.uint8)
-        exposure = np.zeros(16 ** 3, dtype=bool)
-        origin = tuple(component * 16 for component in key)
-        for y in range(16):
-            for z in range(16):
-                for x in range(16):
-                    position = (origin[0] + x, origin[1] + y, origin[2] + z)
-                    index = x + 16 * (z + 16 * y)
-                    cube = cubes.cubes.get(position)
-                    if cube is not None:
-                        opacity[index] = cube.type == "solid"
-                        emission[index] = {
-                            "torch": 14, "glowstone": 15, "lamp": 15, "lava": 12,
-                        }.get(cube.name, 0)
-                    highest = cubes.sky_heights.get(
-                        (position[0], position[2]), settings.WORLD_MIN_Y - 1,
-                    )
-                    exposure[index] = position[1] > highest and not opacity[index]
+        size = SECTION_SIZE
+        x0, y0, z0 = (component * size for component in key)
+        opacity = np.zeros((size, size, size), dtype=bool)
+        emission = np.zeros(opacity.shape, dtype=np.uint8)
+        chunk_size = getattr(cubes, 'RENDER_CHUNK_SIZE', ())
+        if chunk_size and all(size % axis == 0 for axis in chunk_size):
+            sx, sy, sz = chunk_size
+            for y in range(0, size, sy):
+                for z in range(0, size, sz):
+                    for x in range(0, size, sx):
+                        chunk_key = (x0 + x) // sx, (y0 + y) // sy, (z0 + z) // sz
+                        chunk = cubes.render_chunks.get(chunk_key)
+                        if chunk is not None:
+                            opacity[y:y+sy, z:z+sz, x:x+sx] = chunk.opaque
+                            emission[y:y+sy, z:z+sz, x:x+sx] = chunk.emission
+        else:
+            # Dict-only worlds and custom section sizes use the same material rules.
+            for y, z, x in np.ndindex(opacity.shape):
+                cube = cubes.cubes.get((x0 + x, y0 + y, z0 + z))
+                if cube is not None:
+                    opacity[y, z, x] = cube.type == 'solid'
+                    emission[y, z, x] = BLOCK_EMISSION.get(cube.name, 0)
+        heights = np.array([[cubes.sky_heights.get((x0 + x, z0 + z), settings.WORLD_MIN_Y - 1)
+                             for x in range(size)] for z in range(size)])
+        exposure = (np.arange(y0, y0 + size)[:, None, None] > heights) & ~opacity
         return {
-            "opacity": opacity, "emission": emission, "sky_exposure": exposure,
+            "opacity": opacity.ravel(), "emission": emission.ravel(), "sky_exposure": exposure.ravel(),
             "revision": revision,
         }
 
@@ -607,18 +621,51 @@ class Light:
         """UV plus independent propagated block/sky channels in Z/W."""
         uv = ((0, 0), (1, 0), (1, 1), (0, 1))
         coords = []
-        if not self.voxel_lighting.committed and not self.lightSources:
-            # Keep the initial mesh fast path, but derive each vertex's sky
-            # channel from its column instead of assuming every cave is lit.
+        if not self.lightSources:
             for index, (u, v) in enumerate(uv):
                 vertex = face_vertices[index * 3:index * 3 + 3]
-                coords.extend((u, v, 0.0, self._default_sky_light(vertex)))
+                sky, block = self.voxel_lighting.sample(vertex, self._default_sky_light(vertex) * 15)
+                coords.extend((u, v, block / 15.0, sky / 15.0))
             return 't4f', tuple(coords)
         for index, (u, v) in enumerate(uv):
             vertex = face_vertices[index * 3:index * 3 + 3]
             coords.extend((u, v, self.get_vertex_light(vertex),
                            self.get_sky_light(vertex)))
         return 't4f', tuple(coords)
+
+    def bake_chunk_lighting(self, vertices):
+        """Fill the block/sky attributes of a compiled terrain pass in bulk.
+
+        A render section and its corners span at most eight light sections.
+        Read each committed array once, rather than doing two dictionary
+        lookups for each corner of each face while a chunk streams in.
+        """
+        x, y, z = np.floor(vertices[:, :3] + 0.5).astype(np.int64).T
+        size = SECTION_SIZE
+        cx, cy, cz = x // size, y // size, z // size
+        indices = x % size + size * (z % size + size * (y % size))
+        heights = None
+        sections_x = range(cx.min(), cx.max() + 1)
+        sections_y = range(cy.min(), cy.max() + 1)
+        sections_z = range(cz.min(), cz.max() + 1)
+        for ix in sections_x:
+            for iy in sections_y:
+                for iz in sections_z:
+                    mask = (cx == ix) & (cy == iy) & (cz == iz)
+                    section = self.voxel_lighting.committed.get((ix, iy, iz))
+                    if section is None:
+                        if heights is None:
+                            x0, x1 = x.min(), x.max() + 1
+                            z0, z1 = z.min(), z.max() + 1
+                            columns = self.gl.cubes.sky_heights
+                            heights = np.array([[columns.get((xx, zz), np.inf)
+                                                 for xx in range(x0, x1)] for zz in range(z0, z1)])
+                        vertices[mask, 9] = 0
+                        vertices[mask, 10] = vertices[mask, 1] > heights[z[mask] - z0, x[mask] - x0]
+                    else:
+                        cells = indices[mask]
+                        vertices[mask, 9] = section.block[cells] / 15.0
+                        vertices[mask, 10] = section.sky[cells] / 15.0
 
     def sway_attribute(self, face_vertices, cube):
         """Per-vertex wind weight for leaves/grass, using a generic attribute."""
@@ -782,7 +829,10 @@ class Light:
         if not self.shadow_ready:
             should_update = True
         else:
-            rate = {512: 4.0, 1024: 6.0, 2048: 8.0}.get(self.SHADOW_SIZE, 6.0)
+            # Sun direction and player movement have independent invalidation
+            # below. A slow quality-dependent refresh is enough for animated
+            # casters and avoids a full terrain submission every few frames.
+            rate = {512: 1.0, 1024: 2.0, 2048: 4.0}.get(self.SHADOW_SIZE, 2.0)
             interval = 1.0 / rate
             should_update = self.elapsed - self.last_shadow_time >= interval
 

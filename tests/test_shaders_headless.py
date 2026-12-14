@@ -11,7 +11,7 @@ from OpenGL.GL import (
     GL_LINEAR, GL_MODELVIEW, GL_NEAREST, GL_PROJECTION, GL_QUADS,
     GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_TEXTURE_MIN_FILTER,
     GL_TEXTURE0, glActiveTexture, glBindTexture, glClear, glClearColor,
-    glGetIntegerv, glIsProgram, glLoadIdentity, glMatrixMode,
+    glFinish, glGetIntegerv, glIsProgram, glLoadIdentity, glMatrixMode,
     glTexParameteri, glUseProgram, glViewport,
 )
 from OpenGL.raw.GLU import gluOrtho2D
@@ -215,6 +215,44 @@ class ShaderHeadlessTests(unittest.TestCase):
         finally:
             cave.delete()
             self.light.set_clouds((0.0, 0.0), 0.55)
+
+    def test_05_low_cloud_performance_at_game_resolution(self):
+        """LOW must remain viable at the real window size on the GPU fence."""
+        self.host = create_host(854, 480)
+        self.scene.WIDTH, self.scene.HEIGHT = self.host.size
+        clouds = Clouds(self.scene)
+        player = SimpleNamespace(position=[0, 64, 0], rotation=[-35, 0])
+        cycle = SimpleNamespace(
+            sky_brightness=1.0, horizon_color=(0.5, 0.7, 1.0),
+            zenith_color=(0.2, 0.4, 0.8), light_direction=(0.2, 0.9, 0.1),
+        )
+
+        def draw_clouds():
+            glViewport(0, 0, 854, 480)
+            glClearColor(0.2, 0.4, 0.8, 1)
+            glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT)
+            clouds.render(player, cycle)
+            self.host.window.flip()
+
+        try:
+            clouds.set_quality("LOW")
+            for _ in range(5):
+                draw_clouds()
+                glFinish()
+            metrics = measure_frames(
+                draw_clouds, frames=30, budget_ms=33.0, synchronize_gpu=True,
+            )
+            self.assertLess(metrics["average_ms"], 33.0)
+            assert_no_gl_error("LOW clouds at 854x480 with GPU synchronization")
+            log(
+                "PASS: LOW cloud GPU-fenced performance at 854x480; "
+                f"average={metrics['average_ms']:.3f} ms"
+            )
+        finally:
+            clouds.close()
+            self.host = create_host(160, 120)
+            self.scene.WIDTH, self.scene.HEIGHT = self.host.size
+            glViewport(0, 0, 160, 120)
 
 
 if __name__ == "__main__":

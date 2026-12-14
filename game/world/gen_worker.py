@@ -150,6 +150,15 @@ def worker_generate(origin):
     return origin, volume.reshape(-1)
 
 
+def block_entries(origin, volume, palette, min_y):
+    """Expand a shaped chunk payload into ordinary world coordinates."""
+    x0, z0 = origin
+    ys, xs, zs = np.nonzero(volume)
+    ids = volume[ys, xs, zs]
+    return (((x0 + x, min_y + y, z0 + z), palette[block_id])
+            for y, x, z, block_id in zip(ys.tolist(), xs.tolist(), zs.tolist(), ids.tolist()))
+
+
 # ---------------------------------------------------------------------------
 # Scalar helpers (kept bit-identical to worldGenerator's versions)
 # ---------------------------------------------------------------------------

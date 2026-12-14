@@ -70,6 +70,9 @@ def create_host(size):
     host = PygletHost(
         size[0], size[1],
         caption=f"Minecraft {MC_VERSION} {clock.get_fps()}",
+        # MAX_FPS is the presentation cap; monitor vsync would otherwise hide
+        # renderer headroom behind a fixed 60/75/144 Hz limit.
+        vsync=False,
         headless=os.environ.get("MINECRAFT_HEADLESS", "").lower() in ("1", "true", "yes"),
     )
     if host.msaa_samples == 0:
@@ -643,8 +646,7 @@ def gen_world(mc):
     scene.light.update(dt)
     generated_enough = scene.worldGen.generated_count > chunk_cnt
     pending_blocks_ready = (
-        not scene.worldGen.loading and not scene.worldGen.pending_columns
-        and not scene.worldGen.generating_chunks
+        not scene.worldGen.loading and not scene.worldGen.generating_chunks
     )
     lighting = scene.light.voxel_lighting
     lighting_ready = not (lighting.pending or lighting.scheduled or lighting.completed)
@@ -677,6 +679,11 @@ def gen_world(mc):
         )
     initial_meshes_ready = all(not chunk.dirty for chunk in initial_chunks)
     if loading_data_ready and initial_meshes_ready:
+        # Spawn the streaming worker and collect the restored terrain graph
+        # before the first interactive frame. quit_to_menu unfreezes on reset.
+        scene.worldGen.genChunk(player, max_chunks_per_call=1, max_blocks_per_call=0)
+        gc_controller.collect_loading(2, force=True)
+        gc.freeze()
         scene.genTime = 2
         IN_MENU = False
         PAUSE = False
@@ -1195,6 +1202,7 @@ gc.freeze()
 
 # Delta time variables
 last_time = time.time()
+last_caption_update = 0.0
 first_frame_logged = False
 
 
@@ -1342,7 +1350,9 @@ while not host.closed:
         dt = 0.05
 
     pyglet.options['debug_gl'] = False
-    host.set_caption(f"Minecraft {MC_VERSION} {clock.get_fps()}")
+    if current_time - last_caption_update >= 0.25:
+        host.set_caption(f"Minecraft {MC_VERSION} {clock.get_fps()}")
+        last_caption_update = current_time
     handler.begin_frame(dt)
     host.pump()
     if host.closed:

@@ -112,7 +112,7 @@ def set_cloud_quality(quality):
     CLOUD_QUALITY = (
         quality
         if quality in ("LOW", "MEDIUM", "HIGH", "ULTRA", "INSANE")
-        else "ULTRA"
+        else "LOW"
     )
     save_options()
 
@@ -237,9 +237,9 @@ LEAVES_SWAY = bool(_options.get("leaves_sway", True))
 SHADOW_QUALITY = str(_options.get("shadow_quality", "MEDIUM")).upper()
 if SHADOW_QUALITY not in ("LOW", "MEDIUM", "HIGH"):
     SHADOW_QUALITY = "MEDIUM"
-CLOUD_QUALITY = str(_options.get("cloud_quality", "ULTRA")).upper()
+CLOUD_QUALITY = str(_options.get("cloud_quality", "LOW")).upper()
 if CLOUD_QUALITY not in ("LOW", "MEDIUM", "HIGH", "ULTRA", "INSANE"):
-    CLOUD_QUALITY = "ULTRA"
+    CLOUD_QUALITY = "LOW"
 ANTI_ALIASING = bool(_options.get("anti_aliasing", True))
 DYNAMIC_LIGHTING = bool(_options.get("dynamic_lighting", True))
 DIFFICULTY = str(_options.get("difficulty", "NORMAL")).upper()

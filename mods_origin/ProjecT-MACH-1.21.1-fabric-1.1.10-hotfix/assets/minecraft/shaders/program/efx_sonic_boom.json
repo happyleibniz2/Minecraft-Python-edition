@@ -1,0 +1,23 @@
+{
+    "blend": {
+        "func": "add",
+        "srcrgb": "one",
+        "dstrgb": "zero"
+    },
+    "vertex": "efx_sonic_boom",
+    "fragment": "efx_sonic_boom",
+    "attributes": [ "Position" ],
+    "samplers": [
+        { "name": "DiffuseSampler" }
+    ],
+    "uniforms": [
+        { "name": "ProjMat",       "type": "matrix4x4", "count": 16, "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ] },
+        { "name": "InSize",        "type": "float",     "count": 2,  "values": [ 1.0, 1.0 ] },
+        { "name": "OutSize",       "type": "float",     "count": 2,  "values": [ 1.0, 1.0 ] },
+        { "name": "Throttle",      "type": "float",     "count": 1,  "values": [ 0.0 ] },
+        { "name": "RippleTime",    "type": "float",     "count": 1,  "values": [ 0.0 ] },
+        { "name": "Time",          "type": "float",     "count": 1,  "values": [ 0.0 ] },
+        { "name": "TakeoffShake",  "type": "float",     "count": 1,  "values": [ 0.0 ] },
+        { "name": "ShakeScale",    "type": "float",     "count": 1,  "values": [ 1.0 ] }
+    ]
+}

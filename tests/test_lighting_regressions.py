@@ -3,7 +3,10 @@
 import unittest
 from types import SimpleNamespace
 
+import numpy as np
+
 from game.Lighting.Light import Light
+from game.Lighting.SectionLighting import VoxelLightingEngine
 
 
 class _LightingSamples:
@@ -31,6 +34,23 @@ def make_light(highest):
 
 
 class CaveLightingRegressionTests(unittest.TestCase):
+    def test_bulk_mesh_channels_match_scalar_across_section_and_unloaded_edges(self):
+        light = make_light(highest=70)
+        engine = light.voxel_lighting = VoxelLightingEngine(asynchronous=False)
+        self.addCleanup(engine.close)
+        emission = np.zeros(4096, dtype=np.uint8)
+        emission[0] = 15
+        engine.submit_section((0, 4, 0), np.zeros(4096, dtype=bool), emission)
+        self.assertTrue(engine.flush())
+        vertices = np.zeros((8, 12), dtype=np.float32)
+        vertices[:, :3] = ((-1.5, 65.5, 0), (0, 70.5, 16), (0, 80.5, 0),
+                           (0.25, 68.5, 0), (1.5, 78.5, 1), (-0.5, 63.5, -0.5),
+                           (0, 63.375, 0), (0.5, 63.5, 0))
+        expected = [(light.get_vertex_light(p), light.get_sky_light(p))
+                    for p in vertices[:, :3]]
+        light.bake_chunk_lighting(vertices)
+        np.testing.assert_array_equal(vertices[:, 9:11], np.float32(expected))
+
     def test_uncommitted_cave_is_not_open_sky(self):
         light = make_light(highest=70)
         self.assertEqual(light.get_sky_light((0.0, 60.0, 0.0)), 0.0)

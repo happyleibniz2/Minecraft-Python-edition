@@ -143,9 +143,17 @@ def translateSeed(seed):
 
 def cube_vertices(pos, n=0.5):
     x, y, z = pos
-    v = tuple((x + X, y + Y, z + Z) for X in (-n, n) for Y in (-n, n) for Z in (-n, n))
-    return tuple(tuple(k for j in i for k in v[j]) for i in
-                 ((0, 1, 3, 2), (5, 4, 6, 7), (0, 4, 5, 1), (3, 7, 6, 2), (4, 0, 2, 6), (1, 5, 7, 3)))
+    x0, x1 = x - n, x + n
+    y0, y1 = y - n, y + n
+    z0, z1 = z - n, z + n
+    return (
+        (x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0),
+        (x1, y0, z1, x1, y0, z0, x1, y1, z0, x1, y1, z1),
+        (x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1),
+        (x0, y1, z1, x1, y1, z1, x1, y1, z0, x0, y1, z0),
+        (x1, y0, z0, x0, y0, z0, x0, y1, z0, x1, y1, z0),
+        (x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1),
+    )
 
 
 def flatten(lst): return sum(map(list, lst), [])

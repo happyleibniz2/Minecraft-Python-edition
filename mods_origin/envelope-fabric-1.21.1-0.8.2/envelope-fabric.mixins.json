@@ -1,0 +1,15 @@
+{
+  "required": true,
+  "package": "io.github.mortuusars.envelope.fabric.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "minVersion": "0.8",
+  "plugin": "io.github.mortuusars.envelope.fabric.EnvelopeMixinPlugin",
+  "client": [
+  ],
+  "mixins": [
+    "ghost.ZombieMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

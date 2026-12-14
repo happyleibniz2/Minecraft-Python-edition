@@ -38,9 +38,15 @@ class AnimeHUD:
     def __init__(self, scene):
         self.scene = scene
         self.program = load_program(SHADER_DIR / "panel.vert", SHADER_DIR / "panel.frag")
+        self._uniform_locations = {
+            name: uniform_location(self.program, name) for name in (
+                "u_resolution", "u_use_texture", "u_texture",
+            )
+        }
         self.textures = {}
         self.modal_image = None
         self._quads = []
+        self._uploaded_quads = []
         self._load_textures()
         self.modal_image = self.textures.get("inventory")
         previous_vao = GLint()
@@ -53,11 +59,16 @@ class AnimeHUD:
         glGenBuffers(1, self._vbo)
         glBindVertexArray(self._vao)
         glBindBuffer(GL_ARRAY_BUFFER, self._vbo)
-        glBufferData(GL_ARRAY_BUFFER, 6 * 4 * 4, None, GL_DYNAMIC_DRAW)
+        # position.xy, uv.xy, tint.rgba, opacity -- nine floats per vertex.
+        glBufferData(GL_ARRAY_BUFFER, 6 * 9 * 4, None, GL_DYNAMIC_DRAW)
         glEnableVertexAttribArray(0)
-        glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 16, ctypes.c_void_p(0))
+        glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 36, ctypes.c_void_p(0))
         glEnableVertexAttribArray(1)
-        glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 16, ctypes.c_void_p(8))
+        glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 36, ctypes.c_void_p(8))
+        glEnableVertexAttribArray(2)
+        glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, 36, ctypes.c_void_p(16))
+        glEnableVertexAttribArray(3)
+        glVertexAttribPointer(3, 1, GL_FLOAT, GL_FALSE, 36, ctypes.c_void_p(32))
         glBindVertexArray(previous_vao.value)
         glBindBuffer(GL_ARRAY_BUFFER, previous_vbo.value)
 
@@ -180,32 +191,45 @@ class AnimeHUD:
         )
         return True
 
-    def _draw_quad(self, quad):
-        x, y = quad["x"], quad["y"]
-        width, height = quad["width"], quad["height"]
-        vertices = np.array([
-            x, y, 0, 0,
-            x + width, y, 1, 0,
-            x + width, y + height, 1, 1,
-            x, y, 0, 0,
-            x + width, y + height, 1, 1,
-            x, y + height, 0, 1,
-        ], dtype=np.float32)
+    def _upload_quads(self):
+        """Pack all HUD quads into one dynamic VBO in original draw order."""
+        vertices = np.empty((len(self._quads) * 6, 9), dtype=np.float32)
+        for index, quad in enumerate(self._quads):
+            x, y = quad["x"], quad["y"]
+            width, height = quad["width"], quad["height"]
+            first = index * 6
+            vertices[first:first + 6, :4] = (
+                (x, y, 0, 0),
+                (x + width, y, 1, 0),
+                (x + width, y + height, 1, 1),
+                (x, y, 0, 0),
+                (x + width, y + height, 1, 1),
+                (x, y + height, 0, 1),
+            )
+            vertices[first:first + 6, 4:8] = quad["tint"]
+            vertices[first:first + 6, 8] = quad["opacity"]
         glBindBuffer(GL_ARRAY_BUFFER, self._vbo)
         glBufferData(
             GL_ARRAY_BUFFER, vertices.nbytes,
             vertices.ctypes.data_as(ctypes.c_void_p), GL_DYNAMIC_DRAW,
         )
-        texture = quad["texture"]
-        use_texture = texture is not None
-        glUniform1i(uniform_location(self.program, "u_use_texture"), int(use_texture))
-        if use_texture:
-            glActiveTexture(GL_TEXTURE0)
-            glBindTexture(texture.target, texture.id)
-        glUniform1i(uniform_location(self.program, "u_texture"), 0)
-        glUniform4f(uniform_location(self.program, "u_tint"), *quad["tint"])
-        glUniform1f(uniform_location(self.program, "u_opacity"), quad["opacity"])
-        glDrawArrays(GL_TRIANGLES, 0, 6)
+
+    def _draw_consecutive_ranges(self):
+        """Merge only adjacent equal-texture quads, preserving alpha order."""
+        start = 0
+        while start < len(self._quads):
+            texture = self._quads[start]["texture"]
+            end = start + 1
+            while (end < len(self._quads)
+                   and self._quads[end]["texture"] is texture):
+                end += 1
+            use_texture = texture is not None
+            glUniform1i(self._uniform_locations["u_use_texture"], int(use_texture))
+            if use_texture:
+                glActiveTexture(GL_TEXTURE0)
+                glBindTexture(texture.target, texture.id)
+            glDrawArrays(GL_TRIANGLES, start * 6, (end - start) * 6)
+            start = end
 
     def render(self):
         if not self._quads:
@@ -219,12 +243,15 @@ class AnimeHUD:
             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
             use_program(self.program)
             glUniform2f(
-                uniform_location(self.program, "u_resolution"),
+                self._uniform_locations["u_resolution"],
                 float(self.scene.WIDTH), float(self.scene.HEIGHT),
             )
+            glUniform1i(self._uniform_locations["u_texture"], 0)
             glBindVertexArray(self._vao)
-            for quad in self._quads:
-                self._draw_quad(quad)
+            if self._quads != self._uploaded_quads:
+                self._upload_quads()
+                self._uploaded_quads = self._quads.copy()
+            self._draw_consecutive_ranges()
         finally:
             glBindVertexArray(0)
             use_program(0)
@@ -238,6 +265,7 @@ class AnimeHUD:
 
     def close(self):
         self._quads.clear()
+        self._uploaded_quads.clear()
         if self._vbo.value:
             glDeleteBuffers(1, (GLuint * 1)(self._vbo.value))
         if self._vao.value:

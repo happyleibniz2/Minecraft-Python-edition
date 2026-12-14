@@ -81,30 +81,45 @@ class Particles:
             dt, collision=lambda position: roundPos(position) in self.gl.cubes.cubes,
         )
 
+        # A splash often has dozens of droplets with the same texture. Submit
+        # consecutive billboards together, retaining their original alpha order.
+        vertices = []
+        colors = []
+        texture = None
+        tinted = False
+
+        def submit():
+            count = len(vertices) // 3
+            attributes = [('v3f', vertices), ('t2f', (0, 0, 1, 0, 1, 1, 0, 1) * (count // 4))]
+            if tinted:
+                attributes.append(('c4f', colors))
+            self.gl.stuffBatch.add(count, GL_QUADS, texture, *attributes)
+
         for particle in self.pool.active():
             x, y, z = particle.position
             dx, dy, dz = x - player[0], y - player[1], z - player[2]
             if dx * dx + dy * dy + dz * dz > self.RENDER_DISTANCE ** 2:
                 continue
             is_splash = particle.direction == "splash"
+            group = particle.cube.t[4]
+            if vertices and (group is not texture or is_splash != tinted):
+                submit()
+                vertices, colors = [], []
+            texture, tinted = group, is_splash
             size = particle.life * (0.35 if is_splash else 1.0)
             rx, ry, rz = (component * size for component in right)
             ux, uy, uz = (component * size for component in up)
-            vertices = (
+            vertices.extend((
                 x - rx - ux, y - ry - uy, z - rz - uz,
                 x + rx - ux, y + ry - uy, z + rz - uz,
                 x + rx + ux, y + ry + uy, z + rz + uz,
                 x - rx + ux, y - ry + uy, z - rz + uz,
-            )
-            tex_coords = ('t2f', (0, 0, 1, 0, 1, 1, 0, 1))
-            attributes = [('v3f', vertices), tex_coords]
+            ))
             if is_splash:
                 alpha = min(1.0, particle.life * 2.5)
-                color = (0.48, 0.78, 1.0, alpha)
-                attributes.append(('c4f', color * 4))
-            self.gl.stuffBatch.add(
-                4, GL_QUADS, particle.cube.t[4], *attributes,
-            )
+                colors.extend((0.48, 0.78, 1.0, alpha) * 4)
+        if vertices:
+            submit()
 
     def clear(self):
         self.pool.clear()

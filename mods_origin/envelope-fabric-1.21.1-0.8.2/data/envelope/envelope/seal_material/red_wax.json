@@ -1,0 +1,10 @@
+{
+  "impression_palette": {
+    "base": "#FFBB3B35",
+    "highlight": "#FFF56F5D",
+    "shadow": "#FF891211",
+    "side": "#FFA62C29"
+  },
+  "model_tint_color": "#FFEB5A4C",
+  "sprite": "envelope:seal/material/red_wax"
+}

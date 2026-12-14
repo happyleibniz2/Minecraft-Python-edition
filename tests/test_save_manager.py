@@ -4,10 +4,13 @@ import os
 import pickle
 import tempfile
 import unittest
+from concurrent.futures import Future
+from unittest.mock import Mock
 
 from game.blocks.CubeHandler import CubeHandler
 from game.world.SaveManager import WorldRestore, read_world, restore_world, save_world
 from game.world.worldGenerator import worldGenerator
+from game.world import gen_worker
 from tests.test_gameplay_mechanics import make_player
 
 
@@ -107,6 +110,54 @@ class SaveManagerTests(unittest.TestCase):
         self.assertEqual(scene.cubes.fluids[(0, 64, 0)].level, 3)
         self.assertFalse(scene.cubes.fluids[(0, 64, 0)].source)
         self.assertTrue(scene.cubes.fluids[(0, 64, 0)].falling)
+
+    def test_save_while_streaming_finishes_only_the_partial_chunk(self):
+        scene = self.make_scene()
+        scene.block.update(dict.fromkeys(gen_worker.BLOCK_NAMES, ()))
+        gen = scene.worldGen
+        gen._parallel_failed = True  # exercise the direct-launch fallback
+        gen._configure_fastgen()
+        origin, volume = gen_worker.generate_chunk((0, 0))
+        expected = dict(gen_worker.block_entries(origin, volume, gen_worker.BLOCK_NAMES, gen.MIN_Y))
+        gen.genChunk(scene.player, max_chunks_per_call=1, max_blocks_per_call=32, time_budget=1)
+        self.assertEqual(len(scene.cubes.cubes), 32)
+        self.assertEqual(gen.generated_count, 0)
+        self.assertIn(origin, gen.generating_chunks)
+        mined = next(p for p, cube in scene.cubes.cubes.items() if cube.name != 'bedrock')
+        scene.cubes.remove(mined)
+        del expected[mined]
+        placed = (0, 100, 0)
+        scene.cubes.add(placed, 'lamp')
+        expected[placed] = 'lamp'
+        with tempfile.TemporaryDirectory() as directory:
+            save_world(directory, gen, scene)
+            data = read_world(directory)
+        self.assertEqual(data['blocks'], expected)
+        self.assertEqual(data['generated_chunks'], [origin])
+        self.assertFalse(gen.generating_chunks)
+
+    def test_inflight_chunk_does_not_block_or_get_saved_as_complete(self):
+        scene = self.make_scene()
+        scene.block.update(dict.fromkeys(gen_worker.BLOCK_NAMES, ()))
+        gen = scene.worldGen
+        future = Future()
+        gen._parallel_complete = True
+        gen._executor = Mock()
+        gen._executor.submit.return_value = future
+        for _ in range(3):
+            self.assertEqual(gen.genChunk(scene.player), (0, 0))
+        gen._executor.submit.assert_called_once()
+        gen.finish_partial_chunk()
+        self.assertEqual(gen.generated_count, 0)
+        self.assertFalse(scene.cubes.cubes)
+        gen._configure_fastgen()
+        origin, volume = gen_worker.generate_chunk((0, 0))
+        future.set_result((origin, volume.ravel()))
+        columns, blocks = gen.genChunk(scene.player, max_blocks_per_call=8, time_budget=1)
+        self.assertEqual((columns, blocks), (16, 8))
+        gen.finish_partial_chunk()
+        self.assertEqual(gen.generated_chunks, {origin})
+        self.assertFalse(gen.loading)
 
     def test_incremental_restore_preserves_bounded_progress_and_final_state(self):
         scene = self.make_scene()

@@ -14,6 +14,9 @@ SAVE_FILENAME = "world.dat"
 def save_world(save_path, world_gen, scene, name=None):
     """Persist current blocks, fluid levels, generated chunks and player state."""
     os.makedirs(save_path, exist_ok=True)
+    finish_partial = getattr(world_gen, 'finish_partial_chunk', None)
+    if finish_partial is not None:
+        finish_partial()
     cubes = scene.cubes
     player = scene.player
     inventory = player.inventory

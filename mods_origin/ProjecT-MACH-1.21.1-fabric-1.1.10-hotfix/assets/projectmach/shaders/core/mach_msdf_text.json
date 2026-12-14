@@ -1,0 +1,46 @@
+{
+    "blend": {
+        "func": "add",
+        "srcrgb": "srcalpha",
+        "dstrgb": "1-srcalpha"
+    },
+    "vertex": "projectmach:mach_msdf_text",
+    "fragment": "projectmach:mach_msdf_text",
+    "attributes": [
+        "Position",
+        "UV0"
+    ],
+    "samplers": [
+        { "name": "Sampler0" }
+    ],
+    "uniforms": [
+        { "name": "Offline", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "ModelViewMat", "type": "matrix4x4", "count": 16, "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ] },
+        { "name": "ProjMat", "type": "matrix4x4", "count": 16, "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ] },
+        { "name": "BaseColor", "type": "float", "count": 4, "values": [ 0.98, 0.98, 1.0, 1.0 ] },
+        { "name": "FlowTime", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "FlowAmount", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "MarqueeAmount", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "FlowScale", "type": "float", "count": 1, "values": [ 300.0 ] },
+        { "name": "EffectMode", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "EffectSeed", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "SuperFlow", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "FlowPhase", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "Warp", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "Heat", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "HeatAlpha", "type": "float", "count": 1, "values": [ 1.0 ] },
+        { "name": "Redness", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "OverGlitch", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "OutlineWidth", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "PixelScale", "type": "float", "count": 1, "values": [ 3.0 ] },
+        { "name": "WipeRange", "type": "float", "count": 2, "values": [ 0.0, 100.0 ] },
+        { "name": "Wipe", "type": "float", "count": 1, "values": [ 1.0 ] },
+        { "name": "WipeFlash", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "Slide", "type": "float", "count": 2, "values": [ 0.0, 0.0 ] },
+        { "name": "StageEnabled", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "StageLevel", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "StagePulse", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "StageSoft", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "RimAmount", "type": "float", "count": 1, "values": [ 0.0 ] }
+    ]
+}

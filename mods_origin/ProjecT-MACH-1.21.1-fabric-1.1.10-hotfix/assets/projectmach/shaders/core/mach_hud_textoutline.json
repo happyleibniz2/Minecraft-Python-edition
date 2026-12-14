@@ -1,0 +1,396 @@
+{
+    "blend": {
+        "func": "add",
+        "srcrgb": "srcalpha",
+        "dstrgb": "1-srcalpha"
+    },
+    "vertex": "projectmach:mach_hud_textoutline",
+    "fragment": "projectmach:mach_hud_textoutline",
+    "attributes": [
+        "Position",
+        "UV0"
+    ],
+    "samplers": [
+        {
+            "name": "Sampler0"
+        }
+    ],
+    "uniforms": [
+        {
+            "name": "ModelViewMat",
+            "type": "matrix4x4",
+            "count": 16,
+            "values": [
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0
+            ]
+        },
+        {
+            "name": "ProjMat",
+            "type": "matrix4x4",
+            "count": 16,
+            "values": [
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0
+            ]
+        },
+        {
+            "name": "Rect0",
+            "type": "float",
+            "count": 4,
+            "values": [
+                0.0,
+                0.0,
+                1.0,
+                1.0
+            ]
+        },
+        {
+            "name": "Rect1",
+            "type": "float",
+            "count": 4,
+            "values": [
+                0.0,
+                0.0,
+                1.0,
+                1.0
+            ]
+        },
+        {
+            "name": "Rect2",
+            "type": "float",
+            "count": 4,
+            "values": [
+                0.0,
+                0.0,
+                1.0,
+                1.0
+            ]
+        },
+        {
+            "name": "Rect3",
+            "type": "float",
+            "count": 4,
+            "values": [
+                0.0,
+                0.0,
+                1.0,
+                1.0
+            ]
+        },
+        {
+            "name": "Rect4",
+            "type": "float",
+            "count": 4,
+            "values": [
+                0.0,
+                0.0,
+                1.0,
+                1.0
+            ]
+        },
+        {
+            "name": "Rect5",
+            "type": "float",
+            "count": 4,
+            "values": [
+                0.0,
+                0.0,
+                1.0,
+                1.0
+            ]
+        },
+        {
+            "name": "Rect6",
+            "type": "float",
+            "count": 4,
+            "values": [
+                0.0,
+                0.0,
+                1.0,
+                1.0
+            ]
+        },
+        {
+            "name": "Rect7",
+            "type": "float",
+            "count": 4,
+            "values": [
+                0.0,
+                0.0,
+                1.0,
+                1.0
+            ]
+        },
+        {
+            "name": "Cell0",
+            "type": "float",
+            "count": 4,
+            "values": [
+                0.0,
+                0.0,
+                1.0,
+                1.0
+            ]
+        },
+        {
+            "name": "Cell1",
+            "type": "float",
+            "count": 4,
+            "values": [
+                0.0,
+                0.0,
+                1.0,
+                1.0
+            ]
+        },
+        {
+            "name": "Cell2",
+            "type": "float",
+            "count": 4,
+            "values": [
+                0.0,
+                0.0,
+                1.0,
+                1.0
+            ]
+        },
+        {
+            "name": "Cell3",
+            "type": "float",
+            "count": 4,
+            "values": [
+                0.0,
+                0.0,
+                1.0,
+                1.0
+            ]
+        },
+        {
+            "name": "Cell4",
+            "type": "float",
+            "count": 4,
+            "values": [
+                0.0,
+                0.0,
+                1.0,
+                1.0
+            ]
+        },
+        {
+            "name": "Cell5",
+            "type": "float",
+            "count": 4,
+            "values": [
+                0.0,
+                0.0,
+                1.0,
+                1.0
+            ]
+        },
+        {
+            "name": "Cell6",
+            "type": "float",
+            "count": 4,
+            "values": [
+                0.0,
+                0.0,
+                1.0,
+                1.0
+            ]
+        },
+        {
+            "name": "Cell7",
+            "type": "float",
+            "count": 4,
+            "values": [
+                0.0,
+                0.0,
+                1.0,
+                1.0
+            ]
+        },
+        {
+            "name": "AtlasSize",
+            "type": "float",
+            "count": 2,
+            "values": [
+                1024.0,
+                1024.0
+            ]
+        },
+        {
+            "name": "PxRange",
+            "type": "float",
+            "count": 1,
+            "values": [
+                8.0
+            ]
+        },
+        {
+            "name": "FrameRect",
+            "type": "float",
+            "count": 4,
+            "values": [
+                0.0,
+                0.0,
+                1.0,
+                1.0
+            ]
+        },
+        {
+            "name": "FrameRadius",
+            "type": "float",
+            "count": 1,
+            "values": [
+                2.0
+            ]
+        },
+        {
+            "name": "FrameWidth",
+            "type": "float",
+            "count": 1,
+            "values": [
+                0.7
+            ]
+        },
+        {
+            "name": "FrameAlpha",
+            "type": "float",
+            "count": 1,
+            "values": [
+                0.0
+            ]
+        },
+        {
+            "name": "Range",
+            "type": "float",
+            "count": 1,
+            "values": [
+                30.0
+            ]
+        },
+        {
+            "name": "RingSpacing",
+            "type": "float",
+            "count": 1,
+            "values": [
+                11.0
+            ]
+        },
+        {
+            "name": "RingSpeed",
+            "type": "float",
+            "count": 1,
+            "values": [
+                1.65
+            ]
+        },
+        {
+            "name": "RingStrength",
+            "type": "float",
+            "count": 1,
+            "values": [
+                0.48
+            ]
+        },
+        {
+            "name": "RingWobble",
+            "type": "float",
+            "count": 1,
+            "values": [
+                1.4
+            ]
+        },
+        {
+            "name": "Color",
+            "type": "float",
+            "count": 4,
+            "values": [
+                1.0,
+                1.0,
+                1.0,
+                1.0
+            ]
+        },
+        {
+            "name": "TintColor",
+            "type": "float",
+            "count": 4,
+            "values": [
+                0.3,
+                0.6,
+                1.0,
+                1.0
+            ]
+        },
+        {
+            "name": "TintAmount",
+            "type": "float",
+            "count": 1,
+            "values": [
+                0.8
+            ]
+        },
+        {
+            "name": "TintScale",
+            "type": "float",
+            "count": 1,
+            "values": [
+                0.03
+            ]
+        },
+        {
+            "name": "TintSpeed",
+            "type": "float",
+            "count": 1,
+            "values": [
+                1.5
+            ]
+        },
+        {
+            "name": "Strength",
+            "type": "float",
+            "count": 1,
+            "values": [
+                0.0
+            ]
+        },
+        {
+            "name": "Time",
+            "type": "float",
+            "count": 1,
+            "values": [
+                0.0
+            ]
+        }
+    ]
+}

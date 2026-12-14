@@ -5,6 +5,12 @@ from OpenGL.GL import *
 from functions import cube_vertices
 from game.graphics import DisposableBatch
 from game.blocks.MeshCompiler import compile_chunk_builders
+from game.Lighting.SectionLighting import BLOCK_EMISSION
+
+# Bit i corresponds to the existing texture/vertex face index i.
+_VISIBLE_FACES = [tuple(i for i in range(6) if mask & (1 << i)) for mask in range(64)]
+_QUAD_UV = ('t2f', (0, 0, 1, 0, 1, 1, 0, 1))
+_CUSTOM_SHAPES = {'torch', 'lever', 'button', 'wire', 'tall_grass'}
 
 class RenderChunk:
     FACE_DIRECTIONS = (
@@ -18,7 +24,10 @@ class RenderChunk:
         self.size = size  # (wx, wy, wz) in blocks
         self.gl = gl
         self.cubes = {}          # world pos -> Cube
+        self._detail_cubes = {}  # insertion order matters for blended geometry
         self.block_slots = np.full((size[1], size[2], size[0]), None, dtype=object)
+        self.opaque = np.zeros(self.block_slots.shape, dtype=bool)
+        self.emission = np.zeros(self.block_slots.shape, dtype=np.uint8)
         self.batch = DisposableBatch()
         self.cutout_batch = DisposableBatch()
         self.water_batch = DisposableBatch()
@@ -40,7 +49,15 @@ class RenderChunk:
 
     def set_cube(self, pos, cube, mark=True):
         self.cubes[pos] = cube
-        self.block_slots[self._slot_index(pos)] = cube
+        slot = self._slot_index(pos)
+        self.block_slots[slot] = cube
+        solid = getattr(cube, 'type', 'solid') == 'solid'
+        self.opaque[slot] = solid
+        if not solid or cube.name in _CUSTOM_SHAPES:
+            self._detail_cubes[pos] = cube
+        else:
+            self._detail_cubes.pop(pos, None)
+        self.emission[slot] = BLOCK_EMISSION.get(cube.name, 0)
         if mark:
             self.mark_dirty()
 
@@ -50,12 +67,23 @@ class RenderChunk:
     def remove_cube(self, pos):
         if pos in self.cubes:
             del self.cubes[pos]
-            self.block_slots[self._slot_index(pos)] = None
+            self._detail_cubes.pop(pos, None)
+            slot = self._slot_index(pos)
+            self.block_slots[slot] = None
+            self.opaque[slot] = False
+            self.emission[slot] = 0
             self.mark_dirty()
 
     def mark_dirty(self):
         self.revision += 1
+        if self.dirty:
+            # Dirty portal boundaries already fail open until the mesh commits.
+            return
         self.dirty = True
+        handler = getattr(self.gl, "cubes", None)
+        if handler is not None:
+            handler._dirty_chunks.add(self)
+            handler.visibility_changed(self)
 
     def rebuild(self):
         """Synchronously rebuild this chunk, primarily for loading/tests."""
@@ -82,7 +110,8 @@ class RenderChunk:
         start = self._rebuild_index
         actual_end = start
         for index in range(start, end):
-            pos, cube = self._rebuild_items[index]
+            cube, mask = self._rebuild_items[index]
+            pos = cube.p
             if cube.name in ("torch", "lever", "button"):
                 self._add_torch(cube, handler)
             elif cube.name == "wire":
@@ -90,13 +119,13 @@ class RenderChunk:
             elif cube.name == "tall_grass":
                 self._add_cross_plant(cube, handler)
             else:
-                x, y, z = pos
                 vertices = None
-                for dx, dy, dz, fi in self.FACE_DIRECTIONS:
-                    neighbour = (x+dx, y+dy, z+dz)
-                    neighbour_cube = global_cubes.get(neighbour)
-                    if not handler.should_render_face(cube, neighbour_cube, fi):
-                        continue
+                for fi in _VISIBLE_FACES[mask]:
+                    if cube.type != 'solid':
+                        dx, dy, dz, _ = self.FACE_DIRECTIONS[fi]
+                        neighbor = global_cubes.get((pos[0] + dx, pos[1] + dy, pos[2] + dz))
+                        if not handler.should_render_face(cube, neighbor, fi):
+                            continue
                     if cube.name == "water":
                         face_vertices = handler.get_face_vertices(cube, fi)
                     else:
@@ -105,7 +134,7 @@ class RenderChunk:
                         face_vertices = vertices[fi]
                     self._add_face(cube, fi, handler, face_vertices)
             actual_end = index + 1
-            if (deadline is not None and (actual_end - start) % 32 == 0
+            if (deadline is not None and (actual_end - start) % 8 == 0
                     and time.perf_counter() >= deadline):
                 break
         self._rebuild_index = actual_end
@@ -122,12 +151,22 @@ class RenderChunk:
             self._builders = None
             return True
 
-        self._flush_builders()
+        try:
+            self.vertex_count = self._flush_builders()
+        except Exception:
+            for batch in self._build_batches:
+                batch.dispose()
+            self._build_batches = self._rebuild_items = self._builders = None
+            raise
         previous_batches = (
             self.batch, self.cutout_batch, self.water_batch, self.overlay_batch,
         )
         self.batch, self.cutout_batch, self.water_batch, self.overlay_batch = self._build_batches
         self.dirty = False
+        handler = getattr(self.gl, "cubes", None)
+        if handler is not None:
+            handler._dirty_chunks.discard(self)
+            handler.visibility_changed(self)
         self.rebuild_restarts = 0
         self._rebuild_items = None
         self._build_batches = None
@@ -137,11 +176,44 @@ class RenderChunk:
         return True
 
     def _start_rebuild(self):
-        self._rebuild_items = tuple(self.cubes.items())
+        # Determine all six opaque neighbors in bulk, including the adjoining
+        # section faces. The mesh revision guards this snapshot between slices.
+        solid = self.opaque
+        open_cells = np.ones(tuple(length + 2 for length in solid.shape), dtype=np.uint8)
+        open_cells[1:-1, 1:-1, 1:-1] = ~solid
+        for dx, dy, dz, fi in self.FACE_DIRECTIONS:
+            neighbor = self.gl.cubes.render_chunks.get((self.cx + dx, self.cy + dy, self.cz + dz))
+            if neighbor is not None:
+                axis = (2, 2, 0, 0, 1, 1)[fi]  # y, z, x storage
+                border = [slice(1, -1)] * 3
+                border[axis] = -1 if fi % 2 else 0
+                open_cells[tuple(border)] = ~neighbor.opaque.take(0 if fi % 2 else -1, axis=axis)
+        masks = (open_cells[1:-1, 1:-1, :-2] | (open_cells[1:-1, 1:-1, 2:] << 1)
+                 | (open_cells[:-2, 1:-1, 1:-1] << 2) | (open_cells[2:, 1:-1, 1:-1] << 3)
+                 | (open_cells[1:-1, :-2, 1:-1] << 4) | (open_cells[1:-1, 2:, 1:-1] << 5))
+        visible = solid & (masks != 0)
+        self._rebuild_items = list(zip(self.block_slots[visible], masks[visible].tolist()))
+        for p, cube in self._detail_cubes.items():
+            slot = self._slot_index(p)
+            if not visible[slot]:
+                # Special shapes render even when enclosed. Water/cutouts
+                # retain the insertion order of their original blended pass.
+                self._rebuild_items.append((cube, int(masks[slot])))
         self._rebuild_index = 0
         self._rebuild_revision = self.revision
-        self._build_batches = tuple(DisposableBatch() for _ in range(4))
+        self._build_batches = tuple(DisposableBatch(self.gl.cubes.mesh_buffers) for _ in range(4))
         self._builders = {}
+        light = getattr(self.gl, 'light', None)
+        self._bake_light = getattr(light, 'bake_chunk_lighting', None)
+        if self._bake_light and light.lightSources:
+            # The legacy radial torch contribution is sampled at the exact
+            # floating-point vertex, not the voxel center.
+            self._bake_light = None
+
+    def _texcoords(self, handler, vertices, cube):
+        if self._bake_light:
+            return _QUAD_UV
+        return handler.get_light_coordinates(vertices, cube)
 
     def _add_face(self, cube, face_index, handler, face_vertices):
         """Add a single face quad to the batch."""
@@ -167,9 +239,7 @@ class RenderChunk:
             if tinted is not None:
                 clr = tinted
 
-        tex_coords = (('t2f', (0, 0, 1, 0, 1, 1, 0, 1))
-                      if cube.name == "water"
-                      else handler.get_light_coordinates(face_vertices, cube))
+        tex_coords = _QUAD_UV if cube.name == "water" else self._texcoords(handler, face_vertices, cube)
         if cube.name == "water":
             batch = self._build_batches[2]
         elif cube.type == "alpha":
@@ -186,11 +256,9 @@ class RenderChunk:
         overlay = handler.get_grass_overlay(cube, face_index, shade)
         if overlay is not None:
             overlay_group, overlay_color = overlay
-            sway = handler.get_sway_attribute(face_vertices, cube)
             self._queue_quad(
                 self._build_batches[3], overlay_group, face_vertices,
-                handler.get_light_coordinates(face_vertices, cube),
-                overlay_color, sway,
+                tex_coords, overlay_color, sway,
             )
 
     def _add_torch(self, cube, handler):
@@ -213,7 +281,7 @@ class RenderChunk:
         for vertices in quads:
             self._queue_quad(
                 self._build_batches[1], texture, vertices,
-                handler.get_light_coordinates(vertices, cube), handler.top_color,
+                self._texcoords(handler, vertices, cube), handler.top_color,
             )
 
     def _add_wire(self, cube, handler):
@@ -226,7 +294,7 @@ class RenderChunk:
         )
         self._queue_quad(
             self._build_batches[1], handler.get_face_texture(cube, 3), vertices,
-            handler.get_light_coordinates(vertices, cube), handler.top_color,
+            self._texcoords(handler, vertices, cube), handler.top_color,
         )
 
     def _add_cross_plant(self, cube, handler):
@@ -246,7 +314,7 @@ class RenderChunk:
             sway = handler.get_sway_attribute(vertices, cube)
             self._queue_quad(
                 self._build_batches[1], texture, vertices,
-                handler.get_light_coordinates(vertices, cube), color, sway,
+                self._texcoords(handler, vertices, cube), color, sway,
             )
 
     def _queue_quad(self, batch, texture, vertices, tex_coords, color, sway=None):
@@ -273,11 +341,14 @@ class RenderChunk:
             builder["sway"].extend(sway[1])
 
     def _flush_builders(self):
-        self.vertex_count = 0
+        vertex_count = 0
         compiled = compile_chunk_builders(self._builders)
         for batch, mesh in compiled.items():
+            if self._bake_light and batch is not self._build_batches[2]:
+                self._bake_light(mesh.vertices)
             batch.add_compiled(mesh)
-            self.vertex_count += mesh.vertex_count
+            vertex_count += mesh.vertex_count
+        return vertex_count
 
     def render_opaque(self):
         if self.batch.vertex_lists:
@@ -308,7 +379,10 @@ class RenderChunk:
         for batch in batches:
             batch.dispose()
         self.block_slots.fill(None)
+        self.opaque.fill(False)
+        self.emission.fill(0)
         self.cubes.clear()
+        self._detail_cubes.clear()
         self._rebuild_items = None
         self._builders = None
         self._build_batches = None

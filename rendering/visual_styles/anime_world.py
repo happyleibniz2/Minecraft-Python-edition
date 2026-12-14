@@ -5,7 +5,6 @@ import logging
 import weakref
 from pathlib import Path
 
-import numpy as np
 import pyglet
 
 pyglet.options["shadow_window"] = False
@@ -13,12 +12,12 @@ pyglet.options["shadow_window"] = False
 from pyglet.gl import *
 
 import settings
+from game.graphics import InterleavedVertexRange, draw_runs, submit_run
 from rendering.visual_styles.gl_utils import (
     bind_group_texture,
     load_program,
     matrix_from_fixed_function,
     uniform_location,
-    upload_matrix,
     use_program,
 )
 
@@ -51,7 +50,13 @@ def material_for_name(name):
 
 
 class _VAOGeometry:
-    """VAO/index wrapper around one existing FixedFunctionVertexList."""
+    """One VAO shared by every texture range in an interleaved chunk VBO.
+
+    The compatibility context supports ``GL_QUADS`` with GLSL 330 shaders, so
+    duplicating every quad into a private index buffer is unnecessary. Drawing
+    the original ranges directly also avoids a VAO and index-buffer allocation
+    for every texture in every chunk.
+    """
 
     def __init__(self, vertex_list):
         previous_vao = GLint()
@@ -59,38 +64,21 @@ class _VAOGeometry:
         glGetIntegerv(GL_VERTEX_ARRAY_BINDING, ctypes.byref(previous_vao))
         glGetIntegerv(GL_ARRAY_BUFFER_BINDING, ctypes.byref(previous_vbo))
         self.vao = GLuint()
-        self.ibo = GLuint()
+        self.interleaved = getattr(vertex_list, "_interleaved", False)
         glGenVertexArrays(1, self.vao)
         glBindVertexArray(self.vao)
 
-        interleaved = getattr(vertex_list, "_interleaved", False)
-        stride = vertex_list._stride if interleaved else 0
-        base = vertex_list._base_offset if interleaved else 0
+        stride = vertex_list._stride if self.interleaved else 0
+        # Interleaved ranges share their owner's complete VBO. The range's
+        # first vertex is supplied to glDrawArrays instead of baked into a VAO.
         self._attribute(0, vertex_list._position_vbo, vertex_list._position_size,
-                        stride=stride, offset=base)
+                        stride=stride)
         if vertex_list._color_vbo:
             self._attribute(1, vertex_list._color_vbo, vertex_list._color_size,
-                            stride=stride, offset=base + (12 if interleaved else 0))
+                            stride=stride, offset=12 if self.interleaved else 0)
         if vertex_list._texcoord_vbo:
             self._attribute(2, vertex_list._texcoord_vbo, vertex_list._texcoord_size,
-                            stride=stride, offset=base + (28 if interleaved else 0))
-
-        quad_count = vertex_list.count // 4
-        base = np.arange(quad_count, dtype=np.uint32) * 4
-        indices = np.empty(quad_count * 6, dtype=np.uint32)
-        indices[0::6] = base
-        indices[1::6] = base + 1
-        indices[2::6] = base + 2
-        indices[3::6] = base
-        indices[4::6] = base + 2
-        indices[5::6] = base + 3
-        self.index_count = int(indices.size)
-        glGenBuffers(1, self.ibo)
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, self.ibo)
-        glBufferData(
-            GL_ELEMENT_ARRAY_BUFFER, indices.nbytes,
-            indices.ctypes.data_as(ctypes.c_void_p), GL_STATIC_DRAW,
-        )
+                            stride=stride, offset=28 if self.interleaved else 0)
         glBindVertexArray(previous_vao.value)
         glBindBuffer(GL_ARRAY_BUFFER, previous_vbo.value)
 
@@ -101,16 +89,16 @@ class _VAOGeometry:
         pointer = ctypes.c_void_p(offset) if stride else None
         glVertexAttribPointer(location, size, GL_FLOAT, GL_FALSE, stride, pointer)
 
-    def draw(self):
+    def bind(self):
         glBindVertexArray(self.vao)
-        glDrawElements(GL_TRIANGLES, self.index_count, GL_UNSIGNED_INT, None)
+
+    def draw(self, mode, vertex_list):
+        first = vertex_list.first if self.interleaved else 0
+        glDrawArrays(mode, first, vertex_list.count)
 
     def close(self):
-        if self.ibo.value:
-            glDeleteBuffers(1, (GLuint * 1)(self.ibo.value))
         if self.vao.value:
             glDeleteVertexArrays(1, (GLuint * 1)(self.vao.value))
-        self.ibo = GLuint()
         self.vao = GLuint()
 
 
@@ -130,7 +118,21 @@ class AnimeWorldRenderer:
         self.manager = manager
         self.program = load_program(SHADER_DIR / "world.vert", SHADER_DIR / "world.frag")
         self.uniforms = dict(self.DEFAULT_UNIFORMS)
+        uniform_names = {
+            "u_projection", "u_view", "u_camera_position", "u_sky_color",
+            "u_sun_color", "u_sun_direction", "u_fog_color", "u_fog_start",
+            "u_fog_end", "u_torch_strength", "u_material_id", "u_alpha_cutoff",
+            "u_alpha_scale", "texture0", *self.DEFAULT_UNIFORMS,
+        }
+        # glGetUniformLocation is a driver query, not a cheap dictionary read.
+        # Locations are constant for the lifetime of the linked program.
+        self._uniform_locations = {
+            name: uniform_location(self.program, name) for name in uniform_names
+        }
         self._geometry = {}
+        self._geometry_prune_countdown = 0
+        self.merge_visible_meshes = True
+        self._water_chunks = ()
         self._materials = {}
         self._debug = False
         self._build_material_map()
@@ -151,20 +153,27 @@ class AnimeWorldRenderer:
             self._materials[id(overlay)] = ORGANIC
 
     def _prune_geometry(self):
+        # Rebuilt meshes are replaced lazily by _geometry_for. A periodic prune
+        # avoids walking every cached section again on every rendered frame.
+        self._geometry_prune_countdown -= 1
+        if self._geometry_prune_countdown > 0:
+            return
+        self._geometry_prune_countdown = 120
         stale = [key for key, (reference, _) in self._geometry.items() if reference() is None]
         for key in stale:
             _, geometry = self._geometry.pop(key)
             geometry.close()
 
     def _geometry_for(self, vertex_list):
-        key = id(vertex_list)
+        owner = getattr(vertex_list, "owner", vertex_list)
+        key = id(owner)
         record = self._geometry.get(key)
-        if record is not None and record[0]() is vertex_list:
+        if record is not None and record[0]() is owner:
             return record[1]
         if record is not None:
             record[1].close()
         geometry = _VAOGeometry(vertex_list)
-        self._geometry[key] = (weakref.ref(vertex_list), geometry)
+        self._geometry[key] = (weakref.ref(owner), geometry)
         return geometry
 
     def _visible_chunks(self):
@@ -176,19 +185,24 @@ class AnimeWorldRenderer:
         return visible
 
     def _uniform1f(self, name, value):
-        location = uniform_location(self.program, name)
+        location = self._uniform_locations.get(name, -1)
         if location >= 0:
             glUniform1f(location, float(value))
 
     def _uniform1i(self, name, value):
-        location = uniform_location(self.program, name)
+        location = self._uniform_locations.get(name, -1)
         if location >= 0:
             glUniform1i(location, int(value))
 
     def _uniform3f(self, name, values):
-        location = uniform_location(self.program, name)
+        location = self._uniform_locations.get(name, -1)
         if location >= 0:
             glUniform3f(location, *(float(component) for component in values[:3]))
+
+    def _uniform_matrix(self, name, values):
+        location = self._uniform_locations.get(name, -1)
+        if location >= 0:
+            glUniformMatrix4fv(location, 1, GL_FALSE, values)
 
     def _begin_material_pass(self):
         scene = self.scene
@@ -198,11 +212,11 @@ class AnimeWorldRenderer:
         self._check_gl("bind material program")
         projection = matrix_from_fixed_function(GL_PROJECTION_MATRIX)
         self._check_gl("read projection matrix")
-        upload_matrix(self.program, "u_projection", projection)
+        self._uniform_matrix("u_projection", projection)
         self._check_gl("upload projection matrix")
         view = matrix_from_fixed_function(GL_MODELVIEW_MATRIX)
         self._check_gl("read view matrix")
-        upload_matrix(self.program, "u_view", view)
+        self._uniform_matrix("u_view", view)
         self._check_gl("upload view matrix")
         self._uniform3f("u_camera_position", scene.player.position)
         self._uniform3f("u_sky_color", cycle.sky_color)
@@ -222,16 +236,38 @@ class AnimeWorldRenderer:
             self._uniform1f(name, value)
         self._check_gl("material uniforms")
 
-    def _draw_batch(self, batch, cutoff, alpha_scale=1.0):
-        for _mode, group, vertex_list in batch._entries:
-            if not bind_group_texture(group):
-                continue
-            material = self._materials.get(id(group), STONE)
-            self._uniform1i("u_material_id", material)
-            self._uniform1f("u_alpha_cutoff", cutoff)
-            self._uniform1f("u_alpha_scale", alpha_scale)
-            self._geometry_for(vertex_list).draw()
-            self._check_gl("indexed batch draw")
+    def _draw_entries(self, entries, cutoff, alpha_scale=1.0, group_textures=False):
+        """Draw ranges while reusing texture, material and VAO state."""
+        entries = list(entries)
+        if group_textures:
+            # Stable grouping preserves chunk order within each texture. It is
+            # safe for opaque and binary-cutout passes, just like the original
+            # renderer's cross-chunk texture batching.
+            entries.sort(key=lambda entry: id(entry[1]))
+        self._uniform1f("u_alpha_cutoff", cutoff)
+        self._uniform1f("u_alpha_scale", alpha_scale)
+        bound_group = object()
+        active_geometry = None
+        combine = self.merge_visible_meshes and all(isinstance(e[2], InterleavedVertexRange) for e in entries)
+        runs = draw_runs(entries) if combine else ((entry,) for entry in entries)
+        for run in runs:
+            mode, group, vertex_list = run[0]
+            if group is not bound_group:
+                if not bind_group_texture(group):
+                    continue
+                bound_group = group
+                self._uniform1i(
+                    "u_material_id", self._materials.get(id(group), STONE)
+                )
+            geometry = self._geometry_for(vertex_list)
+            if geometry is not active_geometry:
+                geometry.bind()
+                active_geometry = geometry
+            if len(run) == 1:
+                geometry.draw(mode, vertex_list)
+            else:
+                submit_run(run)
+            self._check_gl("quad range draw")
 
     def render_chunks(self):
         self._prune_geometry()
@@ -241,28 +277,40 @@ class AnimeWorldRenderer:
         glEnable(GL_DEPTH_TEST)
         glDepthMask(GL_TRUE)
         glDisable(GL_BLEND)
-        for chunk in visible:
-            for _mode, group, vertex_list in chunk.batch._entries:
-                if bind_group_texture(group):
-                    self._uniform1i("u_material_id", self._materials.get(id(group), STONE))
-                    self._uniform1f("u_alpha_cutoff", 0.01)
-                    self._uniform1f("u_alpha_scale", 1.0)
-                    self._geometry_for(vertex_list).draw()
-                    self._check_gl("opaque indexed draw")
-        for chunk in visible:
-            self._draw_batch(chunk.cutout_batch, 0.5)
+        self._draw_entries(
+            (entry for chunk in visible for entry in chunk.batch._entries),
+            0.01, group_textures=True,
+        )
+        self._draw_entries(
+            (entry for chunk in visible for entry in chunk.cutout_batch._entries),
+            0.5, group_textures=True,
+        )
 
         glEnable(GL_BLEND)
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
         glEnable(GL_POLYGON_OFFSET_FILL)
         glPolygonOffset(-1.0, -1.0)
-        for chunk in visible:
-            self._draw_batch(chunk.overlay_batch, 0.1)
+        self._draw_entries((entry for chunk in visible for entry in chunk.overlay_batch._entries), 0.1)
         glDisable(GL_POLYGON_OFFSET_FILL)
 
+        # Water remains back-to-front and is submitted after the far-depth sky
+        # and clouds so transparent surfaces retain their background.
+        self._water_chunks = [chunk for chunk in reversed(visible) if chunk.water_batch._entries]
+        glBindVertexArray(0)
+        use_program(0)
+
+    def render_water_chunks(self):
+        chunks = getattr(self, "_water_chunks", ())
+        if not chunks:
+            return
+        # The sky/cloud programs don't modify this program's world uniforms.
+        use_program(self.program)
+        glEnable(GL_DEPTH_TEST)
         glDepthMask(GL_FALSE)
-        for chunk in reversed(visible):
-            self._draw_batch(chunk.water_batch, 0.01, alpha_scale=0.82)
+        glEnable(GL_BLEND)
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
+        self._draw_entries((entry for chunk in chunks for entry in chunk.water_batch._entries),
+                           0.01, alpha_scale=0.82)
         glDepthMask(GL_TRUE)
         glBindVertexArray(0)
         use_program(0)
@@ -284,11 +332,13 @@ class AnimeWorldRenderer:
         post = self.manager.postprocess
         post_active = bool(post is not None and post.begin())
         try:
+            self.render_chunks()
+            # These far-depth passes are early-Z culled by the opaque chunks.
             scene.drawSky()
             self._check_gl("atmosphere and celestial sky")
             scene.clouds.render(scene.player, scene.dayNight)
             self._check_gl("clouds")
-            self.render_chunks()
+            self.render_water_chunks()
 
             # Existing entities, particles and mods retain their GLSL 120 path.
             scene.light.begin_render()

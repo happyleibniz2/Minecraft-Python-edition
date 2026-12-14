@@ -349,6 +349,7 @@ class Scene:
         self.cubes.process_block_updates()
         self.cubes.update_redstone(dt)
         self.cubes.update_fluids(dt)
+        self.light.update(dt)
         if not generated_world:
             self.cubes.rebuild_dirty_chunks(self.player.position)
         self.in_water = roundPos(self.player.position) in self.cubes.fluids
@@ -391,8 +392,6 @@ class Scene:
         if self.mod_loader is not None:
             self.mod_loader.post("client_tick", scene=self, dt=dt)
 
-        self.light.update(dt)
-
         blockByVec = self.cubes.hitTest(self.player.position, self.player.get_sight_vector())
         if blockByVec[0]:
             self.destroy.drawDestroy(*blockByVec[0])
@@ -427,8 +426,6 @@ class Scene:
         glLoadIdentity()
         self.player.updateView()
 
-        self.drawSky()
-        self.clouds.render(self.player, self.dayNight)
         self.renderShadowMap()
         self.light.begin_render()
         try:
@@ -436,7 +433,18 @@ class Scene:
 
             for entity in self._visible_entities():
                 entity.render(dt)
+        finally:
+            self.light.end_render()
 
+        # Sky and clouds are behind the opaque world. Drawing them at far depth
+        # after terrain lets early-Z reject covered pixels before their costly
+        # fragment shaders run. Water is still drawn afterwards, so reflections
+        # and transparency retain the same background.
+        self.drawSky()
+        self.clouds.render(self.player, self.dayNight)
+
+        self.light.begin_render()
+        try:
             self.cubes.render_water()
             self.particles.drawParticles(dt)
 
@@ -572,7 +580,8 @@ class Scene:
         try:
             glDisable(GL_TEXTURE_2D)
             glDisable(GL_FOG)
-            glDisable(GL_DEPTH_TEST)
+            glEnable(GL_DEPTH_TEST)
+            glDepthFunc(GL_LEQUAL)
             glDepthMask(GL_FALSE)
             glEnable(GL_POINT_SMOOTH)
 
@@ -648,7 +657,8 @@ class Scene:
         try:
             glDisable(GL_TEXTURE_2D)
             glDisable(GL_FOG)
-            glDisable(GL_DEPTH_TEST)
+            glEnable(GL_DEPTH_TEST)
+            glDepthFunc(GL_LEQUAL)
             glDisable(GL_BLEND)
             glDepthMask(GL_FALSE)
             glPushMatrix()

@@ -1,0 +1,8 @@
+accessWidener	v2	intermediary
+accessible	method	net/minecraft/class_5272	method_27879	(Lnet/minecraft/class_1792;Lnet/minecraft/class_2960;Lnet/minecraft/class_6395;)V
+accessible	field	net/minecraft/class_5699	field_45076	Lcom/mojang/serialization/MapCodec;
+accessible	field	net/minecraft/class_1703	field_7762	I
+accessible	field	net/minecraft/class_1703	field_7759	I
+accessible	field	net/minecraft/class_1703	field_7757	Ljava/util/Set;
+accessible	field	net/minecraft/class_465	field_2791	Lnet/minecraft/class_1799;
+accessible	field	net/minecraft/class_1348	field_6433	Lnet/minecraft/class_1308;

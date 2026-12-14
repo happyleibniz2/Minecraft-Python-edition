@@ -1,0 +1,11 @@
+// 1.21.1	2026-10-02T21:40:50.4779202	Tags for minecraft:block mod id envelope
+6b73bb0ce38222c428d54ee64e82ffa1d96c64d7 data/envelope/tags/block/burning.json
+8aa70ca111bf9ca37c9308e26f12e9e273ac52f3 data/envelope/tags/block/dovecote_plains_replaceable.json
+6939e2b7b3f16b173dc88fe9893a6fa41c83b3cf data/envelope/tags/block/dovecote_savanna_replaceable.json
+6102679a903c0a6a25cfd8abf241410cca696358 data/envelope/tags/block/dovecote_taiga_replaceable.json
+8bb27f7087e2f45d4c2487e32ea0b450e2332679 data/envelope/tags/block/pigeonholes.json
+c771b827b6e9587bc54c67ccc2fa80168bc7ce7b data/envelope/tags/block/pigeonholes_that_burn.json
+3829285118be983dc33b3f36880d2e4495c87fe7 data/envelope/tags/block/pigeons_perchable_on.json
+30767d12d8d4a3ad7cd8ec793ddbccc68c0836b0 data/envelope/tags/block/pigeons_spawnable_on.json
+927a6b03df6c1658839b7edc47d34ad8614da7c6 data/minecraft/tags/block/does_not_block_hoppers.json
+8ccf6f5cdc9b3c4c7e634ac54401d2e5bd07cf65 data/minecraft/tags/block/mineable/axe.json
