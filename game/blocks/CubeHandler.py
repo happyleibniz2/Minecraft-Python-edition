@@ -9,7 +9,7 @@ from OpenGL.GL import *
 from functions import roundPos, cube_vertices, adjacent
 from game.blocks.Cube import Cube
 from game.blocks.RenderChunk import RenderChunk
-from game.blocks.FluidState import FluidState, water_face_vertices
+from game.blocks.FluidState import SOURCE_WATER, water_face_vertices, water_state
 from game.blocks.WaterRenderer import WaterRenderer
 from game.Frustum import Frustum
 from game.graphics import ChunkBufferPool, draw_batches_by_texture
@@ -34,6 +34,9 @@ class CubeHandler:
     def __init__(self, batch, block, opaque, alpha_textures, gl):
         self.block = block
         self.alpha_textures = alpha_textures
+        if not hasattr(gl, 'face_tiles'):
+            gl.face_tiles = {}
+        self.face_tiles = gl.face_tiles
         self.gl = gl
 
         self.cubes = {}          # world pos -> Cube
@@ -377,7 +380,7 @@ class CubeHandler:
         if p in self.cubes:
             if t == "water" and self.cubes[p].name == "water":
                 source = fluid_level == 0 and not fluid_falling if fluid_source is None else fluid_source
-                self._set_water_state(p, FluidState(fluid_level, source, fluid_falling))
+                self._set_water_state(p, water_state(fluid_level, source, fluid_falling))
                 return True
             if self.cubes[p].name not in self.REPLACEABLE:
                 return False
@@ -394,13 +397,13 @@ class CubeHandler:
             self.collidable[p] = cube
         elif cube.name == "water":
             source = fluid_level == 0 and not fluid_falling if fluid_source is None else fluid_source
-            self.fluids[p] = FluidState(max(0, min(7, fluid_level)), source, fluid_falling)
+            self.fluids[p] = water_state(fluid_level, source, fluid_falling)
 
         self._note_sky_block_added(p, cube)
         chunk_key = self._get_chunk_key(p)
         self._get_or_create_chunk(chunk_key).add_cube(p, cube)
 
-        self._mark_boundary_chunks_dirty(p, chunk_key)
+        self._mark_boundary_chunks_dirty(p, chunk_key, t)
 
         if t == "water" and now:
             self._schedule_fluid(p)
@@ -496,9 +499,7 @@ class CubeHandler:
                 )
                 if source is None:
                     source = level == 0 and not falling
-                fluids[p] = FluidState(
-                    max(0, min(7, level)), bool(source), bool(falling),
-                )
+                fluids[p] = SOURCE_WATER if source and level == 0 and not falling else water_state(level, source, falling)
 
             self._note_sky_block_added(p, cube)
             # Generated/saved positions are integer voxel coordinates, for
@@ -513,6 +514,8 @@ class CubeHandler:
             chunk.set_cube(p, cube, mark=False)
             dirty.add(chunk_key)
             self._add_boundary_keys(dirty, p, chunk_key)
+            if name in self.face_tiles:
+                self._add_ctm_boundaries(dirty, p)
 
             if world_blocks is not None:
                 world_blocks[p] = name
@@ -583,7 +586,7 @@ class CubeHandler:
         if chunk is not None:
             chunk.remove_cube(p)
 
-        self._mark_boundary_chunks_dirty(p, chunk_key)
+        self._mark_boundary_chunks_dirty(p, chunk_key, cube.name)
         if was_water or cube.name != "water":
             self._schedule_adjacent_water(p)
         mod_loader = getattr(self.gl, "mod_loader", None)
@@ -620,7 +623,7 @@ class CubeHandler:
     def place_water_source(self, p):
         if p in self.cubes and self.cubes[p].name != "water":
             return False
-        state = FluidState(0, True, False)
+        state = SOURCE_WATER
         if p in self.cubes:
             self._set_water_state(p, state)
         elif not self.add(p, "water", now=True, fluid_source=True):
@@ -668,7 +671,7 @@ class CubeHandler:
         below = (x, y - 1, z)
         can_fall = self._can_water_enter(below)
         if can_fall:
-            self._flow_water_into(below, FluidState(state.level, False, True))
+            self._flow_water_into(below, water_state(state.level, False, True))
 
         if can_fall:
             return
@@ -677,7 +680,7 @@ class CubeHandler:
             next_level = 1 if state.source or state.falling else state.level + 1
             if next_level <= 7:
                 for dx, dz in self._preferred_flow_directions(p):
-                    self._flow_water_into((x + dx, y, z + dz), FluidState(next_level, False, False))
+                    self._flow_water_into((x + dx, y, z + dz), water_state(next_level, False, False))
 
     def _preferred_flow_directions(self, p, max_distance=4):
         weights = {}
@@ -718,7 +721,7 @@ class CubeHandler:
         x, y, z = p
         above = self.fluids.get((x, y + 1, z))
         if above is not None:
-            return FluidState(above.level, False, True)
+            return water_state(above.level, False, True)
 
         neighbours = [
             self.fluids.get((x - 1, y, z)), self.fluids.get((x + 1, y, z)),
@@ -728,7 +731,7 @@ class CubeHandler:
         below = (x, y - 1, z)
         supported = below in self.collidable or bool(self.fluids.get(below, None) and self.fluids[below].source)
         if source_count >= 2 and supported:
-            return FluidState(0, True, False)
+            return SOURCE_WATER
 
         levels = []
         for state in neighbours:
@@ -746,7 +749,7 @@ class CubeHandler:
                 levels.append(state.level + 1)
         if not levels:
             return None
-        return FluidState(min(levels), False, False)
+        return water_state(min(levels), False, False)
 
     def _flow_water_into(self, p, state):
         if p in self.cubes and self.cubes[p].name != "water":
@@ -773,7 +776,7 @@ class CubeHandler:
         return p not in self.cubes or self.cubes[p].name == "water"
 
     def _set_water_state(self, p, state):
-        state = FluidState(max(0, min(7, state.level)), state.source, state.falling)
+        state = water_state(state.level, state.source, state.falling)
         if self.fluids.get(p) == state:
             return
         self.fluids[p] = state
@@ -841,6 +844,9 @@ class CubeHandler:
         return water_face_vertices(cube.p, face_index, height, lower_height, gameTime)
 
     def get_face_texture(self, cube, face_index):
+        rule = self.face_tiles.get(cube.name)
+        if rule is not None:
+            return rule.select(self.cubes, cube, face_index)
         if cube.name == "water" and face_index == 3:
             state = self.fluids.get(cube.p)
             if state is not None and not state.source and not state.falling:
@@ -982,10 +988,19 @@ class CubeHandler:
         if z == sz - 1:
             neighbours.add((cx, cy, cz + 1))
 
-    def _mark_boundary_chunks_dirty(self, p, chunk_key):
+    def _add_ctm_boundaries(self, neighbours, p):
+        # A diagonal neighbor on the same face can change the corner tile in
+        # a different section, even when its six cardinal neighbors don't.
+        x, y, z = p
+        neighbours.update(self._get_chunk_key((x+dx,y+dy,z+dz)) for dx in (-1,0,1)
+                          for dy in (-1,0,1) for dz in (-1,0,1) if not (dx and dy and dz))
+
+    def _mark_boundary_chunks_dirty(self, p, chunk_key, name=None):
         """Only adjacent render chunks can change when a boundary block changes."""
         neighbours = set()
         self._add_boundary_keys(neighbours, p, chunk_key)
+        if name in self.face_tiles:
+            self._add_ctm_boundaries(neighbours, p)
         for key in neighbours:
             chunk = self.render_chunks.get(key)
             if chunk is not None:

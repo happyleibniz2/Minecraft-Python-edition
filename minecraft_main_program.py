@@ -955,6 +955,8 @@ def quit_game(*_args):
         logging.exception("Error while shutting down the audio stub")
     try:
         if scene is not None:
+            if scene.mod_loader is not None:
+                scene.mod_loader.close()
             scene.close()
     except Exception:
         logging.exception("Error while releasing scene resources")
@@ -1244,6 +1246,9 @@ class GameEventHandler:
         if not scene.allowEvents["keyboardAndMouse"]:
             return
 
+        if not PAUSE and any(scene.mod_loader.post('game_key', scene=scene, symbol=symbol)):
+            return
+
         if symbol == key.ESCAPE:
             pause()
         if symbol == key.E:
@@ -1315,13 +1320,16 @@ class GameEventHandler:
         touch_motion = (scene.touchControls is not None and
                         scene.touchControls.blocks_mouse)
         if can_look and not touch_motion:
-            player.queue_look(dx, dy)
+            player.queue_look(dx / scene.view_zoom, dy / scene.view_zoom)
 
     def on_mouse_scroll(self, x, y, scroll_x, scroll_y):
         if not scroll_y:
             return
         button = 4 if scroll_y > 0 else 5
         self.mbclicked = button
+        if not IN_MENU and not PAUSE and scene.mod_loader is not None:
+            if any(scene.mod_loader.post('game_scroll', scene=scene, steps=int(scroll_y))):
+                return
         if IN_MENU or not scene.allowEvents["keyboardAndMouse"]:
             return
         if button == 4:

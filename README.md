@@ -78,6 +78,10 @@
 - Mod API reference and examples in `mods/docs/` and `mods/sdk/`
 
 ### Bundled `mods_origin` adaptations
+The [client mod guide](mods/docs/client-mods.md) covers the new HUD, zoom,
+inventory, connected glass, terrain shader packs, character animation, 3D skins
+and silent sound-physics captions, plus the EntityCulling/FerriteCore decisions.
+
 These Python implementations run directly in the game; no Java/Fabric runtime is
 used. They are gameplay adaptations rather than claims of full Java parity:
 - [Birds Boids](mods/birds_boids/README.md): 3D flocking, altitude steering,
@@ -375,4 +379,3 @@ This project is licensed under the **MIT License**.
 See the [`LICENSE`](LICENSE) file for the full license text.
 
 Minecraft is a trademark of Mojang Studios. This project is an independent, fan-made Minecraft-inspired project and is not affiliated with or endorsed by Mojang Studios or Microsoft.
-

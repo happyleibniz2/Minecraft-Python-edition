@@ -58,6 +58,9 @@ These capabilities are available without a sensitive permission prompt:
 - `api.register_item(name, texture_path, stack_size=64)` (`registry`)
 - `api.register_block(name, texture_paths, block_type="solid")` (`registry`)
 - `api.register_spawn_egg(entity_id, primary, secondary)` (`registry`)
+- `api.register_face_tiles(block_id, paths)` registers 47 mod-relative CTM tiles and invalidates affected mesh caches on enable/disable.
+- `api.provide_service(factory)` publishes one callable under this mod's ID. A dependent calls `api.get_service(mod_id)` during initialization.
+- `api.on_unload(callback)` releases mod-owned resources on disable, failure, or shutdown.
 
 Registry ids accept letters, numbers, underscores, and hyphens. Registrations
 are tracked and rolled back on failure or unload. Strict headless tests and
@@ -89,6 +92,11 @@ Current core payloads include:
 | `item_used` | `scene`, `player`, `stack`, `slot`, `block`, `placement`, `entity`; return `True` to consume right-click |
 | `render_world` | `scene`, `dt` |
 | `render_hud` | `scene`, `dt` while the 2D renderer is active |
+| `camera_zoom` | `scene`, `dt`; return an optical magnification (1–32) |
+| `game_key` / `game_scroll` | `scene` and `symbol` / `steps`; `True` consumes the action |
+| `slot_drag` | `modal`, `cell`, `buttons`; `True` consumes dragging into this cell |
+| `sound_cue` | `scene`, `position`; silent spatial cue, no audio channel |
+| `terrain_pass` | `scene`; Original renderer only. Return `True` after binding a terrain program; core restores lighting after the draw. |
 | `entity_spawned` | `scene`, `entity` |
 | `world_save` | `scene`; return a pickle-safe state dictionary |
 | `world_load` | `scene`, `data` containing only this mod's saved state |

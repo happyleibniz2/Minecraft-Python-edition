@@ -54,6 +54,7 @@ class Scene:
         self.updateEvents = []
         self.entity = []
         self.mod_entity_types = {}
+        self.face_tiles = {}
         self.mod_alpha_textures = set()
         self.spawn_egg_items = {}
         self.mod_loader = None
@@ -116,6 +117,9 @@ class Scene:
             "keyboardAndMouse": True,
             "showCrosshair": True,
         }
+        self.active_modal = None
+        self.target_block = None
+        self.view_zoom = 1.0
         if self.touchControls is not None:
             self.touchControls.reset()
 
@@ -279,7 +283,11 @@ class Scene:
         glDepthFunc(GL_LESS)
         glMatrixMode(GL_PROJECTION)
         glLoadIdentity()
-        gluPerspective(self.fov, (self.WIDTH / self.HEIGHT), self.NEAR_PLANE, RENDER_DISTANCE)
+        # Compose optical zoom with the existing sprint FOV; never feed the
+        # zoomed projection back into player physics.
+        factor = getattr(self, 'view_zoom', 1.0)
+        fov = self.fov if factor == 1 else math.degrees(2 * math.atan(math.tan(math.radians(self.fov / 2)) / factor))
+        gluPerspective(fov, (self.WIDTH / self.HEIGHT), self.NEAR_PLANE, RENDER_DISTANCE)
         glMatrixMode(GL_MODELVIEW)
         glLoadIdentity()
 
@@ -343,6 +351,11 @@ class Scene:
 
     def updateScene(self, dt):
         generated_world = self.genWorld()
+        self.view_zoom = 1.0
+        if self.mod_loader is not None and self.mod_loader.events.listeners.get('camera_zoom'):
+            for value in self.mod_loader.post('camera_zoom', scene=self, dt=dt):
+                if isinstance(value, (int, float)) and math.isfinite(value):
+                    self.view_zoom = max(1.0, min(32.0, value))
 
         self.dayNight.update(dt)
         self.clouds.set_weather(self.dayNight.weather_strength)
@@ -398,6 +411,7 @@ class Scene:
             self.mod_loader.post("client_tick", scene=self, dt=dt)
 
         blockByVec = self.cubes.hitTest(self.player.position, self.player.get_sight_vector())
+        self.target_block = blockByVec[0]
         if blockByVec[0]:
             self.destroy.drawDestroy(*blockByVec[0])
             glPolygonMode(GL_FRONT_AND_BACK, GL_LINE)
@@ -434,7 +448,17 @@ class Scene:
         self.renderShadowMap()
         self.light.begin_render()
         try:
-            self.cubes.render(self.player.position)
+            if self.mod_loader is not None and self.mod_loader.events.listeners.get('terrain_pass') and self.light.enabled:
+                # begin_render just installed the light program. Avoid a GL
+                # state readback every frame when no external pack is active.
+                switched = self.mod_loader.post('terrain_pass', scene=self)
+                try:
+                    self.cubes.render(self.player.position)
+                finally:
+                    if any(switched):
+                        glUseProgram(self.light.shader or 0)
+            else:
+                self.cubes.render(self.player.position)
 
             for entity in self._visible_entities():
                 entity.render(dt)

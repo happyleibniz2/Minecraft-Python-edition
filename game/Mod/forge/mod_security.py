@@ -227,6 +227,10 @@ class ModAPI:
         "register_item": "registry",
         "register_block": "registry",
         "register_spawn_egg": "registry",
+        "register_face_tiles": "registry",
+        "provide_service": "registry",
+        "get_service": "registry",
+        "on_unload": "events",
     }
     _ATTRIBUTE_PERMISSIONS = {
         "scene": "scene",

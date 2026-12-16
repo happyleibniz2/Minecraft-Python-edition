@@ -12,6 +12,7 @@ import tempfile
 import time
 import unittest
 from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -86,6 +87,10 @@ class TerrainReplayTests(unittest.TestCase):
                                 blockSound=Mock(), particles=Mock(), droppedBlock=Mock(),
                                 startPlayerPos=[0,-9000,0], texture={}, inventory_textures={})
         scene.block[envelope.MAILBOX] = (None,)*6
+        scene.WIDTH, scene.HEIGHT = 854, 480
+        scene.gui = Mock()
+        scene.gui.renderer.measure_text.return_value = 80
+        scene.hitTestEntity = lambda *args: None  # this route has no mobs
         with patch('game.world.BiomeColors.ColorMap._load'):
             scene.cubes = CubeHandler(None, scene.block, None, ('leaves_oak','tall_grass'), scene)
         self.addCleanup(scene.cubes.close)
@@ -96,8 +101,11 @@ class TerrainReplayTests(unittest.TestCase):
         scene.worldGen = worldGenerator(scene, 7331)
         scene.light = Light(scene)
         self.addCleanup(scene.light.close)
-        scene.mod_loader = ModLoader(gl=scene)
+        ports = {'appleskin','continuity','geckolib','iris','jade','mousetweaks',
+                 'skinlayers3d','sound_physics_remastered','zoomify'}
+        scene.mod_loader = ModLoader(gl=scene, source_filter=lambda p: Path(p).parent.name in ports)
         self.addCleanup(scene.mod_loader.close)
+        self.assertEqual(set(scene.mod_loader.load_all()), ports, scene.mod_loader.failed_mods)
         scene.mod_loader.events.subscribe('block_added:' + envelope.MAILBOX, envelope.block_added)
         return scene
 
@@ -161,6 +169,9 @@ class TerrainReplayTests(unittest.TestCase):
                 scene.cubes.update_redstone(1/60)
                 scene.cubes.update_fluids(1/60)
                 scene.light.update(1/60)
+                scene.target_block, _ = scene.cubes.hitTest(player.position, player.get_sight_vector())
+                for event in ('client_tick', 'camera_zoom', 'render_hud', 'render_world'):
+                    scene.mod_loader.post(event, scene=scene, dt=1/60)
                 until_next_tick = epoch + (frame+1)/60 - time.perf_counter()
                 if until_next_tick > 0:
                     time.sleep(until_next_tick)
@@ -169,6 +180,7 @@ class TerrainReplayTests(unittest.TestCase):
             self.assertGreater(player.position[1], gen.MIN_Y)
             self.assertGreater(player.hp, 0)
             self.assertGreater(blocks, 0)
+            self.assertFalse(scene.mod_loader.events.listener_errors)
             print(f'Terrain replay: 180 ticks, {blocks} blocks published during travel; '
                   f'stream call p50={statistics.median(samples):.3f} ms, '
                   f'p95={sorted(samples)[math.ceil(.95*len(samples))-1]:.3f} ms')
@@ -202,6 +214,7 @@ class TerrainReplayTests(unittest.TestCase):
             resumed = self.make_scene()
             restore_world(resumed, data)
             self.assertEqual(resumed.player.position, player.position)
+            self.assertEqual(resumed.player._nutrition.save(), player._nutrition.save())
             self.assertEqual(resumed.cubes.block_states[marker], scene.cubes.block_states[marker])
             self.assertEqual(resumed.worldGen.generated_chunks, gen.generated_chunks)
             self.assertNotIn(mined, resumed.cubes.cubes)

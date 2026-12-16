@@ -3,7 +3,6 @@
 import pyglet
 pyglet.options["shadow_window"] = False
 
-from pyglet.window import key
 
 
 class ModalWindow:
@@ -18,6 +17,9 @@ class ModalWindow:
         self.window = None
         self.closeEvent = None
         self.visible = False
+        self.slot_owner = None
+        self._pressed = None
+        self._dragged = set()
 
     def setWindow(self, win):
         self.window = win
@@ -55,14 +57,31 @@ class ModalWindow:
         if self.drawWindow in self.gl.updateEvents:
             self.gl.updateEvents.remove(self.drawWindow)
         self.visible = False
+        self.gl.active_modal = None
         if self.closeEvent:
             self.closeEvent()
 
+    def handle_gesture(self, buttons, cell):
+        loader = getattr(self.gl, 'mod_loader', None)
+        if not (loader and self.slot_owner and loader.events.listeners.get('slot_drag')):
+            self.clickWait += 1
+            if self.clickWait >= 25:
+                self.clickWait = 1
+                self.lastClickCall = []
+            if cell is not None and any(buttons) and self.clickEvent and self.lastClickCall != [buttons, cell]:
+                self.clickEvent(buttons, cell)
+                self.lastClickCall = [buttons, cell]
+            return
+        pressed = tuple(buttons) if any(buttons) else None
+        if pressed != self._pressed:
+            self._pressed = pressed
+            self._dragged.clear()
+        if pressed and self.clickEvent and cell is not None and cell not in self._dragged:
+            if not self._dragged or not any(loader.post('slot_drag', modal=self, cell=cell, buttons=pressed)):
+                self.clickEvent(buttons, cell)
+            self._dragged.add(cell)
+
     def drawWindow(self):
-        self.clickWait += 1
-        if self.clickWait == 25:
-            self.clickWait = 1
-            self.lastClickCall = []
         self.gl.allowEvents.update({
             "keyboardAndMouse": False, "grabMouse": False,
             "movePlayer": False, "showCrosshair": False,
@@ -79,24 +98,27 @@ class ModalWindow:
         click = host.mouse_buttons if host else (False, False, False)
         hover = self.gl.gui.GUI_TEXTURES["selected"]
         hovered_cell = self.cell_at(mp)
+        self.handle_gesture(click, hovered_cell)
         if hovered_cell is not None:
             position = self.cellPositions[hovered_cell][0]
             cell_x, cell_y, w, h = self.cell_bounds(position)
             x, y = origin_x + cell_x, origin_y + cell_y
-            if any(click) and self.clickEvent and self.lastClickCall != [click, hovered_cell]:
-                self.clickEvent(click, hovered_cell)
-                self.lastClickCall = [click, hovered_cell]
             self.gl.gui.renderer.image(
                 hover, x, self.gl.HEIGHT - y - h, width=w, height=h, layer=45,
             )
         for callback in tuple(self.updateFunctions):
             callback(win, mp)
+        if host:
+            from pyglet.window import key
         if host and host.key_down(key.ESCAPE):
             self.destroyWindow()
 
     def show(self):
         if self.visible:
             return
+        self._dragged.clear()
+        self._pressed = None
+        self.gl.active_modal = self
         self.gl.updateEvents.append(self.drawWindow)
         self.windowId = len(self.gl.updateEvents) - 1
         self.visible = True

@@ -2,6 +2,8 @@
 # Compiled and build artifacts
 *.fsh
 *.vsh
+!shaderpacks/Amber/shaders/gbuffers_terrain.vsh
+!shaderpacks/Amber/shaders/gbuffers_terrain.fsh
 ```
 /logs
 *.pyc

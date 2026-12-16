@@ -1,0 +1,1 @@
+{"id":"skinlayers3d","name":"3D Skin Layers","version":"1.12.0-py1","author":"Native adaptation; original concept by tr7zw","description":"Third-person player with voxelized hat, jacket, sleeves and trouser layers.","dependencies":["geckolib"],"documentation":"mods/docs/client-mods.md"}

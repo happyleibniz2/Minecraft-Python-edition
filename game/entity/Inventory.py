@@ -125,6 +125,7 @@ class Inventory:
     def initWindow(self):
         from game.GUI.ModalWindow import ModalWindow
         self.window = ModalWindow(self.gl)
+        self.window.slot_owner = self
         self.window.setWindow(self.gl.gui.GUI_TEXTURES["inventory_window"])
         self.window.clickEvent = self.windowClickEvent
         self.window.closeEvent = self.clearCraftingSlots

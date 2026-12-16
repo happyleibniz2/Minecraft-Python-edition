@@ -19,10 +19,7 @@ from game.entity.Entity import Entity
 
 
 ENTITY_ID = "birdsboids_bird"
-TEXTURE_PATH = os.path.join(
-    "mods_origin", "birds-boids-1.3.1+26.1", "assets", "birdsboids",
-    "textures", "entity", "bird", "bird.png",
-)
+TEXTURE_PATH = os.path.join(os.path.dirname(__file__), "assets", "bird.png")
 TAU = math.pi * 2.0
 
 

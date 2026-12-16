@@ -1,9 +1,8 @@
 # Birds Boids — Python adaptation
 
 This is an independent, engine-native Python adaptation of **Birds Boids
-1.3.1+26.1**, originally created by **Tomate0613**. The original Fabric/Java
-mod is in `mods_origin/birds-boids-1.3.1+26.1`; its MIT license is preserved in
-that directory as `LICENSE_birdsboids`. The original mod and this adaptation are
+1.3.1+26.1**, originally created by **Tomate0613**. The bird texture and its
+MIT license are bundled in `assets/`. The original mod and this adaptation are
 not affiliated with Mojang or Microsoft.
 
 **This is adapted behavior, not byte-for-byte or feature-for-feature parity.**
@@ -45,8 +44,7 @@ It registers:
   spawning never scans neighbours per frame.
 - **Animated model:** six textured boxes form the body, head, beak, wings, and
   tail. Wing phase advances during entity updates. Interactive rendering uses
-  the original source texture directly at
-  `mods_origin/birds-boids-1.3.1+26.1/assets/birdsboids/textures/entity/bird/bird.png`.
+  the original source texture bundled at `mods/birds_boids/assets/bird.png`.
 - **Feathers:** death inserts a `feather` dropped-item stack through
   `scene.droppedBlock.addBlock`, with no custom item metadata, texture, item
   registration, sound, or other new asset required.

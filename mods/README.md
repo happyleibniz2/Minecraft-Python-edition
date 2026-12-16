@@ -13,6 +13,7 @@ lazy mods load only on request.
 - [Naturalist wildlife adaptation](naturalist/README.md)
 - [Envelope local-mail adaptation](envelope/README.md)
 - [ProjecT MACH flight adaptation](projectmach/README.md)
+- [Client mod controls, supported formats and optimization decisions](docs/client-mods.md)
 
 Mods are community projects and are not affiliated with or endorsed by this
 project. Only install trusted native Python mods. Users are responsible for

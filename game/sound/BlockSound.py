@@ -11,6 +11,9 @@ class BlockSound:
         self.physics = SoundPhysics(gl)
 
     def _safe_set_volume(self, chnl, position=None):
+        loader = getattr(self.gl, 'mod_loader', None)
+        if position is not None and loader is not None and loader.events.listeners.get('sound_cue'):
+            loader.post('sound_cue', scene=self.gl, position=position)
         if chnl is not None:
             try:
                 self.physics.apply(chnl, position, self.gl.sound.volume)

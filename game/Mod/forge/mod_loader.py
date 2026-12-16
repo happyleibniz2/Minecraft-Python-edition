@@ -30,6 +30,8 @@ from OpenGL.GL import *
 
 
 class EventBus:
+    CONSUMABLE = frozenset(('game_scroll', 'game_key', 'slot_drag', 'item_used', 'player_movement'))
+
     def __init__(self, loader=None):
         self.listeners = defaultdict(list)
         self.listener_owners = defaultdict(dict)
@@ -64,6 +66,8 @@ class EventBus:
         ``data_by_owner`` gives each restore listener only its own dictionary.
         """
         results = []
+        if not self.listeners.get(event):
+            return results
         if self.loader is not None:
             self.loader._begin_dispatch()
         try:
@@ -90,6 +94,8 @@ class EventBus:
                     else:
                         result = callback(**callback_payload)
                     results.append((owner, result) if include_owners else result)
+                    if result is True and event in self.CONSUMABLE:
+                        break
                 except Exception:
                     logging.exception("Mod event '%s' failed in %r", event, callback)
                     key = (event, callback)
@@ -117,6 +123,51 @@ class ForgeAPI:
         self.loader = loader
         self.scene = loader.gl
         self.events = loader.events
+        self.services = {}
+
+    def provide_service(self, factory):
+        owner = self.loader.current_mod
+        if not owner or not callable(factory):
+            raise ValueError('A mod hook and callable service are required')
+        self.loader._record_mapping_change(self.services, owner)
+        self.services[owner] = factory
+
+    def get_service(self, mod_id):
+        if mod_id not in self.loader._dependencies.get(self.loader.current_mod, ()):
+            raise ValueError('Declare the service provider as a dependency first')
+        return self.services[mod_id]
+
+    def on_unload(self, callback):
+        """Release mod-owned render resources on failure, disable or shutdown."""
+        self.loader._record_undo(callback)
+
+    def register_face_tiles(self, block_id, paths):
+        from game.blocks.ConnectedTextures import FaceTiles
+
+        block_id = self._valid_id(block_id)
+        if len(paths) != 47:
+            raise ValueError('Expected 47 CTM tile paths')
+        paths = tuple(self.get_asset_path(p) for p in paths)
+        groups = []
+        if not pyglet.options['headless']:
+            for path in paths:
+                tex = pyglet.image.load(path).get_texture()
+                glBindTexture(tex.target, tex.id)
+                glTexParameteri(tex.target, GL_TEXTURE_MIN_FILTER, GL_NEAREST)
+                glTexParameteri(tex.target, GL_TEXTURE_MAG_FILTER, GL_NEAREST)
+                groups.append(pyglet.graphics.TextureGroup(tex))
+        rules = getattr(self.scene, 'face_tiles', None)
+        if rules is None:
+            rules = self.scene.face_tiles = {}
+
+        def invalidate():
+            for chunk in getattr(getattr(self.scene, 'cubes', None), 'render_chunks', {}).values():
+                chunk.mark_dirty()
+
+        self.loader._record_undo(invalidate)
+        self.loader._record_mapping_change(rules, block_id)
+        rules[block_id] = FaceTiles(tuple(groups) or paths)
+        invalidate()
 
     def subscribe(self, event, callback):
         return self.events.subscribe(event, callback)

@@ -27,6 +27,7 @@ class CraftingTable:
         self.blocksLabel = {}
 
         self.window = ModalWindow(self.gl)
+        self.window.slot_owner = self
         self.window.setWindow(self.gl.gui.GUI_TEXTURES["crafting_table"])
         self.window.clickEvent = self.windowClickEvent
         self.window.closeEvent = self.returnGridItems
