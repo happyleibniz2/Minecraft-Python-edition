@@ -1,0 +1,1 @@
+{"id":"russianmetro","name":"MTR Russian Metro Addon","version":"4.0.0-2.0.0-py1","author":"Native adaptation; original by WerySkok","description":"Moscow ticket vending, ticket validation, Metro emblem and first-car stop marker for MTR.","dependencies":["mtr"],"documentation":"mods/docs/transit.md"}

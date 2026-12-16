@@ -78,6 +78,8 @@ def _get_dll():
         dll = ctypes.CDLL(str(DLL_PATH))
         dll.aiImportFile.restype = ctypes.POINTER(Scene)
         dll.aiImportFile.argtypes = [ctypes.c_char_p, ctypes.c_uint]
+        dll.aiImportFileFromMemory.restype = ctypes.POINTER(Scene)
+        dll.aiImportFileFromMemory.argtypes = [ctypes.c_char_p, ctypes.c_uint, ctypes.c_uint, ctypes.c_char_p]
         dll.aiReleaseImport.restype = None
         dll.aiReleaseImport.argtypes = [ctypes.POINTER(Scene)]
         dll.aiGetErrorString.restype = ctypes.c_char_p
@@ -132,6 +134,17 @@ def load_fbx(path, flags=DEFAULT_FLAGS):
     dll = _get_dll()
     filename = os.path.abspath(os.fspath(path))
     scene_pointer = dll.aiImportFile(os.fsencode(filename), int(flags))
+    return _copy_scene(dll, scene_pointer, filename)
+
+
+def load_fbx_bytes(data, flags=DEFAULT_FLAGS):
+    """Import an FBX asset from a pack without extracting it or loading textures."""
+    dll = _get_dll()
+    scene_pointer = dll.aiImportFileFromMemory(data,len(data),int(flags),b'fbx')
+    return _copy_scene(dll, scene_pointer, 'packed FBX')
+
+
+def _copy_scene(dll, scene_pointer, filename):
     if not scene_pointer:
         error = dll.aiGetErrorString()
         detail = error.decode("utf-8", errors="replace") if error else "unknown error"

@@ -7,6 +7,7 @@ procedural placeholder texture only: no external image/texture is read.
 
 import ctypes
 import math
+from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -43,7 +44,7 @@ from pyglet.gl import (
 from pyglet.graphics import Batch, TextureGroup
 from pyglet.graphics.shader import Shader, ShaderProgram
 
-from game.renderer.fbx_loader import load_fbx
+from game.renderer.static_models import load_mesh_file
 
 
 VERTEX_SHADER = """
@@ -118,7 +119,7 @@ class FBXAsset:
 @lru_cache(maxsize=4)
 def _load_fbx_cached(filename):
     """Bound CPU memory while retaining the most recently spawned models."""
-    return load_fbx(filename)
+    return load_mesh_file(filename)
 
 
 def _is_unit_helper(vertices):
@@ -354,35 +355,54 @@ class FBXRenderer:
         """
         if not isinstance(asset, FBXAsset):
             asset = self.load(asset)
+        with self.placements() as draw:
+            draw(asset.batch, x,y,z, yaw, scale)
+
+    def static_batch(self, parts):
+        """Upload authored, metre-scale geometry using the same shader as FBX mobs."""
+        batch, lists = Batch(), []
+        try:
+            for mesh, group in parts:
+                lists.append(self.program.vertex_list_indexed(len(mesh.vertices), GL_TRIANGLES,
+                    mesh.indices, batch=batch, group=group or self.texture_group,
+                    position=('f',mesh.vertices.ravel()), normals=('f',mesh.normals.ravel()),
+                    tex_coords=('f',mesh.uvs.ravel())))
+        except Exception:
+            for v in lists: v.delete()
+            raise
+        return batch, lists
+
+    @contextmanager
+    def placements(self):
+        """Share camera uniforms across a pass of instanced static placements."""
+        glGetFloatv(GL_MODELVIEW_MATRIX, self._view_matrix)
+        glGetFloatv(GL_PROJECTION_MATRIX, self._projection_matrix)
+        previous = GLint()
+        glGetIntegerv(GL_CURRENT_PROGRAM, ctypes.byref(previous))
+        self.program.use()
+        try:
+            for name, values in (("view", self._view_matrix), ("projection", self._projection_matrix)):
+                if self._locations[name] >= 0:
+                    glUniformMatrix4fv(self._locations[name], 1, GL_FALSE, values)
+            yield self._place
+        finally:
+            glUseProgram(previous.value)
+
+    def _place(self, batch, x,y,z, yaw=0., scale=1., pitch=0., stretch=1.):
         angle = math.radians(float(yaw))
         cosine = math.cos(angle) * float(scale)
         sine = math.sin(angle) * float(scale)
         size = float(scale)
         model = self._model_matrix
+        cp, sp = math.cos(math.radians(pitch)), math.sin(math.radians(pitch))
         model[:] = (
             cosine, 0.0, -sine, 0.0,
-            0.0, size, 0.0, 0.0,
-            sine, 0.0, cosine, 0.0,
+            -sine*sp, size*cp, -cosine*sp, 0.0,
+            sine*cp*stretch, size*sp*stretch, cosine*cp*stretch, 0.0,
             float(x), float(y), float(z), 1.0,
         )
-        glGetFloatv(GL_MODELVIEW_MATRIX, self._view_matrix)
-        glGetFloatv(GL_PROJECTION_MATRIX, self._projection_matrix)
-
-        previous = GLint()
-        glGetIntegerv(GL_CURRENT_PROGRAM, ctypes.byref(previous))
-        self.program.use()
-        try:
-            for name, values in (
-                ("model", model),
-                ("view", self._view_matrix),
-                ("projection", self._projection_matrix),
-            ):
-                location = self._locations[name]
-                if location >= 0:
-                    glUniformMatrix4fv(location, 1, GL_FALSE, values)
-            asset.batch.draw()
-        finally:
-            glUseProgram(previous.value)
+        glUniformMatrix4fv(self._locations['model'], 1, GL_FALSE, model)
+        batch.draw()
 
     def close(self):
         """Delete GPU resources while their creating context is current."""

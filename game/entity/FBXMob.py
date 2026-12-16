@@ -8,7 +8,6 @@ pyglet.options["shadow_window"] = False
 pyglet.options["audio"] = ("silent",)
 
 from game.entity.PassiveMob import PassiveMob
-from game.renderer.fbx_renderer import FBXRenderer
 
 
 _SHARED_RENDERER = None
@@ -17,6 +16,8 @@ _SHARED_CONTEXT = None
 
 def get_shared_fbx_renderer():
     """Return one renderer per GL context, never one renderer per mob."""
+    # Registering a factory or loading geometry on the CPU needs no display.
+    from game.renderer.fbx_renderer import FBXRenderer
     global _SHARED_RENDERER, _SHARED_CONTEXT
     context = pyglet.gl.current_context
     if context is None:

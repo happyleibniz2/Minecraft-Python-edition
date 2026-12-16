@@ -63,10 +63,10 @@ These capabilities are available without a sensitive permission prompt:
 - `api.on_unload(callback)` releases mod-owned resources on disable, failure, or shutdown.
 
 Registry ids accept letters, numbers, underscores, and hyphens. Registrations
-are tracked and rolled back on failure or unload. Strict headless tests and
-procedural-only mods must not call item/block methods that decode external
-images. `register_spawn_egg` is headless-safe: it retains the logical item/entity
-mapping while skipping image decoding and GL texture creation.
+are tracked and rolled back on failure or unload. Item/block registrations accept
+local files or a `game.resourcepacks.Asset`. In headless mode they register the
+logical content with null image/texture handles; spawn eggs likewise retain
+the logical item/entity mapping without decoding images or creating GL textures.
 
 Sensitive helpers:
 
@@ -103,6 +103,7 @@ Current core payloads include:
 | `world_reset` | `scene` after a fresh world scene is initialized |
 | `block_added` / `block_removed` | `scene`, `position`, `block` |
 | `block_added:<block_id>` | Same payload, just for that block type (including bulk load); prefer this when watching a specific block. |
+| `block_removed:<block_id>` | `scene`, `position`, `block` after removing that block type |
 | `block_state_removed` | `scene`, `position`, `block`, detached `state` |
 | `mod_pre_init` / `mod_init` / `mod_post_init` | `mod_id`, `module` |
 | registration events | registration-specific values |
@@ -111,12 +112,15 @@ World-save results are stored under the owning mod id in save version 4.
 Inventory and dropped-item stacks may have an optional third metadata
 dictionary: `[name, count, metadata]`. Slot movement, stacking, drops, pickup,
 and saves preserve it; stacks merge only when both name and metadata match.
-Keep metadata bounded and pickle-safe. Payload objects are otherwise borrowed
+Disabled mods' previously saved payloads are preserved when re-saving. Keep metadata bounded and pickle-safe. Payload objects are otherwise borrowed
 and may be expensive to retain. Callbacks execute synchronously on the core thread. Keep them short, do not sleep, and do not
 start rendering/audio contexts. Each mod has a non-blocking event token budget;
 excess calls are rejected. Callback CPU time is measured with moving average,
 maximum, total, slow-call, and denied-call counters. Three callback failures
 quarantine that mod's listeners without terminating the core game.
+One outer engine tick/movement/world/HUD/projection/terrain callback per mod
+per frame is budgeted by the frame clock; duplicate, nested and input events
+still use the rate limiter, and all callbacks retain crash isolation.
 
 ## SDK and examples
 

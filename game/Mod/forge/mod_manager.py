@@ -54,6 +54,8 @@ class ModManager:
     ``auto_unload`` mods are unloaded after an idle period.
     """
 
+    FRAME_EVENTS = frozenset(('client_tick','player_movement','render_world','render_hud','camera_zoom','terrain_pass'))
+
     def __init__(self, gl=None, sound=None, settings=None, player=None, gui=None,
                  gc=None, mods_path="mods", config_path=None, data_path=None,
                  clock=time.perf_counter, event_rate=240.0, idle_timeout=30.0,
@@ -69,6 +71,8 @@ class ModManager:
         self.progress_callback = progress_callback
         self.idle_timeout = max(0.1, float(idle_timeout))
         self.event_rate = float(event_rate)
+        self._frame_number = 0
+        self._frame_calls = {}
         self.infos = {}
         self.records = []
         self.duplicate_ids = set()
@@ -398,7 +402,15 @@ class ModManager:
         self._last_activity[mod_id] = self.clock()
         if mod_id in self.quarantined:
             return None
-        if not self._rate_limiter(mod_id).allow():
+        # A mod following a train can legitimately receive movement, tick,
+        # world and HUD once each frame. High FPS must not quarantine it.
+        # Repeated/nested dispatch and ordinary events still use the bucket.
+        key = (mod_id,event)
+        frame_call = (self._frame_number and event in self.FRAME_EVENTS and
+                      self.loader._dispatch_depth == 1 and self._frame_calls.get(key) != self._frame_number)
+        if frame_call:
+            self._frame_calls[key] = self._frame_number
+        elif not self._rate_limiter(mod_id).allow():
             self.performance.denied(mod_id)
             error = ModRateLimitExceeded(
                 f"Mod {mod_id!r} exceeded {self.event_rate:g} events/second"
@@ -570,6 +582,7 @@ class ModManager:
 
     def update(self, dt=None):
         """Unload opted-in lazy mods after inactivity; never sleeps or blocks."""
+        self._frame_number += 1
         now = self.clock()
         # ``dt`` is accepted for the game's frame-loop convention; monotonic
         # activity timestamps avoid accumulating floating-point frame error.

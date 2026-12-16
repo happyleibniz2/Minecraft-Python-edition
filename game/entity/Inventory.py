@@ -222,7 +222,7 @@ class Inventory:
             if inv[1] == 0 or inv[0] == 0:
                 continue
             self.gl.gui.renderer.image(
-                self.gl.inventory_textures[inv[0]],
+                self.gl.inventory_textures.get(inv[0], self.gl.inventory_textures.get('debug')),
                 (self.gl.WIDTH // 2 - (win.width // 2)) + xx + 5,
                 (self.gl.HEIGHT // 2 + (win.height // 2)) - yy - 27,
                 layer=50,
@@ -242,7 +242,7 @@ class Inventory:
             mp[1] += 11
 
             self.gl.gui.renderer.image(
-                self.gl.inventory_textures[drg[0]], mp[0],
+                self.gl.inventory_textures.get(drg[0], self.gl.inventory_textures.get('debug')), mp[0],
                 self.gl.HEIGHT - mp[1], layer=70,
             )
             self.gl.gui.renderer.text(
@@ -309,7 +309,7 @@ class Inventory:
                 if self.inventory[i][1] == 0 or self.inventory[i][0] == 0:
                     continue
                 self.gl.gui.renderer.image(
-                    self.gl.inventory_textures[self.inventory[i][0]],
+                    self.gl.inventory_textures.get(self.inventory[i][0], self.gl.inventory_textures.get('debug')),
                     (self.gl.WIDTH // 2 - (inventory.width // 2)) + (40 * i) + 11,
                     11, layer=22,
                 )

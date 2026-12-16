@@ -1,0 +1,1 @@
+{"id":"londonunderground","name":"MTR London Underground Addon","version":"2.2.4-py1","author":"Native adaptation; original by t1NbLu3","description":"Tube platforms, signs, track profiles and legacy Underground liveries mapped to MTR 4 car families.","dependencies":["mtr"],"documentation":"mods/docs/transit.md"}

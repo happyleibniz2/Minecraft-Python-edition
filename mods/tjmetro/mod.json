@@ -1,0 +1,1 @@
+{"id":"tjmetro","name":"Tianjin Metro","version":"1.1.3-py1","author":"Native adaptation; original by ZiYueCommentary","description":"Tianjin platforms, passenger information displays, transfer gates and signs for MTR.","dependencies":["mtr"],"documentation":"mods/docs/transit.md"}

@@ -11,6 +11,7 @@ from random import randint
 from OpenGL.GL import *
 from settings import *
 from game.texture_utils import get_mipmapped_texture
+from game.resourcepacks import load_image, texture_source
 
 def load_textures(self):
     print("Loading textures...")
@@ -33,7 +34,7 @@ def load_textures(self):
                 if d == "textures" and file in ("water_still.png", "water_flow.png"):
                     continue
 
-                image = pyglet.image.load(d + '/' + file)
+                image = load_image(texture_source(d + '/' + file))
                 if image.width == 1024 and image.height == 1024 or image.width == 512 and image.height == 512 or image.width == 256 and image.height == 256 or image.width == 128 and image.height == 128:
                     texture = image.get_texture()
                 elif image.width == 8 and image.height == 8 or image.width == 16 and image.height == 16 or image.width == 32 and image.height == 32 or image.width == 64 and image.height == 64:
@@ -57,16 +58,16 @@ def load_textures(self):
         done += [n]
         if d.startswith('textures/blocks'):
             if d == 'textures/blocks':
-                self.inventory_textures[n] = pyglet.resource.image(f"{d}/{n}.png")
+                self.inventory_textures[n] = load_image(texture_source(f"{d}/{n}.png"))
                 self.block[n] = t[n], t[n], t[n], t[n], t[n], t[n]
             elif d == 'textures/blocks/tbs':
-                self.inventory_textures[n] = pyglet.resource.image(f"{d}/{n} s.png")
+                self.inventory_textures[n] = load_image(texture_source(f"{d}/{n} s.png"))
                 self.block[n] = t[n + ' s'], t[n + ' s'], t[n + ' b'], t[n + ' t'], t[n + ' s'], t[n + ' s']
             elif d == 'textures/blocks/ts':
-                self.inventory_textures[n] = pyglet.resource.image(f"{d}/{n} s.png")
+                self.inventory_textures[n] = load_image(texture_source(f"{d}/{n} s.png"))
                 self.block[n] = t[n + ' s'], t[n + ' s'], t[n + ' t'], t[n + ' t'], t[n + ' s'], t[n + ' s']
         elif d == 'textures/items':
-            self.inventory_textures[n] = pyglet.image.load(f"{d}/{n}.png")
+            self.inventory_textures[n] = load_image(texture_source(f"{d}/{n}.png"))
         if n in self.inventory_textures:
             self.inventory_textures[n].width = 22
             self.inventory_textures[n].height = 22
@@ -104,7 +105,7 @@ def configure_grass_textures(self):
 
     path = os.path.join("textures", "blocks", "grass", "grass_block_side.png")
     if os.path.isfile(path):
-        image = pyglet.image.load(path)
+        image = load_image(texture_source(path))
         image.width = 22
         image.height = 22
         self.inventory_textures["grass"] = image

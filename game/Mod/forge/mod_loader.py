@@ -187,22 +187,23 @@ class ForgeAPI:
 
     def register_item(self, name, texture_path, stack_size=64):
         from game import Items
+        from game.resourcepacks import load_image
 
         name = self._valid_id(name)
         self.loader._record_mapping_change(self.scene.texture, name)
         self.loader._record_mapping_change(self.scene.inventory_textures, name)
 
-        image = pyglet.image.load(texture_path)
-        texture = image.get_texture()
-        glBindTexture(texture.target, texture.id)
-        glTexParameteri(texture.target, GL_TEXTURE_MIN_FILTER, GL_NEAREST)
-        glTexParameteri(texture.target, GL_TEXTURE_MAG_FILTER, GL_NEAREST)
-        self.scene.texture[name] = pyglet.graphics.TextureGroup(texture)
-
-        icon = pyglet.image.load(texture_path)
-        icon.width = 22
-        icon.height = 22
-        self.scene.inventory_textures[name] = icon
+        if pyglet.options['headless']:
+            self.scene.texture[name] = self.scene.inventory_textures[name] = None
+        else:
+            icon = load_image(texture_path)
+            texture = icon.get_texture()
+            glBindTexture(texture.target, texture.id)
+            glTexParameteri(texture.target, GL_TEXTURE_MIN_FILTER, GL_NEAREST)
+            glTexParameteri(texture.target, GL_TEXTURE_MAG_FILTER, GL_NEAREST)
+            self.scene.texture[name] = pyglet.graphics.TextureGroup(texture)
+            icon.width = icon.height = 22
+            self.scene.inventory_textures[name] = icon
 
         previous_stack = Items.CUSTOM_STACK_SIZES.get(name)
         was_non_block = name in Items.NON_BLOCK_ITEMS
@@ -213,8 +214,9 @@ class ForgeAPI:
         self.events.post("item_registered", name=name)
 
     def register_block(self, name, texture_paths, block_type="solid"):
+        from game.resourcepacks import Asset, load_image
         name = self._valid_id(name)
-        if isinstance(texture_paths, str):
+        if isinstance(texture_paths, (str, os.PathLike, Asset)):
             texture_paths = [texture_paths] * 6
         if len(texture_paths) != 6:
             raise ValueError("register_block requires one texture or six face textures")
@@ -222,20 +224,22 @@ class ForgeAPI:
         self.loader._record_mapping_change(self.scene.block, name)
         self.loader._record_mapping_change(self.scene.texture, name)
         self.loader._record_mapping_change(self.scene.inventory_textures, name)
-        groups = []
-        for path in texture_paths:
-            image = pyglet.image.load(path)
-            texture = image.get_texture()
-            glBindTexture(texture.target, texture.id)
-            glTexParameteri(texture.target, GL_TEXTURE_MIN_FILTER, GL_NEAREST)
-            glTexParameteri(texture.target, GL_TEXTURE_MAG_FILTER, GL_NEAREST)
-            groups.append(pyglet.graphics.TextureGroup(texture))
-        self.scene.block[name] = tuple(groups)
-        self.scene.texture[name] = groups[0]
-
-        icon = pyglet.image.load(texture_paths[3])
-        icon.width = 22
-        icon.height = 22
+        icons, groups = {}, {}
+        for path in dict.fromkeys(texture_paths):
+            if pyglet.options['headless']:
+                icons[path] = groups[path] = None
+            else:
+                image = icons[path] = load_image(path)
+                texture = image.get_texture()
+                glBindTexture(texture.target, texture.id)
+                glTexParameteri(texture.target, GL_TEXTURE_MIN_FILTER, GL_NEAREST)
+                glTexParameteri(texture.target, GL_TEXTURE_MAG_FILTER, GL_NEAREST)
+                groups[path] = pyglet.graphics.TextureGroup(texture)
+        self.scene.block[name] = tuple(groups[path] for path in texture_paths)
+        self.scene.texture[name] = self.scene.block[name][0]
+        icon = icons[texture_paths[3]]
+        if icon is not None:
+            icon.width = icon.height = 22
         self.scene.inventory_textures[name] = icon
         if block_type == "alpha":
             already_alpha = name in self.scene.mod_alpha_textures

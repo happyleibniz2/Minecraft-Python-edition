@@ -19,7 +19,9 @@ def save_world(save_path, world_gen, scene, name=None):
     cubes = scene.cubes
     player = scene.player
     inventory = player.inventory
-    mod_state = {}
+    # Keep data belonging to disabled optional content. Re-saving a world
+    # without MTR must not silently erase its network and service positions.
+    mod_state = dict(getattr(world_gen, '_saved_mod_state', {}))
     mod_loader = getattr(scene, "mod_loader", None)
     if mod_loader is not None:
         results = mod_loader.post(
@@ -61,6 +63,7 @@ def save_world(save_path, world_gen, scene, name=None):
         handle.flush()
         os.fsync(handle.fileno())
     os.replace(temporary, filename)
+    world_gen._saved_mod_state = mod_state
     touch_world(save_path, name=name, seed=world_gen.seed)
     return filename
 
@@ -92,6 +95,7 @@ class WorldRestore:
         if seed is None:
             seed = getattr(scene.worldGen, "seed", 43242)
         self.world_gen = worldGenerator(scene, seed)
+        self.world_gen._saved_mod_state = dict(data.get('mod_state', {}))
         scene.worldGen = self.world_gen
         self.world_gen.blocks = dict(data["blocks"])
 

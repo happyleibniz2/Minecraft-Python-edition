@@ -471,7 +471,12 @@ class CubeHandler:
             material = materials.get(name)
             if material is None:
                 defaults = default_block_state(name)
-                material = materials[name] = (block_table[name], self.block_render_type(name, alpha_textures),
+                # Preserve the ID of an unavailable add-on's saved block. Only
+                # its appearance falls back; loading later with the add-on
+                # enabled recovers the original block and its custom state.
+                texture = (block_table.get(name, block_table.get('debug', (None,)*6))
+                           if block_states is not None else block_table[name])
+                material = materials[name] = (texture, self.block_render_type(name, alpha_textures),
                                                defaults, is_redstone_tracked(name), redstone_is_solid(name, defaults))
             texture, render_type, defaults, tracked, solid = material
             cube = Cube(name, p, texture, render_type)
@@ -592,6 +597,9 @@ class CubeHandler:
         mod_loader = getattr(self.gl, "mod_loader", None)
         if mod_loader is not None:
             mod_loader.post("block_removed", scene=self.gl, position=p, block=cube)
+            specific = f'block_removed:{cube.name}'
+            if getattr(getattr(mod_loader, 'events', None), 'listeners', {}).get(specific):
+                mod_loader.post(specific, scene=self.gl, position=p, block=cube)
             if removed_state is not None:
                 mod_loader.post(
                     "block_state_removed", scene=self.gl, position=p,

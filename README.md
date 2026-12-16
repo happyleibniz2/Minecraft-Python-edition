@@ -78,6 +78,10 @@
 - Mod API reference and examples in `mods/docs/` and `mods/sdk/`
 
 ### Bundled `mods_origin` adaptations
+Press **K** in a world to build, dispatch and ride a [Minecraft Transit Railway
+line](mods/docs/transit.md). All five transit add-ons use the native MTR mod.
+Place local block/item textures and transit packs in [resourcepacks/](resourcepacks/README.md).
+
 The [client mod guide](mods/docs/client-mods.md) covers the new HUD, zoom,
 inventory, connected glass, terrain shader packs, character animation, 3D skins
 and silent sound-physics captions, plus the EntityCulling/FerriteCore decisions.
