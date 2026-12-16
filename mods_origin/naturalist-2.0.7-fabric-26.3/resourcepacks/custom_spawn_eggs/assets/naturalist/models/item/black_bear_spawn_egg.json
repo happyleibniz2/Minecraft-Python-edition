@@ -1,6 +1,0 @@
-{
-  "parent": "naturalist:item/template_custom_spawn_egg",
-  "textures": {
-    "layer0": "naturalist:item/black_bear_spawn_egg"
-  }
-}

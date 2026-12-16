@@ -1,8 +1,0 @@
-{
-	"parent": "envelope:block/service_letter",
-	"textures": {
-		"texture": "envelope:block/service_letter_content",
-		"pin": "envelope:block/letter_pin",
-		"particle": "envelope:block/service_letter_content"
-	}
-}

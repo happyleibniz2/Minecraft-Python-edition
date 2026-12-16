@@ -1,7 +1,0 @@
-{
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "envelope:item/sealed_package",
-    "layer1": "envelope:item/sealed_package_overlay"
-  }
-}
