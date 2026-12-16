@@ -1,5 +1,6 @@
 """Fixed item-entity slots with monotonic IDs and safe reuse."""
 
+from copy import deepcopy
 from dataclasses import dataclass
 from random import randint
 
@@ -18,6 +19,7 @@ class DroppedItemSlot:
     velocity: list = None
     pickup_delay: float = 0.0
     count: int = 1
+    metadata: object = None
 
     def __post_init__(self):
         if self.position is None:
@@ -27,7 +29,8 @@ class DroppedItemSlot:
         if self.bob is None:
             self.bob = [0.0, "-"]
 
-    def reset(self, entity_id, coords, name, render_all, velocity, pickup_delay, count):
+    def reset(self, entity_id, coords, name, render_all, velocity, pickup_delay, count,
+              metadata=None):
         self.active = True
         self.entity_id = entity_id
         self.position[:] = coords
@@ -39,6 +42,7 @@ class DroppedItemSlot:
         self.velocity[:] = velocity
         self.pickup_delay = float(pickup_delay)
         self.count = max(1, int(count))
+        self.metadata = deepcopy(metadata)
 
     def clear(self):
         self.active = False
@@ -51,6 +55,7 @@ class DroppedItemSlot:
         self.render_all = True
         self.pickup_delay = 0.0
         self.count = 1
+        self.metadata = None
 
 
 class ItemEntityPool:
@@ -63,7 +68,8 @@ class ItemEntityPool:
         self.spawns = 0
         self.releases = 0
 
-    def add(self, coords, name, render_all=True, velocity=None, pickup_delay=0.0, count=1):
+    def add(self, coords, name, render_all=True, velocity=None, pickup_delay=0.0, count=1,
+            metadata=None):
         if not self.free:
             return None
         index = self.free.pop()
@@ -71,7 +77,7 @@ class ItemEntityPool:
         self.next_id += 1
         slot = self.slots[index]
         slot.reset(entity_id, coords, name, render_all,
-                   velocity or (0.0, 0.0, 0.0), pickup_delay, count)
+                   velocity or (0.0, 0.0, 0.0), pickup_delay, count, metadata)
         self.blocks[entity_id] = slot
         self.spawns += 1
         return entity_id

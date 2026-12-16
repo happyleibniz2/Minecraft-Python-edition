@@ -17,8 +17,9 @@ The public surface is intentionally small:
     Picklable wrappers used by the process pool.
 """
 
-import math
+import os
 import random
+from functools import lru_cache
 
 import numpy as np
 
@@ -122,13 +123,25 @@ _MAX_Y = 319
 _SEA_LEVEL = 63
 _HEIGHT = _MAX_Y - _MIN_Y + 1
 _MARGIN = 2
+_KERNEL = None
+
+
+@lru_cache(maxsize=1)
+def _compiled_kernel():
+    # Lazy import: opening a menu or using the scalar/NumPy generator doesn't
+    # require LLVM. Spawned workers reuse Numba's on-disk machine-code cache.
+    try:
+        from game.world import terrain_kernel
+    except ImportError:
+        return None
+    return terrain_kernel
 
 
 def configure(seed, offsets, chunk_size, min_y, max_y, sea_level,
-              world_noise=None, biome_noise=None):
+              world_noise=None, biome_noise=None, backend=None):
     """Install the constants used by :func:`generate_chunk`."""
     global _SEED, _OFFSETS, _CHUNK_SIZE, _MIN_Y, _MAX_Y, _SEA_LEVEL
-    global _HEIGHT, _WORLD_NOISE, _BIOME_NOISE
+    global _HEIGHT, _WORLD_NOISE, _BIOME_NOISE, _KERNEL
     _SEED = int(seed)
     _OFFSETS = tuple(float(value) for value in offsets)
     _CHUNK_SIZE = tuple(int(value) for value in chunk_size)
@@ -138,6 +151,17 @@ def configure(seed, offsets, chunk_size, min_y, max_y, sea_level,
     _HEIGHT = _MAX_Y - _MIN_Y + 1
     _WORLD_NOISE = world_noise or PerlinNoise(_SEED, mh=8)
     _BIOME_NOISE = biome_noise or PerlinNoise(_SEED ** 2, mh=10)
+    backend = backend or os.environ.get('MINECRAFT_TERRAIN_BACKEND', 'auto')
+    if backend not in ('auto', 'numba', 'numpy'):
+        raise ValueError(f'Unknown terrain backend: {backend}')
+    builtin_noise = type(_WORLD_NOISE) is PerlinNoise and type(_BIOME_NOISE) is PerlinNoise
+    _KERNEL = _compiled_kernel() if builtin_noise and backend != 'numpy' else None
+    if backend == 'numba' and _KERNEL is None:
+        raise RuntimeError('The numba terrain backend requires Numba and standard Perlin noise')
+
+
+def backend_name():
+    return 'numba' if _KERNEL is not None else 'numpy'
 
 
 def worker_init(seed, offsets, chunk_size, min_y, max_y, sea_level):
@@ -156,7 +180,26 @@ def block_entries(origin, volume, palette, min_y):
     ys, xs, zs = np.nonzero(volume)
     ids = volume[ys, xs, zs]
     return (((x0 + x, min_y + y, z0 + z), palette[block_id])
-            for y, x, z, block_id in zip(ys.tolist(), xs.tolist(), zs.tolist(), ids.tolist()))
+             for y, x, z, block_id in zip(ys.tolist(), xs.tolist(), zs.tolist(), ids.tolist()))
+
+
+class SurfaceCursor:
+    """Expand only the next slice of a streamed volume, in reverse (Y,X,Z) order."""
+
+    def __init__(self, origin, volume, min_y):
+        self.x, self.z = origin
+        self.min_y = min_y
+        _, sx, self.sz = volume.shape
+        self.stride = sx * self.sz
+        self.volume = volume.ravel()
+        self.indices = np.flatnonzero(self.volume)
+        self.remaining = len(self.indices)
+
+    def batch(self, limit):
+        indices = self.indices[max(0, self.remaining-limit):self.remaining][::-1]
+        ids = self.volume[indices].tolist()
+        return [((self.x + (i % self.stride) // self.sz, self.min_y + i // self.stride,
+                  self.z + i % self.sz), BLOCK_NAMES[b]) for i, b in zip(indices.tolist(), ids)]
 
 
 # ---------------------------------------------------------------------------
@@ -182,7 +225,7 @@ def _coordinate_seed_many(x, y, z, salt):
     x = np.asarray(x, dtype=np.int64).astype(np.uint64)
     y = np.asarray(y, dtype=np.int64).astype(np.uint64)
     z = np.asarray(z, dtype=np.int64).astype(np.uint64)
-    value = (np.uint64(_SEED) ^ np.uint64(salt)
+    value = (np.uint64(_SEED & ((1 << 64) - 1)) ^ np.uint64(salt)
              ^ (x * _C1) ^ (y * _C2) ^ (z * _C3))
     value &= _MASK64
     value ^= value >> _S30
@@ -202,11 +245,11 @@ def _random_at_many(x, y, z, salt):
 def sample_height_many(x, z):
     offsets = _OFFSETS
     noise = _WORLD_NOISE.noise2d_many
-    continentalness = noise((x + offsets[0]) / 480, (z + offsets[1]) / 480)
-    erosion = noise((x + offsets[2]) / 200, (z + offsets[3]) / 200)
-    ridge_noise = noise((x + offsets[4]) / 120, (z + offsets[5]) / 120)
-    detail = noise((x + offsets[6]) / 45, (z + offsets[7]) / 45)
-    valley = np.abs(noise((x + offsets[8]) / 140, (z + offsets[9]) / 140))
+    scales = (480, 200, 120, 45, 140)
+    continentalness, erosion, ridge_noise, detail, valley = noise(
+        np.stack([(x + offsets[2*i]) / scale for i, scale in enumerate(scales)]),
+        np.stack([(z + offsets[2*i+1]) / scale for i, scale in enumerate(scales)]))
+    valley = np.abs(valley)
 
     land = _smoothstep(-0.18, 0.28, continentalness)
     ridge = np.maximum(0.0, 1.0 - np.abs(ridge_noise) * 1.8)
@@ -226,8 +269,8 @@ def sample_height_many(x, z):
 def sample_biome_many(x, z, height):
     offsets = _OFFSETS
     climate = _BIOME_NOISE.noise2d_many
-    temperature = climate((x + offsets[10]) / 260, (z + offsets[11]) / 260)
-    humidity = climate((x + offsets[12]) / 220, (z + offsets[13]) / 220)
+    temperature, humidity = climate(np.stack(((x+offsets[10])/260, (x+offsets[12])/220)),
+                                    np.stack(((z+offsets[11])/260, (z+offsets[13])/220)))
 
     land_biome = np.select(
         (
@@ -325,8 +368,7 @@ def _set_if_air(out, x, y, z, block_id, x0, z0):
         out[local_y, local_x, local_z] = block_id
 
 
-def _place_tree(out, rng, x, y, z, x0, z0):
-    tree_height = rng.randint(5, 7)
+def _place_tree(out, tree_height, x, y, z, x0, z0):
     for i in range(y + 1, y + tree_height + 1):
         _set_if_air(out, x, i, z, _LOG, x0, z0)
     for i in range(x - 2, x + 3):
@@ -350,6 +392,72 @@ def _place_tree(out, rng, x, y, z, x0, z0):
 # ---------------------------------------------------------------------------
 # Chunk generation
 # ---------------------------------------------------------------------------
+@lru_cache(maxsize=4096)
+def _column_decisions(seed, x, z, biome, height, sea, opened):
+    """The two-block tree halo overlaps adjacent jobs. Cache only the small
+    immutable decoration decisions, never completed chunks or mutable RNGs.
+    Keep the draw order identical to the scalar column generator.
+    """
+    rng = random.Random(coordinate_seed(seed, x, 0, z, 0xC011))
+    return _roll_column(rng, biome, height, sea, opened)
+
+
+class _WordRandom:
+    """The two Random operations used in decoration, consuming raw MT words."""
+    __slots__ = ('word',)
+
+    def __init__(self, words):
+        self.word = iter(words).__next__
+
+    def randint(self, lo, hi):
+        n = hi+1-lo
+        shift = 32-n.bit_length()
+        while True:
+            r = self.word() >> shift
+            if r < n:
+                return lo+r
+
+    def random(self):
+        return ((self.word() >> 5)*67108864. + (self.word() >> 6)) / 9007199254740992.
+
+
+def _roll_column(rng, biome, height, sea, opened):
+    tree = plant_height = 0
+    rolled_tree = rng.randint(0, int(_TREE_CHANCE[biome])) == 20
+    if not opened:
+        if rolled_tree and height > sea + 1 and _IS_WOODLAND[biome]:
+            tree = rng.randint(5, 7)
+        elif biome == _PLAINS and rng.randint(0, 6) == 0:
+            plant_height = 1
+        elif biome == _DESERT and rng.randint(0, 31) == 0:
+            plant_height = rng.randint(2, 3)
+    depth = rng.randint(3, 5)
+    # An explicit loop also lets a rare prefix exhaustion reach the caller
+    # directly (StopIteration inside a generator expression would become RuntimeError).
+    bedrock = []
+    for dy, chance in enumerate((0.8, 0.6, 0.4, 0.2), 1):
+        if rng.random() < chance:
+            bedrock.append(dy)
+    return tree, plant_height, depth, tuple(bedrock)
+
+
+def _fill_numpy(out, x0, z0, heights, biomes, depths):
+    # One coordinate extraction for the ragged underground instead of eight
+    # temporary arrays built piecemeal in a Python loop over columns.
+    ys, xs, zs = np.nonzero(np.arange(_MIN_Y, int(heights.max()))[:, None, None] < heights)
+    x, y, z = xs + x0, ys + _MIN_Y, zs + z0
+    surface, biome = heights[xs, zs], biomes[xs, zs]
+    dirt = surface - y <= depths[xs, zs]
+    carved = cave_mask_many(x, y, z, surface)
+    material = np.where(dirt, _DIRT_LOOKUP[biome], _STONE_LOOKUP[biome])
+    rock = np.flatnonzero(~(dirt | carved))
+    ore = ore_ids_many(x[rock], y[rock], z[rock], biome[rock])
+    mineral = ore != _AIR
+    material[rock[mineral]] = ore[mineral]
+    material[carved] = _AIR
+    out[ys, xs, zs] = material
+
+
 def generate_chunk(origin):
     """Generate one ``CHUNK_SIZE`` column chunk as a compact uint8 volume.
 
@@ -365,128 +473,62 @@ def generate_chunk(origin):
     margin = _MARGIN
     xs = np.arange(x0 - margin, x0 + size_x + margin, dtype=np.int64)
     zs = np.arange(z0 - margin, z0 + size_z + margin, dtype=np.int64)
-    grid_x, grid_z = np.meshgrid(xs, zs, indexing="ij")
-    flat_x = grid_x.ravel()
-    flat_z = grid_z.ravel()
-
-    heights = sample_height_many(flat_x, flat_z)
-    biomes = sample_biome_many(flat_x, flat_z, heights)
-    surface_open = cave_mask_many(flat_x, heights, flat_z, heights)
-    surface_open &= ~_IS_OCEAN[biomes]
+    flat_x, flat_z = np.repeat(xs, zs.size), np.tile(zs, xs.size)
+    if _KERNEL is None:
+        heights = sample_height_many(flat_x, flat_z)
+        biomes = sample_biome_many(flat_x, flat_z, heights)
+        surface_open = cave_mask_many(flat_x, heights, flat_z, heights) & ~_IS_OCEAN[biomes]
+    else:
+        heights, biomes, surface_open = _KERNEL.column_fields(
+            flat_x, flat_z, _WORLD_NOISE._p_np, _BIOME_NOISE._p_np,
+            _OFFSETS, _SEA_LEVEL, _MIN_Y, _MAX_Y)
 
     out = np.zeros((_HEIGHT, size_x, size_z), dtype=np.uint8)
 
-    # Columns that actually live inside this chunk are filled in bulk below.
-    output_columns = []
-    output_heights = []
-    output_depths = []
-    output_biomes = []
-    output_dirt = []
-    output_stone = []
-    output_rngs = []
-
-    for index in range(flat_x.size):
-        x = int(flat_x[index])
-        z = int(flat_z[index])
-        height = int(heights[index])
-        biome = int(biomes[index])
-        is_ocean = bool(_IS_OCEAN[biome])
-        is_woodland = bool(_IS_WOODLAND[biome])
-        open_surface = bool(surface_open[index])
-        inside = (x0 <= x < x0 + size_x and z0 <= z < z0 + size_z)
-
-        rng = random.Random(coordinate_seed(_SEED, x, 0, z, 0xC011))
-        spawn_tree = (
-            rng.randint(0, int(_TREE_CHANCE[biome])) == 20
-            and height > _SEA_LEVEL + 1
-            and not is_ocean
-        )
-
-        if not open_surface and spawn_tree and is_woodland:
-            _place_tree(out, rng, x, height, z, x0, z0)
-        elif inside:
-            plant = int(_PLANT_LOOKUP[biome])
-            if not open_surface and plant == _TALL_GRASS and rng.randint(0, 6) == 0:
-                _set_if_air(out, x, height + 1, z, _TALL_GRASS, x0, z0)
-            elif not open_surface and plant == _CACTUS and rng.randint(0, 31) == 0:
-                for cactus_y in range(height + 1,
-                                      height + rng.randint(2, 3) + 1):
-                    _set_if_air(out, x, cactus_y, z, _CACTUS, x0, z0)
-
-        if not inside:
+    depths = np.empty((size_x, size_z), dtype=np.uint8)
+    bottom_layers = []
+    inside = (flat_x >= x0) & (flat_x < x0+size_x) & (flat_z >= z0) & (flat_z < z0+size_z)
+    # Only tree crowns can reach in from outside the chunk.
+    used = inside | (_IS_WOODLAND[biomes] & ~surface_open & (heights > _SEA_LEVEL+1))
+    words = None
+    if _KERNEL is not None:
+        seeds = _coordinate_seed_many(flat_x[used], 0, flat_z[used], 0xC011)
+        words = _KERNEL.decoration_words(seeds).tolist()
+    columns = zip(flat_x[used].tolist(), flat_z[used].tolist(), heights[used].tolist(),
+                  biomes[used].tolist(), surface_open[used].tolist(), inside[used].tolist())
+    for index, (x, z, h, biome, opened, interior) in enumerate(columns):
+        lx, lz = x-x0, z-z0
+        decisions = None
+        if words is not None:
+            try:
+                decisions = _roll_column(_WordRandom(words[index]), biome, h, _SEA_LEVEL, opened)
+            except StopIteration:
+                pass  # Recompute from the seed, never truncate rejection sampling.
+        tree, plant, depth, bedrock = decisions or _column_decisions(_SEED, x, z, biome, h, _SEA_LEVEL, opened)
+        if tree:
+            _place_tree(out, tree, x, h, z, x0, z0)
+        if not interior:
             continue
+        for dy in range(1, plant+1):
+            _set_if_air(out, x, h+dy, z, _PLANT_LOOKUP[biome], x0, z0)
+        depths[lx, lz] = depth
+        bottom_layers.append((lx, lz, bedrock))
+        if not opened:
+            out[h-_MIN_Y, lx, lz] = _STONE_LOOKUP[biome] if biome == _OCEAN else _GRASS_LOOKUP[biome]
+        if biome == _OCEAN:
+            out[h+1-_MIN_Y:_SEA_LEVEL+1-_MIN_Y, lx, lz] = _WATER
 
-        local_x = x - x0
-        local_z = z - z0
-        if not open_surface:
-            out[height - _MIN_Y, local_x, local_z] = (
-                _STONE_LOOKUP[biome] if is_ocean else _GRASS_LOOKUP[biome]
-            )
-        if is_ocean:
-            out[height + 1 - _MIN_Y:_SEA_LEVEL + 1 - _MIN_Y,
-                local_x, local_z] = _WATER
-
-        output_columns.append((x, z, local_x, local_z))
-        output_heights.append(height)
-        output_depths.append(rng.randint(3, 5))
-        output_biomes.append(biome)
-        output_dirt.append(int(_DIRT_LOOKUP[biome]))
-        output_stone.append(int(_STONE_LOOKUP[biome]))
-        output_rngs.append(rng)
-
-    # Bulk underground pass: one vectorised cave/ore evaluation for all
-    # underground voxels in this chunk.
-    if output_columns:
-        counts = np.array(
-            [height - _MIN_Y for height in output_heights], dtype=np.int64
-        )
-        total = int(counts.sum())
-        if total:
-            flat_y = np.empty(total, dtype=np.int64)
-            flat_x = np.empty(total, dtype=np.int64)
-            flat_z = np.empty(total, dtype=np.int64)
-            surface = np.empty(total, dtype=np.int64)
-            depth_limit = np.empty(total, dtype=np.int64)
-            dirt_ids = np.empty(total, dtype=np.uint8)
-            stone_ids = np.empty(total, dtype=np.uint8)
-            biome_ids = np.empty(total, dtype=np.int64)
-
-            cursor = 0
-            for index, (x, z, _lx, _lz) in enumerate(output_columns):
-                count = int(counts[index])
-                end = cursor + count
-                flat_x[cursor:end] = x
-                flat_z[cursor:end] = z
-                flat_y[cursor:end] = np.arange(_MIN_Y, output_heights[index])
-                surface[cursor:end] = output_heights[index]
-                depth_limit[cursor:end] = output_depths[index]
-                dirt_ids[cursor:end] = output_dirt[index]
-                stone_ids[cursor:end] = output_stone[index]
-                biome_ids[cursor:end] = output_biomes[index]
-                cursor = end
-
-            depth = surface - flat_y
-            material = np.where(depth <= depth_limit, dirt_ids, stone_ids)
-            ore = ore_ids_many(flat_x, flat_y, flat_z, biome_ids)
-            material = np.where((depth > depth_limit) & (ore != 0), ore, material)
-            carved = cave_mask_many(flat_x, flat_y, flat_z, surface)
-            material[carved] = _AIR
-
-            local_x = flat_x - x0
-            local_z = flat_z - z0
-            local_y = flat_y - _MIN_Y
-            out[local_y, local_x, local_z] = material
-
-        # Bedrock is applied last, mirroring the original column loop where it
-        # short-circuits before the cave/material checks.  The four random
-        # draws continue the same per-column RNG sequence used for the
-        # surface depth.
-        for index, (_x, _z, local_x, local_z) in enumerate(output_columns):
-            out[0, local_x, local_z] = _BEDROCK
-            rng = output_rngs[index]
-            for block_y in range(_MIN_Y + 1, _MIN_Y + 5):
-                chance = (_MIN_Y + 5 - block_y) / 5.0
-                if rng.random() < chance:
-                    out[block_y - _MIN_Y, local_x, local_z] = _BEDROCK
+    inner = (slice(margin, margin+size_x), slice(margin, margin+size_z))
+    heights = heights.reshape(xs.size, zs.size)[inner]
+    biomes = biomes.reshape(xs.size, zs.size)[inner]
+    if _KERNEL is None:
+        _fill_numpy(out, x0, z0, heights, biomes, depths)
+    else:
+        _KERNEL.fill_underground(out, x0, z0, _MIN_Y, heights, biomes, depths,
+                                 _WORLD_NOISE._p_np, _OFFSETS, np.uint64(_SEED & ((1 << 64)-1)))
+    out[0] = _BEDROCK
+    for lx, lz, layers in bottom_layers:
+        for dy in layers:
+            out[dy, lx, lz] = _BEDROCK
 
     return (x0, z0), out

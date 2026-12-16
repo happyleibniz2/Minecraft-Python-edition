@@ -370,6 +370,8 @@ class AnimeWorldRenderer:
                 self.manager.anime_hud.draw_damage_feedback(scene.player.hurt_time)
             else:
                 scene.drawDamageOverlay()
+        if scene.mod_loader is not None:
+            scene.mod_loader.post("render_hud", scene=scene, dt=dt)
         return True
 
     def close(self):

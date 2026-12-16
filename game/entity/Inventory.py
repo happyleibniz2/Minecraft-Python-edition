@@ -6,9 +6,7 @@ pyglet.options['shadow_window'] = False
 import math
 from random import randint
 
-from pyglet.gl import GL_QUADS
-from game.GUI.ModalWindow import ModalWindow
-from game.crafting import getCraftingItem
+from game.crafting import MOD_RECIPE_RESULTS, getCraftingItem
 from game.SlotMechanics import (
     MAX_STACK,
     insert_stack,
@@ -54,10 +52,14 @@ class Inventory:
         for stack in stacks:
             if is_empty(stack):
                 continue
-            count = stack[1] if drop_all else self.giveItem(stack[0], stack[1])
+            metadata = stack[2] if len(stack) > 2 else None
+            count = stack[1] if drop_all else self.giveItem(
+                stack[0], stack[1], metadata=metadata,
+            )
             if count > 0:
                 self.gl.droppedBlock.addBlock(
                     tuple(self.gl.player.position), stack[0], count=count,
+                    metadata=metadata,
                 )
         for slot in self.GRID_SLOTS:
             self.inventory[slot] = ["", 0]
@@ -69,15 +71,21 @@ class Inventory:
             stack = self.inventory.get(slot, ["", 0])
             if stack[1] > 0:
                 remaining = stack[1] - 1
-                self.inventory[slot] = [stack[0], remaining] if remaining > 0 else ["", 0]
+                if remaining > 0:
+                    replacement = [stack[0], remaining]
+                    if len(stack) > 2:
+                        replacement.append(stack[2])
+                    self.inventory[slot] = replacement
+                else:
+                    self.inventory[slot] = ["", 0]
         self.inventory[self.RESULT_SLOT] = ["", 0]
 
-    def giveItem(self, name, count=1):
+    def giveItem(self, name, count=1, metadata=None):
         """Insert items using Minecraft's merge-then-fill order."""
         from game.Items import max_stack_size
 
         return insert_stack(self.inventory, self.insert_order, name, count,
-                            max_stack_size(name))
+                            max_stack_size(name), metadata=metadata)
 
     def tool_durability(self, slot):
         """Remaining durability of the tool in ``slot``."""
@@ -115,6 +123,7 @@ class Inventory:
         return self.inventory
 
     def initWindow(self):
+        from game.GUI.ModalWindow import ModalWindow
         self.window = ModalWindow(self.gl)
         self.window.setWindow(self.gl.gui.GUI_TEXTURES["inventory_window"])
         self.window.clickEvent = self.windowClickEvent
@@ -173,11 +182,12 @@ class Inventory:
             return
 
         if is_empty(self.draggingItem):
-            self.draggingItem = [result[0], result[1]]
+            self.draggingItem = list(result)
             self.consumeCraftingIngredients()
             return
 
-        if self.draggingItem[0] != result[0]:
+        if self.draggingItem[0] != result[0] or (
+                self.draggingItem[2:] != result[2:]):
             return
         if self.draggingItem[1] + result[1] > MAX_STACK:
             return
@@ -192,9 +202,13 @@ class Inventory:
         craftResult = getCraftingItem(crafting_slots, numbers=crafting_counts)
 
         if craftResult and craftResult[0]:
-            self.inventory[self.RESULT_SLOT] = craftResult
-        else:
-            self.inventory[self.RESULT_SLOT] = ["", 0]
+            # Mod recipes share the compact global table, but a disabled mod
+            # must not yield an unregistered item with no usable icon/registry.
+            if (craftResult[0] in MOD_RECIPE_RESULTS
+                    and craftResult[0] not in getattr(self.gl, "inventory_textures", {})
+                    and craftResult[0] not in getattr(self.gl, "block", {})):
+                craftResult = ["", 0]
+        self.inventory[self.RESULT_SLOT] = craftResult if craftResult else ["", 0]
 
     def updateWindow(self, win, mousePos):
         self.refreshCraftingResult()
@@ -235,8 +249,9 @@ class Inventory:
                 size=10, layer=71, shadow=False,
             )
 
-    def addBlock(self, name, count=1):
+    def addBlock(self, name, count=1, metadata=None):
         """Pick up items: top up the selected slot and matching stacks first."""
+        from copy import deepcopy
         from game.Items import max_stack_size
 
         if not name or count <= 0:
@@ -244,20 +259,28 @@ class Inventory:
 
         limit = max_stack_size(name)
         selected = self.inventory.get(self.activeInventory, ["", 0])
-        if not is_empty(selected) and selected[0] == name and selected[1] < limit:
+        selected_metadata = selected[2] if len(selected) > 2 else None
+        if (not is_empty(selected) and selected[0] == name
+                and selected_metadata == metadata and selected[1] < limit):
             moved = min(limit - selected[1], count)
-            self.inventory[self.activeInventory] = [name, selected[1] + moved]
+            stack = [name, selected[1] + moved]
+            if metadata is not None:
+                stack.append(deepcopy(metadata))
+            self.inventory[self.activeInventory] = stack
             count -= moved
             if count <= 0:
                 return 0
         elif is_empty(selected):
             moved = min(limit, count)
-            self.inventory[self.activeInventory] = [name, moved]
+            stack = [name, moved]
+            if metadata is not None:
+                stack.append(deepcopy(metadata))
+            self.inventory[self.activeInventory] = stack
             count -= moved
             if count <= 0:
                 return 0
 
-        return self.giveItem(name, count)
+        return self.giveItem(name, count, metadata=metadata)
 
     def draw(self):
         # Modal inventory/crafting windows draw their own slots. Drawing the

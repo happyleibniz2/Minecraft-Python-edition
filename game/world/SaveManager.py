@@ -4,10 +4,9 @@ import os
 import pickle
 from itertools import islice
 
-from game.blocks.Water import FluidState
 from game.world.WorldLibrary import touch_world
 
-SAVE_VERSION = 3
+SAVE_VERSION = 4
 SAVE_FILENAME = "world.dat"
 
 
@@ -20,8 +19,18 @@ def save_world(save_path, world_gen, scene, name=None):
     cubes = scene.cubes
     player = scene.player
     inventory = player.inventory
+    mod_state = {}
+    mod_loader = getattr(scene, "mod_loader", None)
+    if mod_loader is not None:
+        results = mod_loader.post(
+            "world_save", scene=scene, include_owners=True,
+        )
+        for mod_id, state in results:
+            if mod_id and state is not None:
+                mod_state[mod_id] = state
     data = {
         "version": SAVE_VERSION,
+        "mod_state": mod_state,
         "seed": world_gen.seed,
         # Read the live cube handler, not the generator's original terrain map.
         "blocks": {position: cube.name for position, cube in cubes.cubes.items()},
@@ -163,12 +172,21 @@ class WorldRestore:
             inventory.activeInventory = max(0, min(8, int(player_data.get("active_slot", 0))))
             for slot, stack in player_data.get("inventory", {}).items():
                 if slot in inventory.inventory:
-                    inventory.inventory[slot] = [stack[0], int(stack[1])]
+                    restored = [stack[0], int(stack[1])]
+                    if len(stack) > 2:
+                        restored.append(stack[2])
+                    inventory.inventory[slot] = restored
             inventory.durability = {
                 slot: int(value) for slot, value in player_data.get("durability", {}).items()
             }
             self.scene.startPlayerPos = list(player.position)
             player.lastPlayerPosOnGround = list(player.position)
+        mod_loader = getattr(self.scene, "mod_loader", None)
+        if mod_loader is not None:
+            mod_loader.post(
+                "world_load", scene=self.scene,
+                data=self.data.get("mod_state", {}), data_by_owner=True,
+            )
         self.complete = True
 
 

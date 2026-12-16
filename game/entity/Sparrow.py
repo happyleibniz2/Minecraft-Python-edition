@@ -30,10 +30,9 @@ class Sparrow(PassiveMob):
         self.height = 0.95
         self.flap_time = 0.0
 
-    def update(self, dt):
-        super().update(dt)
-        if not self.is_dead:
-            self.flap_time += max(0.0, dt) * (14.0 if self.target is not None else 7.0)
+    def _update_animation(self, dt, move_x, move_z):
+        super()._update_animation(dt, move_x, move_z)
+        self.flap_time += max(0.0, dt) * (14.0 if self.target is not None else 7.0)
 
     def _draw_parts(self):
         head_pitch = self.head_pitch / 57.295776

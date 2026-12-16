@@ -11,7 +11,18 @@ SHAPELESS_RECIPES = {
     ("log_acacia",): ("planks_oak", 4),
     ("planks_oak",) * 4: ("crafting_table", 1),
     ("glass", "glass", "glass"): ("glass_bottle", 3),
+    # Compact 2x2 adaptation recipes use ingredients available in this engine.
+    ("ancient_debris", "diamond_ore", "diamond_ore", "lamp"): ("mach_drive", 1),
+    ("feather", "iron_ore", "log_oak"): ("capture_net", 1),
+    ("book_and_quill", "feather"): ("envelope_letter_and_quill", 1),
+    ("planks_oak", "planks_oak"): ("envelope_address_tag", 2),
+    ("planks_oak", "planks_oak", "planks_oak"): ("envelope_package", 1),
+    ("iron_ore", "planks_oak", "planks_oak", "planks_oak"): ("envelope_mailbox", 1),
 }
+MOD_RECIPE_RESULTS = frozenset((
+    "mach_drive", "capture_net", "envelope_letter_and_quill",
+    "envelope_address_tag", "envelope_package", "envelope_mailbox",
+))
 
 
 def _ingredient_key(objects, numbers):

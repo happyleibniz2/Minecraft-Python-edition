@@ -91,7 +91,6 @@ class PassiveMob(Entity):
             self.tex_id = self.texture.id
             self.tex_w, self.tex_h = image.width, image.height
             self.has_texture = True
-            print(f"{type(self).__name__} texture: {self.tex_w} x {self.tex_h}")
         except Exception as error:
             self.has_texture = False
             print(f"Warning: could not load {self.TEXTURE_PATH} ({error})")
@@ -104,6 +103,10 @@ class PassiveMob(Entity):
         self.tick_combat(dt)
 
         self.jump_cooldown = max(0.0, self.jump_cooldown - dt)
+        if getattr(self, "_ai_sleep", False):
+            # Distant mobs retain combat/jump timers but skip destination,
+            # collision and animation work until the player comes back in range.
+            return
         if getattr(self, "_ai_decision_ready", True):
             self._update_ai(getattr(self, "_ai_decision_dt", dt) or dt)
 
@@ -191,6 +194,11 @@ class PassiveMob(Entity):
         self.rotation[1] %= 360
 
     def _apply_movement(self, dt, move_x, move_z):
+        if move_x == 0.0 and move_z == 0.0 and self.dy <= 0.0 and self._is_grounded():
+            # Idle supported mobs do not need ten gravity/collision substeps.
+            self.dy = 0.0
+            self.bInAir = False
+            return
         sub_steps = 10
         sub_dt = dt / sub_steps
         step_x = move_x / sub_steps
@@ -267,28 +275,31 @@ class PassiveMob(Entity):
 
         glPushMatrix()
         glTranslatef(ox, oy, oz)
-        glRotatef(math.degrees(zRot), 0, 0, 1)
-        glRotatef(math.degrees(yRot), 0, 1, 0)
-        glRotatef(math.degrees(xRot), 1, 0, 0)
-
-        x1, y1, z1 = x + w, y + h, z + d
-        v = [
-            (x, y, z), (x1, y, z), (x1, y1, z), (x, y1, z),
-            (x, y, z1), (x1, y, z1), (x1, y1, z1), (x, y1, z1),
-        ]
-
-        polygons = [
-            (5, 1, 2, 6, texU + d + w,     texV + d,     texU + d + w + d,     texV + d + h),
-            (0, 4, 7, 3, texU,             texV + d,     texU + d,             texV + d + h),
-            (5, 4, 0, 1, texU + d,         texV,         texU + d + w,         texV + d),
-            (2, 3, 7, 6, texU + d + w,     texV,         texU + d + w + w,     texV + d),
-            (1, 0, 3, 2, texU + d,         texV + d,     texU + d + w,         texV + d + h),
-            (4, 5, 6, 7, texU + d + w + d, texV + d,     texU + d + w + d + w, texV + d + h),
-        ]
+        if zRot:
+            glRotatef(math.degrees(zRot), 0, 0, 1)
+        if yRot:
+            glRotatef(math.degrees(yRot), 0, 1, 0)
+        if xRot:
+            glRotatef(math.degrees(xRot), 1, 0, 0)
 
         cache_key = (part, self.tex_w, self.tex_h)
         display_list = self._display_list_cache.get(cache_key)
         if display_list is None:
+            # Geometry and UV conversion are immutable for a cached model part;
+            # do not rebuild these Python lists on every main/shadow draw.
+            x1, y1, z1 = x + w, y + h, z + d
+            v = [
+                (x, y, z), (x1, y, z), (x1, y1, z), (x, y1, z),
+                (x, y, z1), (x1, y, z1), (x1, y1, z1), (x, y1, z1),
+            ]
+            polygons = [
+                (5, 1, 2, 6, texU + d + w,     texV + d,     texU + d + w + d,     texV + d + h),
+                (0, 4, 7, 3, texU,             texV + d,     texU + d,             texV + d + h),
+                (5, 4, 0, 1, texU + d,         texV,         texU + d + w,         texV + d),
+                (2, 3, 7, 6, texU + d + w,     texV,         texU + d + w + w,     texV + d),
+                (1, 0, 3, 2, texU + d,         texV + d,     texU + d + w,         texV + d + h),
+                (4, 5, 6, 7, texU + d + w + d, texV + d,     texU + d + w + d + w, texV + d + h),
+            ]
             display_list = glGenLists(1)
             glNewList(display_list, GL_COMPILE)
             glBegin(GL_QUADS)

@@ -249,10 +249,9 @@ class RenderChunk:
         sway = handler.get_sway_attribute(face_vertices, cube)
         self._queue_quad(batch, tex_group, face_vertices, tex_coords, clr, sway)
 
-        if cube.name == "water":
+        # Only grass sides can request the extra overlay pass.
+        if cube.name != 'grass' or face_index in (2, 3):
             return
-
-        # 1.20.1 grass draws a tinted grayscale overlay on top of the dirt side
         overlay = handler.get_grass_overlay(cube, face_index, shade)
         if overlay is not None:
             overlay_group, overlay_color = overlay

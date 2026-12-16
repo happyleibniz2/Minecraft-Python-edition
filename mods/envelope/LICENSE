@@ -1,0 +1,19 @@
+Envelope — Local Mail Python adaptation
+Original Envelope mod by mortuusars and ceit.wonders
+
+This adaptation and the original Envelope assets included here are distributed
+under the GNU General Public License, version 3 (GPLv3).
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, version 3 of the License.
+
+This program is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
+
+The complete GPLv3 license text is available at:
+https://www.gnu.org/licenses/gpl-3.0.txt
+
+Original source: https://github.com/mortuusars/Envelope
+The source snapshot's fabric.mod.json explicitly declares "GPLv3".

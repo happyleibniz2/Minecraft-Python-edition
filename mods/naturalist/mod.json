@@ -1,0 +1,16 @@
+{
+  "id": "naturalist",
+  "name": "Naturalist Wildlife (Python Adaptation)",
+  "version": "2.0.7-py1",
+  "author": "Python adaptation contributors; original Naturalist by crispytwig / Starfish Studios",
+  "description": "Data-driven adaptation of all 47 Naturalist wildlife species, natural spawning, capture nets, loot and persistence.",
+  "dependencies": [],
+  "conflicts": [],
+  "permissions": [],
+  "documentation": "mods/naturalist/README.md",
+  "entry": "mod.py",
+  "sandbox": false,
+  "lazy": false,
+  "auto_unload": false,
+  "enabled_by_default": true
+}

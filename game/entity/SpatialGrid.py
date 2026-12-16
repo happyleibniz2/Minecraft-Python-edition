@@ -96,11 +96,29 @@ class SpatialGrid:
         # cells for render-distance queries when the result is known already.
         if not self.memberships:
             return []
-        identities = set()
-        for key in self._keys_for_bounds(bounds):
-            identities.update(self.cells.get(key, ()))
-        result = [self.memberships[identity][0] for identity in identities
-                  if identity in self.memberships]
+        low = self.cell_key(bounds[:3])
+        high = self.cell_key(bounds[3:])
+        spans = tuple(high[axis] - low[axis] + 1 for axis in range(3))
+        if min(spans) <= 0:
+            return []
+        cell_count = spans[0] * spans[1] * spans[2]
+        if cell_count > max(32, len(self.memberships) * 4):
+            # Large render/flock queries over a sparse world are cheaper as an
+            # exact membership scan than as thousands of empty dict lookups.
+            # Both branches return the same broadphase candidates and ordering.
+            result = [
+                entry[0] for entry in self.memberships.values()
+                if any(low[0] <= key[0] <= high[0]
+                       and low[1] <= key[1] <= high[1]
+                       and low[2] <= key[2] <= high[2]
+                       for key in entry[1])
+            ]
+        else:
+            identities = set()
+            for key in self._keys_for_bounds(bounds):
+                identities.update(self.cells.get(key, ()))
+            result = [self.memberships[identity][0] for identity in identities
+                      if identity in self.memberships]
         result.sort(key=lambda entity: self.serials.get(id(entity), -1))
         self.candidates_returned += len(result)
         return result

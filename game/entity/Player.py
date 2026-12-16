@@ -6,11 +6,9 @@ from random import randint
 # exactly one window/context.
 import pyglet
 pyglet.options['shadow_window'] = False
-from pyglet.window import key
 from OpenGL.GL import *
-from game.blocks.BlockEvent import *
+from game.blocks.BlockEvent import canOpenBlock, openBlockInventory
 from functions import roundPos
-from game.blocks.DestroyBlock import DestroyBlock
 from game.Items import attack_damage, attack_speed, is_item, is_tool
 from settings import *
 
@@ -197,25 +195,39 @@ class Player:
             return
 
         self._apply_mouse_look()
+        mod_loader = getattr(self.gl, "mod_loader", None)
+        if mod_loader is not None:
+            results = mod_loader.post(
+                "player_movement", scene=self.gl, player=self, dt=dt,
+            )
+            if any(result is True for result in results):
+                self._update_fov(dt)
+                return
         host = getattr(self.gl, "host", None)
         keys_down = host.keys_down if host is not None else ()
         touch = getattr(self, "touch_input", None)
         self.in_water = self._is_in_water()
-        forward = int(key.W in keys_down) - int(key.S in keys_down)
-        strafe = int(key.D in keys_down) - int(key.A in keys_down)
+        forward = strafe = 0
+        jump_held = sneak_held = sprint_held = False
+        if keys_down:
+            from pyglet.window import key
+            forward = int(key.W in keys_down) - int(key.S in keys_down)
+            strafe = int(key.D in keys_down) - int(key.A in keys_down)
+            jump_held = key.SPACE in keys_down
+            sneak_held = key.LSHIFT in keys_down
+            sprint_held = key.LCTRL in keys_down
         if touch is not None:
             forward += touch.forward
             strafe += touch.strafe
+            jump_held |= bool(touch.jump)
+            sneak_held |= bool(touch.sneak)
+            sprint_held |= bool(touch.sprint)
         input_length = math.hypot(forward, strafe)
         if input_length > 1.0:
             # Normalise keyboard diagonals, but preserve analog joystick
             # magnitudes below 1.0 so walking slowly is possible.
             forward /= input_length
             strafe /= input_length
-
-        jump_held = key.SPACE in keys_down or (touch is not None and touch.jump)
-        sneak_held = key.LSHIFT in keys_down or (touch is not None and touch.sneak)
-        sprint_held = key.LCTRL in keys_down or (touch is not None and touch.sprint)
 
         sneaking = sneak_held and not self.is_spectator and not self.in_water
         sprinting = sprint_held and forward > 0 and not sneaking
@@ -450,12 +462,20 @@ class Player:
             1.5 + sight[1] * 5.0,
             sight[2] * 5.0,
         )
+        metadata = stack[2] if len(stack) > 2 else None
         self.gl.droppedBlock.addBlock(
             origin, stack[0], velocity=velocity, pickup_delay=1.0, count=count,
+            metadata=metadata,
         )
 
         remaining = stack[1] - count
-        self.inventory.inventory[slot] = [stack[0], remaining] if remaining > 0 else ["", 0]
+        if remaining > 0:
+            replacement = [stack[0], remaining]
+            if metadata is not None:
+                replacement.append(metadata)
+            self.inventory.inventory[slot] = replacement
+        else:
+            self.inventory.inventory[slot] = ["", 0]
         return True
 
     def _replace_selected_with(self, name):
@@ -647,13 +667,15 @@ class Player:
         # only real storage drops; the crafting grid is returned separately
         droppable = list(self.inventory.HOTBAR_SLOTS) + list(self.inventory.STORAGE_SLOTS)
         for slot in droppable:
-            name, count = self.inventory.inventory.get(slot, ["", 0])
+            stack = self.inventory.inventory.get(slot, ["", 0])
+            name, count = stack[0], stack[1]
+            metadata = stack[2] if len(stack) > 2 else None
             for _ in range(count):
                 if not name:
                     continue
                 self.gl.droppedBlock.addBlock((
                     self.position[0] + randint(-2, 2), self.position[1], self.position[2] + randint(-2, 2)
-                ), name)
+                ), name, metadata=metadata)
             self.inventory.inventory[slot] = ["", 0]
         self.inventory.clearCraftingSlots(drop_all=True)
 
@@ -692,6 +714,19 @@ class Player:
                         break
         if button == 3:
             self.hand_swing = 1.0
+            selected = self.inventory.inventory[self.inventory.activeInventory]
+            mod_loader = getattr(self.gl, "mod_loader", None)
+            if mod_loader is not None:
+                hit_test = getattr(self.gl, "hitTestEntity", None)
+                entity = (hit_test(self.position, sight, 4.0)
+                          if hit_test is not None else None)
+                results = mod_loader.post(
+                    "item_used", scene=self.gl, player=self, stack=selected,
+                    slot=self.inventory.activeInventory,
+                    block=blockByVec[0], placement=blockByVec[1], entity=entity,
+                )
+                if any(result is True for result in results):
+                    return
             if blockByVec[0] and self.shift <= 0:
                 if blockByVec[0] in self.gl.cubes.cubes:
                     if canOpenBlock(self, self.gl.cubes.cubes[blockByVec[0]], self.gl):

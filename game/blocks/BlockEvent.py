@@ -1,4 +1,3 @@
-from game.blocks.CraftingTable import CraftingTable
 from game.world.Explosion import Explosion
 
 
@@ -8,6 +7,7 @@ def openBlockInventory(playerClass, blockClass, gl):
         return
 
     if blockClass.name == "crafting_table":
+        from game.blocks.CraftingTable import CraftingTable
         craftingtable = CraftingTable(playerClass, blockClass,gl)
 
     if blockClass.name == "tnt":

@@ -1,0 +1,16 @@
+{
+  "id": "projectmach",
+  "name": "ProjecT MACH - Python Flight",
+  "version": "1.1.10-hotfix-python.1",
+  "author": "ProjecT MACH authors; Python adaptation contributors",
+  "description": "Single-player Mach Drive flight with staged thrust, fuel, heat, OVERDRIVE, milestones and a native HUD.",
+  "dependencies": [],
+  "conflicts": [],
+  "permissions": [],
+  "documentation": "mods/projectmach/README.md",
+  "entry": "mod.py",
+  "sandbox": false,
+  "lazy": false,
+  "auto_unload": false,
+  "enabled_by_default": true
+}

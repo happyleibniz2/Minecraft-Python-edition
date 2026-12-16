@@ -107,7 +107,9 @@ class Scene:
         self.ai_scheduler.clear()
         self._entity_occlusion.clear()
         self._occlusion_cursor = 0
-        self.spawn_egg_items = {}
+        # Mod entity factories and their egg mappings survive world resets just
+        # like the mod item/block registries. Re-registering them would duplicate
+        # dozens of textures and event listeners for large content packs.
         self.allowEvents = {
             "movePlayer": True,
             "grabMouse": True,
@@ -149,6 +151,8 @@ class Scene:
         self.drawCounter = 0
         self.genTime = 1
         self.startPlayerPos = [0, -9000, 0]
+        if self.mod_loader is not None:
+            self.mod_loader.post("world_reset", scene=self)
 
     def close(self):
         """Explicitly release workers, dynamic objects and owned GPU buffers."""
@@ -332,7 +336,7 @@ class Scene:
                 self.player,
                 max_chunks_per_call=8 if initial_generation else 1,
                 max_blocks_per_call=1024 if initial_generation else 256,
-                time_budget=0 if initial_generation else 0.004,
+                time_budget=0 if initial_generation else game_settings.CHUNK_STREAM_BUDGET,
             )
             return bool(result[0] or result[1])
         return False
@@ -386,7 +390,8 @@ class Scene:
         self.ai_scheduler.update(self.entity, self.player.position, dt)
         for i in self.entity[:]:
             i.update(dt)
-            self.entity_grid.update(i)
+        # sync() updates every live membership and prunes removed entities. A
+        # second update inside the loop duplicated bounds/cell work each frame.
         self.entity_grid.sync(self.entity)
 
         if self.mod_loader is not None:
@@ -469,6 +474,8 @@ class Scene:
             self.drawWaterOverlay()
         if getattr(self.player, "hurt_time", 0) > 0:
             self.drawDamageOverlay()
+        if self.mod_loader is not None:
+            self.mod_loader.post("render_hud", scene=self, dt=dt)
 
     def drawPaused(self):
         """Redraw the frozen world behind a menu without ticking simulation."""
@@ -918,11 +925,15 @@ class Scene:
             key = id(entity)
             cached = self._entity_occlusion.get(key)
             if cached is not None and cached["state"] == "occluded":
-                if (self._committed_blocker(cached["blocker"])
-                        and self._blocker_covers_bounds(camera, bounds, cached["blocker"])):
-                    cached["camera"] = camera
-                    cached["bounds"] = bounds
-                    continue
+                if self._committed_blocker(cached["blocker"]):
+                    # A stationary camera/entity behind the same committed voxel
+                    # needs no second eight-corner geometric proof every frame.
+                    if cached.get("camera") == camera and cached.get("bounds") == bounds:
+                        continue
+                    if self._blocker_covers_bounds(camera, bounds, cached["blocker"]):
+                        cached["camera"] = camera
+                        cached["bounds"] = bounds
+                        continue
                 self._entity_occlusion.pop(key, None)
                 cached = None
 

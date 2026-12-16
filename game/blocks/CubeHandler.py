@@ -9,7 +9,7 @@ from OpenGL.GL import *
 from functions import roundPos, cube_vertices, adjacent
 from game.blocks.Cube import Cube
 from game.blocks.RenderChunk import RenderChunk
-from game.blocks.Water import FluidState, water_face_vertices
+from game.blocks.FluidState import FluidState, water_face_vertices
 from game.blocks.WaterRenderer import WaterRenderer
 from game.Frustum import Frustum
 from game.graphics import ChunkBufferPool, draw_batches_by_texture
@@ -412,6 +412,9 @@ class CubeHandler:
         mod_loader = getattr(self.gl, "mod_loader", None)
         if mod_loader is not None:
             mod_loader.post("block_added", scene=self.gl, position=p, block=cube)
+            specific = f"block_added:{t}"
+            if getattr(getattr(mod_loader, 'events', None), 'listeners', {}).get(specific):
+                mod_loader.post(specific, scene=self.gl, position=p, block=cube)
         self._notify_logic_change(p, t)
         return True
 
@@ -445,10 +448,15 @@ class CubeHandler:
         mod_loader = getattr(self.gl, "mod_loader", None)
         listeners = getattr(getattr(mod_loader, "events", None), "listeners", None)
         notify = bool(listeners and listeners.get("block_added"))
-        added_cubes = [] if notify else None
+        specific_events = {event[12:]: event for event, callbacks in (listeners or {}).items()
+                           if callbacks and event.startswith('block_added:')}
+        added_cubes = [] if notify or specific_events else None
 
         dirty = set()
         lighting_dirty = set()
+        # A terrain slice contains many repetitions of a handful of materials.
+        # Cache only within this batch: mod textures/types may change later.
+        materials = {}
         added = 0
         for position, name in entries:
             if name == "air":
@@ -457,21 +465,29 @@ class CubeHandler:
             if p in cubes:
                 continue
 
-            cube = Cube(name, p, block_table[name],
-                        self.block_render_type(name, alpha_textures))
+            material = materials.get(name)
+            if material is None:
+                defaults = default_block_state(name)
+                material = materials[name] = (block_table[name], self.block_render_type(name, alpha_textures),
+                                               defaults, is_redstone_tracked(name), redstone_is_solid(name, defaults))
+            texture, render_type, defaults, tracked, solid = material
+            cube = Cube(name, p, texture, render_type)
             cubes[p] = cube
-            state = default_block_state(name)
+            state = defaults.copy() if defaults else None
             if block_states:
                 saved_state = block_states.get(p)
                 if saved_state is None:
                     saved_state = block_states.get(str(p))
                 if isinstance(saved_state, dict):
+                    if state is None:
+                        state = {}
                     state.update(saved_state)
+                    solid = redstone_is_solid(name, state)
             if state:
                 self.block_states[p] = state
-            if is_redstone_tracked(name):
+            if tracked:
                 self._redstone_positions.add(p)
-            if redstone_is_solid(name, state):
+            if solid:
                 collidable[p] = cube
             elif name == "water":
                 level, source, falling = (
@@ -502,7 +518,7 @@ class CubeHandler:
                 world_blocks[p] = name
             if name == "torch" and light is not None and hasattr(light, "addLightSource"):
                 light.addLightSource(*p)
-            if notify:
+            if notify or name in specific_events:
                 added_cubes.append((p, cube))
             added += 1
 
@@ -517,10 +533,13 @@ class CubeHandler:
         if not defer_lighting:
             self.flush_generated_lighting()
 
-        if notify:
+        if added_cubes:
             for position, cube in added_cubes:
-                mod_loader.post("block_added", scene=self.gl,
-                                position=position, block=cube)
+                if notify:
+                    mod_loader.post("block_added", scene=self.gl, position=position, block=cube)
+                specific = specific_events.get(cube.name)
+                if specific:
+                    mod_loader.post(specific, scene=self.gl, position=position, block=cube)
         if added:
             self.redstone.invalidate()
         return added
@@ -550,7 +569,7 @@ class CubeHandler:
         if p in self.fluids:
             self.fluids.pop(p)
         cube = self.cubes.pop(p)
-        self.block_states.pop(p, None)
+        removed_state = self.block_states.pop(p, None)
         self._redstone_positions.discard(p)
         if p in self.collidable:
             del self.collidable[p]
@@ -570,6 +589,11 @@ class CubeHandler:
         mod_loader = getattr(self.gl, "mod_loader", None)
         if mod_loader is not None:
             mod_loader.post("block_removed", scene=self.gl, position=p, block=cube)
+            if removed_state is not None:
+                mod_loader.post(
+                    "block_state_removed", scene=self.gl, position=p,
+                    block=cube, state=removed_state,
+                )
         self._notify_logic_change(p, None)
 
         # Attachments break when their supporting block disappears. Piston
@@ -881,17 +905,15 @@ class CubeHandler:
             return None
 
         x, _, z = cube.p
-        key = (cube.name, x, z)
-        multiplier = self.block_tint_cache.get(key)
-        if multiplier is None:
-            biome = self._get_biome(x, z).biome
+        biome = self._get_biome(x, z).biome
+        key = (cube.name, biome, shade)
+        color = self.block_tint_cache.get(key)
+        if color is None:
             multiplier = self.biome_colors.block_multiplier(cube.name, biome)
             if multiplier is None:
                 return None
-            self.block_tint_cache[key] = multiplier
-
-        rgb = tuple(component * shade for component in multiplier)
-        return 'c3f', rgb * 4
+            color = self.block_tint_cache[key] = ('c3f', tuple(c * shade for c in multiplier) * 4)
+        return color
 
     def get_grass_overlay(self, cube, face_index, shade):
         """Tinted side overlay for the 1.20.1 grass block, or ``None``."""
@@ -903,15 +925,13 @@ class CubeHandler:
             return None
 
         x, _, z = cube.p
-        key = ("grass_overlay", x, z)
-        multiplier = self.block_tint_cache.get(key)
-        if multiplier is None:
-            biome = self._get_biome(x, z).biome
+        biome = self._get_biome(x, z).biome
+        key = ("grass_overlay", biome, shade)
+        color = self.block_tint_cache.get(key)
+        if color is None:
             multiplier = self.biome_colors.grass_overlay_multiplier(biome)
-            self.block_tint_cache[key] = multiplier
-
-        rgb = tuple(component * shade for component in multiplier)
-        return overlay, ('c3f', rgb * 4)
+            color = self.block_tint_cache[key] = ('c3f', tuple(c * shade for c in multiplier) * 4)
+        return overlay, color
 
     def get_water_face_color(self, p, face_index):
         shade = 1.0 if face_index == 3 else 0.5 if face_index == 2 else 0.8 if face_index in (0, 4) else 0.6

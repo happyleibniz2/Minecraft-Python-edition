@@ -5,6 +5,7 @@ import sys
 import time
 from collections import deque
 from concurrent.futures import ProcessPoolExecutor
+from functools import lru_cache
 from itertools import islice
 
 import numpy as np
@@ -13,6 +14,13 @@ from game.world import gen_worker
 from game.world.Biomes import Biomes
 from game.world.PerlinNoise import PerlinNoise
 from settings import *
+
+
+@lru_cache(maxsize=8)
+def _nearby_offsets(radius, sx, sz):
+    offsets = [(x, z) for x in range(-radius, radius+1, sx)
+               for z in range(-radius, radius+1, sz) if x*x + z*z <= radius*radius]
+    return tuple(sorted(offsets, key=lambda offset: offset[0]**2 + offset[1]**2))
 
 
 class worldGenerator:
@@ -59,6 +67,8 @@ class worldGenerator:
         self.generating_chunks = set()
         self._stream_origin = None
         self._stream_future = None
+        self._stream_cursor = None
+        self._block_seconds = 6e-6  # adapts to actual insertion + mod callbacks
         self._last_queue_center = None
 
         self.start = len(self.queue)
@@ -84,7 +94,8 @@ class worldGenerator:
             self.loading.append((p, t))
 
     def genChunk(self, player, max_chunks_per_call=8, max_blocks_per_call=256,
-                 time_budget=0.004):
+                 time_budget=CHUNK_STREAM_BUDGET):
+        deadline = time.perf_counter() + time_budget if time_budget > 0 else None
         if player.hp == -1:
             player.hp = 20
         self._queue_around(player.position)
@@ -93,18 +104,19 @@ class worldGenerator:
         if self._executor is not None and not self._parallel_complete:
             return self._gen_parallel(max_chunks_per_call, max_blocks_per_call)
         if self._stream_origin is not None or time_budget > 0:
-            return self._stream_chunk(max_chunks_per_call, max_blocks_per_call, time_budget)
+            return self._stream_chunk(max_chunks_per_call, max_blocks_per_call, deadline)
         if not self._parallel_failed and not self._parallel_complete:
             self._ensure_executor()
             if self._executor is not None:
                 return self._gen_parallel(max_chunks_per_call, max_blocks_per_call)
         return self._gen_fast_sequential(max_chunks_per_call)
 
-    def _stream_chunk(self, chunk_budget, block_budget, time_budget):
-        """Poll one nearby terrain job without waiting; publish at most one block slice."""
-        deadline = time.perf_counter() + time_budget
+    def _stream_chunk(self, chunk_budget, block_budget, deadline):
+        """Poll without waiting; share a soft deadline between lighting and publication."""
         columns_generated = 0
         self.gl.cubes.flush_generated_lighting(max_sections=1)
+        if deadline is not None and time.perf_counter() >= deadline:
+            return 0, 0
         if self._stream_origin is None and not self.loading:
             if not self.queue or chunk_budget <= 0:
                 return 0, 0
@@ -124,7 +136,7 @@ class worldGenerator:
                 except (OSError, RuntimeError) as error:
                     self._stream_worker_failed(error)
 
-        if not self.loading and self._stream_origin is not None:
+        if not self.loading and self._stream_origin is not None and self._stream_cursor is None:
             future = self._stream_future
             if future is not None and not future.done():
                 return 0, 0
@@ -143,12 +155,10 @@ class worldGenerator:
             volume = volume.reshape(self.MAX_Y - self.MIN_Y + 1, CHUNK_SIZE[0], CHUNK_SIZE[2])
             # Publish the surface first, so collision and top faces are available
             # while the underground slices and their lighting catch up.
-            self.loading.extendleft(gen_worker.block_entries(origin, volume, gen_worker.BLOCK_NAMES, self.MIN_Y))
+            self._stream_cursor = gen_worker.SurfaceCursor(origin, volume, self.MIN_Y)
             columns_generated = CHUNK_SIZE[0] * CHUNK_SIZE[2]
-            if self.loading and time_budget > 0 and time.perf_counter() >= deadline:
-                return columns_generated, 0
 
-        return columns_generated, self._publish_blocks(block_budget)
+        return columns_generated, self._publish_blocks(block_budget, deadline)
 
     def _stream_worker_failed(self, error):
         print(f"Warning: terrain worker unavailable ({error}); using local generation")
@@ -156,22 +166,44 @@ class worldGenerator:
         self._shutdown_executor()
         self.generating_chunks.add(self._stream_origin)
 
-    def _publish_blocks(self, block_budget):
-        batch = list(islice(self.loading, max(0, block_budget)))
-        added = self.gl.cubes.add_generated_blocks(batch, defer_lighting=True)
-        for _ in batch:
-            self.loading.popleft()
-        if not self.loading and self._stream_origin is not None:
+    def _publish_blocks(self, block_budget, deadline=None):
+        cursor = self._stream_cursor
+        added = 0
+        while block_budget > 0 and (self.loading or (cursor and cursor.remaining)):
+            quantum = block_budget
+            if deadline is not None:
+                started = time.perf_counter()
+                # Estimate the final slice rather than starting a full batch
+                # right before the deadline. Account for fixed per-batch work.
+                remaining = deadline - started
+                if remaining <= 0 or (added and remaining <= 0.00006):
+                    break
+                available = remaining - 0.00006
+                quantum = min(32, block_budget, max(1, int(available / self._block_seconds)))
+            from_volume = cursor is not None and cursor.remaining > 0
+            batch = cursor.batch(quantum) if from_volume else list(islice(self.loading, quantum))
+            added += self.gl.cubes.add_generated_blocks(batch, defer_lighting=True)
+            if from_volume:
+                cursor.remaining -= len(batch)
+            else:
+                for _ in batch:
+                    self.loading.popleft()
+            block_budget -= len(batch)
+            if deadline is not None:
+                cost = (time.perf_counter()-started) / len(batch)
+                self._block_seconds = max(1e-6, 0.75*self._block_seconds + 0.25*cost)
+        if cursor is not None and cursor.remaining == 0:
             self.generated_chunks.add(self._stream_origin)
             self.generating_chunks.discard(self._stream_origin)
             self._stream_origin = None
+            self._stream_cursor = None
         return added
 
     def finish_partial_chunk(self):
         # Do not mark a partially published chunk complete in the save, or
         # regenerate over player edits on reload. An unstarted job can be retried.
-        if self._stream_origin is not None and self.loading:
-            self._publish_blocks(len(self.loading))
+        if self._stream_cursor is not None:
+            self._publish_blocks(self._stream_cursor.remaining)
 
     @property
     def generated_count(self):
@@ -376,20 +408,13 @@ class worldGenerator:
         if center == self._last_queue_center:
             return
         self._last_queue_center = center
-        desired = set()
-        radius = self.GENERATION_RADIUS
-        for x in range(center[0] - radius, center[0] + radius + 1, size_x):
-            for z in range(center[1] - radius, center[1] + radius + 1, size_z):
-                origin = (x, z)
-                if ((x - center[0]) ** 2 + (z - center[1]) ** 2 <= radius ** 2
-                        and origin not in self.generated_chunks
-                        and origin not in self.generating_chunks):
-                    desired.add(origin)
-        self.queued_chunks = desired
-        pending = list(self.queued_chunks)
-        pending.sort(key=lambda item: ((item[0] - center[0]) ** 2
-                                       + (item[1] - center[1]) ** 2))
-        self.queue = deque(pending)
+        # Relative priority doesn't change when the player crosses a boundary.
+        cx, cz = center
+        candidates = ((cx+dx, cz+dz) for dx, dz in
+                      _nearby_offsets(self.GENERATION_RADIUS, size_x, size_z))
+        self.queue = deque(p for p in candidates if p not in self.generated_chunks
+                           and p not in self.generating_chunks)
+        self.queued_chunks = set(self.queue)
 
     def _biome_data(self, biome_name):
         """Cache the per-biome constants; they never change per column."""

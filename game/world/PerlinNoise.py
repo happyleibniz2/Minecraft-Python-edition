@@ -4,6 +4,11 @@ import threading
 
 import numpy as np
 
+# Coefficients of grad(h, x, y, z) for each low nibble. A batch can gather
+# these directly instead of constructing a chain of np.where temporaries.
+_GX = np.array((-1,1,-1,1,-1,1,-1,1,0,0,0,0,-1,0,1,0), dtype=np.int8)
+_GY = np.array((-1,-1,1,1,0,0,0,0,-1,1,-1,1,-1,1,-1,1), dtype=np.int8)
+_GZ = np.array((0,0,0,0,-1,-1,1,1,-1,-1,1,1,0,-1,0,1), dtype=np.int8)
 
 class PerlinNoise(threading.Thread):
     def __call__(self, x, y):
@@ -103,9 +108,7 @@ class PerlinNoise(threading.Thread):
     def _grad_many(h, x, y, z):
         """Vectorised version of :meth:`grad` (same branchless formula)."""
         h = h & 15
-        u = np.where(h & 8, y, x)
-        v = np.where(h & 12, np.where((h == 12) | (h == 14), x, z), y)
-        return np.where(h & 1, u, -u) + np.where(h & 2, v, -v)
+        return _GX[h] * x + _GY[h] * y + _GZ[h] * z
 
     def noise2d_many(self, x, y):
         """Evaluate :meth:`noise2d` for NumPy arrays in one pass.

@@ -16,7 +16,6 @@ class Entity:
         self.height = 1.8
         self.pick_radius = 0.1
         self.dy = 0
-        print("doing some buggy things in the Entity class...")
         self.position = [0, 100, 0]
         self.rotation = [0, 0, 0]
         self.gravity = 5.8

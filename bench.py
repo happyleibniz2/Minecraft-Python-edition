@@ -207,8 +207,52 @@ def live_gameplay():
             runpy.run_path(os.path.join(ROOT, 'start.py'), run_name='__main__')
 
 
+def chunk_generation():
+    """Time complete terrain volumes on one worker, without graphics or audio."""
+    import argparse
+    import math
+    import random
+    import statistics
+    from game.world import gen_worker
+
+    parser = argparse.ArgumentParser(description=chunk_generation.__doc__)
+    parser.add_argument('--chunks', action='store_true')
+    parser.add_argument('--backend', choices=('auto', 'numpy', 'numba'), default='auto')
+    parser.add_argument('--samples', type=int, default=96, help='unique origins per seed')
+    parser.add_argument('--seeds', type=int, nargs='+', default=(7331, 1337, 202))
+    parser.add_argument('--check-ms', type=float, help='fail if measured overall mean exceeds this target')
+    args = parser.parse_args()
+    if args.samples < 1:
+        parser.error('--samples must be positive')
+    samples = []
+    for seed in args.seeds:
+        start = time.perf_counter()
+        rng = random.Random(seed ^ 0x5DEECE66D)
+        offsets = tuple(rng.uniform(-8192, 8192) for _ in range(16))
+        gen_worker.configure(seed, offsets, (4,384,4), -64, 319, 63, backend=args.backend)
+        gen_worker.generate_chunk((4096,-4096))  # includes first worker/JIT initialization
+        setup = time.perf_counter() - start
+        series = []
+        for i in range(args.samples):
+            origin = (4*(i - args.samples//2), 4*((i*17) % 47 - 23))
+            start = time.perf_counter_ns()
+            gen_worker.generate_chunk(origin)
+            series.append((time.perf_counter_ns()-start)/1e6)
+        samples.extend(series)
+        print(f'seed={seed}: setup+first chunk={setup:.3f}s; mean={statistics.mean(series):.3f} ms')
+    samples.sort()
+    mean = statistics.mean(samples)
+    print(f'{gen_worker.backend_name()}, {len(samples)} fresh 4x384x4 chunks, ms per chunk: '
+          f'mean={mean:.3f} p50={statistics.median(samples):.3f} '
+          f'p95={samples[math.ceil(0.95*len(samples))-1]:.3f} max={samples[-1]:.3f}')
+    if args.check_ms is not None and mean > args.check_ms:
+        raise SystemExit(1)
+
+
 if __name__ == "__main__":
-    if '--live' in sys.argv:
+    if '--chunks' in sys.argv:
+        chunk_generation()
+    elif '--live' in sys.argv:
         live_gameplay()
     else:
         main()

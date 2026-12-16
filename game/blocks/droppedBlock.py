@@ -21,8 +21,9 @@ class droppedBlock:
         self.blocks = self.pool.blocks
         self._rotated = np.zeros((6, 4, 3), dtype=np.float64)
 
-    def addBlock(self, coords, name, dr=True, velocity=None, pickup_delay=0.0, count=1):
-        return self.pool.add(coords, name, dr, velocity, pickup_delay, count)
+    def addBlock(self, coords, name, dr=True, velocity=None, pickup_delay=0.0, count=1,
+                 metadata=None):
+        return self.pool.add(coords, name, dr, velocity, pickup_delay, count, metadata)
 
     def update(self, dt):
         for entry in self.pool.active():
@@ -35,7 +36,9 @@ class droppedBlock:
             dy = pp[1] - entry.position[1]
             dz = pp[2] - entry.position[2]
             if entry.pickup_delay <= 0 and dx * dx + dy * dy + dz * dz <= 2.25 and player.hp > 0:
-                leftover = player.inventory.addBlock(entry.name, entry.count)
+                leftover = player.inventory.addBlock(
+                    entry.name, entry.count, metadata=entry.metadata,
+                )
                 if leftover < entry.count:
                     self.gl.blockSound.playPickUpSound()
                 if leftover <= 0:

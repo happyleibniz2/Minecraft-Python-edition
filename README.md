@@ -10,9 +10,11 @@
 - Modern animated procedural UI and an installed-mods manager
 - Forge-style startup/mod-loading progress and a two-theme world selector
 - Custom lamp, sparrow, water bottle, glass bottle, and book-and-quill content
+- Engine-native Birds Boids, Naturalist, Envelope, and ProjecT MACH adaptations
 - Documented mod SDK, templates, permissions, lazy loading, profiling, and crash quarantine
 - NumPy chunk mesh compilation, consolidated VBOs, frustum/occlusion culling, and texture batching
-- Spatial entity indexing, staggered/vectorized AI, and prioritized block updates
+- Adaptive spatial entity indexing, far-mob sleeping, idle physics fast paths,
+  cached mob geometry, staggered/vectorized AI, and prioritized block updates
 - Asynchronous 16×16×16 sky/block lighting with iterative propagation
 - Fixed particle/item/vector pools and loading-aware manual GC control
 - Dirty chunk loading
@@ -71,8 +73,21 @@
 ### Modding and interface
 - Metadata-only mod discovery and a scrollable Mods menu with dependency/conflict details
 - Capability permissions, sandbox guardrails, event budgets, profiling, and crash isolation
+- Item metadata, custom item-use/flight/HUD hooks, and versioned per-mod world state
 - Eased menu transitions, animated controls, and pooled hover/click particles
 - Mod API reference and examples in `mods/docs/` and `mods/sdk/`
+
+### Bundled `mods_origin` adaptations
+These Python implementations run directly in the game; no Java/Fabric runtime is
+used. They are gameplay adaptations rather than claims of full Java parity:
+- [Birds Boids](mods/birds_boids/README.md): 3D flocking, altitude steering,
+  forest spawning, animated birds, and feather drops.
+- [Naturalist](mods/naturalist/README.md): all 47 wildlife species with shared
+  ground/flight/aquatic behavior, natural spawning, loot, capture/release, and saves.
+- [Envelope](mods/envelope/README.md): letters, packages, address tags,
+  mailboxes, safe timed pigeon delivery/returns, and inbox persistence.
+- [ProjecT MACH](mods/projectmach/README.md): collision-substepped powered
+  flight, staged thrust/OVERDRIVE, fuel/heat, milestones, and a native HUD.
 
 ### World
 - Procedurally generated terrain
@@ -149,6 +164,7 @@ Lamp (custom emissive block)
 ```
 ## 🧟Mobs
 - Zombie, cow, sheep, and sparrow
+- Flocking Birds Boids bird, Envelope pigeon, and 47 Naturalist wildlife species
 - 116 Genshin character/costume mob variants from 96 character directories,
   provided as the unofficial `GenshinCharacters` mod. All 117 source FBX files
   and 1,080 PNGs are copied into the mod; one corrupt Xiangling costume FBX is
@@ -220,6 +236,30 @@ The project is actively being optimized, with a focus on:
 
 The automated headless suite renders 100 frames per renderer and asserts an
 average frame time below 33 ms.
+
+### Terrain generation: 1 ms target
+
+The unit here is one **4×384×4 terrain chunk** (6,144 block IDs). On the test
+machine the warmed Numba worker averaged **0.61 ms**, with **0.85 ms p95** over
+288 distinct origins on three seeds. First use includes JIT compilation; later
+processes can reuse its disk cache. Without Numba the same worlds use the NumPy
+generator. The fixtures compare whole chunk volumes, including decoration at
+chunk borders, with their pre-optimization bytes.
+
+Install `requirements.txt` to enable the accelerated worker on supported CPython
+versions. To measure it on your machine, without creating a window or playing audio:
+
+```bash
+python bench.py --chunks --backend numba --check-ms 1
+python -m unittest tests.test_terrain_replay
+```
+
+The benchmark times complete worker volumes and reports startup separately.
+During gameplay the main thread also polls the worker, installs blocks and
+queues lighting under a **soft 1 ms budget** per streaming call. The replay
+exercises this separately: the player runs and jumps across chunk boundaries,
+places and mines a block, meshes terrain up to the GPU upload, and saves and
+reloads a partially published chunk. It uses no display or audio backend.
 
 ## 🎨 Interface
 
@@ -305,9 +345,10 @@ context, no audio, and no external image initialization), run:
 python tests/strict_headless.py
 ```
 
-This covers the mod manager/SDK safety rules, procedural UI/animations, NumPy
-mesh/visibility logic, spatial/AI/block schedulers, asynchronous lighting,
-memory pools, and GC policy.
+This covers the mod manager/SDK safety rules, all four bundled mod adaptations,
+47 wildlife factories, boid/flight/mail physics, exact metadata round trips,
+procedural UI/animations, NumPy mesh/visibility logic, adaptive spatial/AI/block
+schedulers, asynchronous lighting, memory pools, and GC policy.
 
 The headless tests never create a visible window and never initialize audio.
 They cover GUI smoke/screenshots/style switching, widget and modal state,
@@ -334,5 +375,4 @@ This project is licensed under the **MIT License**.
 See the [`LICENSE`](LICENSE) file for the full license text.
 
 Minecraft is a trademark of Mojang Studios. This project is an independent, fan-made Minecraft-inspired project and is not affiliated with or endorsed by Mojang Studios or Microsoft.
-
 

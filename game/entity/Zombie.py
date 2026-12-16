@@ -33,7 +33,6 @@ class Zombie(Entity):
             self.has_texture = True
             self.tex_w = image.width
             self.tex_h = image.height
-            print(f"Zombie texture: {self.tex_w} x {self.tex_h}")
         except:
             self.has_texture = False
             self.tex_w, self.tex_h = 64, 32
@@ -68,6 +67,9 @@ class Zombie(Entity):
         self.time += dt * 10
         self.jump_cooldown = max(0, self.jump_cooldown - dt)
         self.attack_cooldown = max(0, self.attack_cooldown - dt)
+        if getattr(self, "_ai_sleep", False):
+            self._chase_active = False
+            return
 
         move_x = 0
         move_z = 0
@@ -91,8 +93,6 @@ class Zombie(Entity):
                 if dist > 0:
                     self._chase_nx = dx / dist
                     self._chase_nz = dz / dist
-            if getattr(self, "_ai_sleep", False):
-                self._chase_active = False
             if getattr(self, "_chase_active", False):
                 step = min(self.speed * dt * 60, max(0.0, dist - self.stop_distance))
                 move_x = self._chase_nx * step
@@ -107,6 +107,12 @@ class Zombie(Entity):
                 player.hurt(damage, "zombie", self)
         else:
             self._chase_active = False
+
+        if move_x == 0 and move_z == 0 and self.dy <= 0 and self._is_grounded():
+            self.dy = 0.0
+            self.bInAir = False
+            self.limb_amount += (0.0 - self.limb_amount) * min(1.0, dt * 8)
+            return
 
         start_x, start_z = self.position[0], self.position[2]
         sub_steps = 10

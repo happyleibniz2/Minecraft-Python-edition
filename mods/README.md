@@ -9,6 +9,10 @@ lazy mods load only on request.
 - [Mod manager UI and lifecycle](docs/MOD_MANAGER.md)
 - [Copyable SDK template](sdk/template/)
 - [SDK examples](sdk/examples/)
+- [Birds Boids adaptation](birds_boids/README.md)
+- [Naturalist wildlife adaptation](naturalist/README.md)
+- [Envelope local-mail adaptation](envelope/README.md)
+- [ProjecT MACH flight adaptation](projectmach/README.md)
 
 Mods are community projects and are not affiliated with or endorsed by this
 project. Only install trusted native Python mods. Users are responsible for

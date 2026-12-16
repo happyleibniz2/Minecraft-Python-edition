@@ -56,7 +56,13 @@ class EventBus:
                 if callback_owner != owner
             }
 
-    def post(self, event, **payload):
+    def post(self, event, *, include_owners=False, data_by_owner=False, **payload):
+        """Dispatch an event, optionally retaining owners for save/load hooks.
+
+        Normal events keep their original list-of-results API. ``include_owners``
+        is used by world saving to associate returned state with its mod, while
+        ``data_by_owner`` gives each restore listener only its own dictionary.
+        """
         results = []
         if self.loader is not None:
             self.loader._begin_dispatch()
@@ -65,18 +71,25 @@ class EventBus:
                 if callback not in self.listeners.get(event, ()):
                     continue
                 previous_owner = self.loader.current_mod if self.loader is not None else None
+                owner = None
                 if self.loader is not None:
                     owner = self.listener_owners[event].get(callback)
                     if owner in self.loader._pending_unloads:
                         continue
                     self.loader.current_mod = owner
+                callback_payload = payload
+                if data_by_owner:
+                    callback_payload = dict(payload)
+                    states = payload.get("data", {})
+                    callback_payload["data"] = states.get(owner, {}) if isinstance(states, dict) else {}
                 try:
                     if self.loader is not None:
-                        results.append(self.loader._invoke_event_callback(
-                            owner, event, callback, payload,
-                        ))
+                        result = self.loader._invoke_event_callback(
+                            owner, event, callback, callback_payload,
+                        )
                     else:
-                        results.append(callback(**payload))
+                        result = callback(**callback_payload)
+                    results.append((owner, result) if include_owners else result)
                 except Exception:
                     logging.exception("Mod event '%s' failed in %r", event, callback)
                     key = (event, callback)
@@ -191,6 +204,14 @@ class ForgeAPI:
         self.loader._record_mapping_change(self.scene.inventory_textures, name)
         self.scene.spawn_egg_items = getattr(self.scene, "spawn_egg_items", {})
         self.loader._record_undo(lambda name=name: self.scene.spawn_egg_items.pop(name, None))
+        if pyglet.options["headless"]:
+            # Registration is game logic, not a reason to initialize Pyglet's
+            # image/window stack in the zero-window suite.
+            self.scene.spawn_egg_items[name] = entity_id
+            self.events.post(
+                "spawn_egg_registered", entity_id=entity_id, item_name=name,
+            )
+            return
 
         base_path = os.path.join("textures", "items", "spawn_egg.png")
         overlay_path = os.path.join("textures", "items", "spawn_egg_overlay.png")

@@ -1,0 +1,16 @@
+{
+  "id": "envelope",
+  "name": "Envelope — Local Mail",
+  "version": "0.8.2-local.1",
+  "author": "mortuusars and ceit.wonders (original); local Python adaptation",
+  "description": "Letters, bounded packages, address tags, unique mailboxes, and timed pigeon deliveries.",
+  "dependencies": [],
+  "conflicts": [],
+  "permissions": [],
+  "documentation": "mods/envelope/README.md",
+  "entry": "mod.py",
+  "sandbox": false,
+  "lazy": false,
+  "auto_unload": false,
+  "enabled_by_default": true
+}

@@ -288,3 +288,4 @@ WORLD_MAX_Y = 319
 SEA_LEVEL = 63
 PLAYER_EYE_HEIGHT = 1.62
 CHUNK_SIZE = (4, WORLD_MAX_Y - WORLD_MIN_Y + 1, 4)
+CHUNK_STREAM_BUDGET = 0.001  # seconds of main-thread terrain work per gameplay update

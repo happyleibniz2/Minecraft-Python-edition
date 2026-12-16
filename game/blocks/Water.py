@@ -1,7 +1,7 @@
 import json
 import os
 import time
-from dataclasses import dataclass
+from game.blocks.FluidState import FluidState, water_face_vertices
 
 # Must run before pyglet.gl is imported: pyglet 2.x otherwise creates a hidden
 # 1x1 shadow window and a second GL context, and the game must own exactly one
@@ -9,13 +9,6 @@ from dataclasses import dataclass
 import pyglet
 pyglet.options['shadow_window'] = False
 from OpenGL.GL import *
-
-
-@dataclass(frozen=True)
-class FluidState:
-    level: int = 0
-    source: bool = False
-    falling: bool = False
 
 
 class AnimatedTextureGroup(pyglet.graphics.TextureGroup):
@@ -96,28 +89,6 @@ def configure_water_textures(scene):
     scene.texture["water_flow"] = flow
     scene.block["water"] = (flow, flow, still, still, flow, flow)
     scene.water_overlay = scene.texture.get("water_overlay")
-
-
-def water_face_vertices(pos, face_index, height, lower_height=0, gameTime=0.0):
-    """Generate fluid-level geometry for continuous GPU wave displacement.
-
-    ``gameTime`` remains for mod compatibility. Animation is not baked into
-    meshes; the shared light shader moves only top vertices every frame.
-    """
-    x, y, z = pos
-    x0, x1 = x - 0.5, x + 0.5
-    z0, z1 = z - 0.5, z + 0.5
-    bottom = y - 0.5 + lower_height
-    top = y - 0.5 + height
-    faces = (
-        (x0, bottom, z0, x0, bottom, z1, x0, top, z1, x0, top, z0),
-        (x1, bottom, z1, x1, bottom, z0, x1, top, z0, x1, top, z1),
-        (x0, bottom, z0, x1, bottom, z0, x1, bottom, z1, x0, bottom, z1),
-        (x0, top, z0, x1, top, z0, x1, top, z1, x0, top, z1),
-        (x1, bottom, z0, x0, bottom, z0, x0, top, z0, x1, top, z0),
-        (x0, bottom, z1, x1, bottom, z1, x1, top, z1, x0, top, z1),
-    )
-    return faces[face_index]
 
 
 def _load_animation_metadata(path):

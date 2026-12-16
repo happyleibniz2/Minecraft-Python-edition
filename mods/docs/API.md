@@ -61,8 +61,9 @@ These capabilities are available without a sensitive permission prompt:
 
 Registry ids accept letters, numbers, underscores, and hyphens. Registrations
 are tracked and rolled back on failure or unload. Strict headless tests and
-procedural-only mods must not call item/block/spawn-egg methods that decode
-external images.
+procedural-only mods must not call item/block methods that decode external
+images. `register_spawn_egg` is headless-safe: it retains the logical item/entity
+mapping while skipping image decoding and GL texture creation.
 
 Sensitive helpers:
 
@@ -84,14 +85,26 @@ Current core payloads include:
 | Event | Payload |
 | --- | --- |
 | `client_tick` | `scene`, `dt` |
+| `player_movement` | `scene`, `player`, `dt`; return `True` to replace vanilla movement for this tick |
+| `item_used` | `scene`, `player`, `stack`, `slot`, `block`, `placement`, `entity`; return `True` to consume right-click |
 | `render_world` | `scene`, `dt` |
+| `render_hud` | `scene`, `dt` while the 2D renderer is active |
 | `entity_spawned` | `scene`, `entity` |
+| `world_save` | `scene`; return a pickle-safe state dictionary |
+| `world_load` | `scene`, `data` containing only this mod's saved state |
+| `world_reset` | `scene` after a fresh world scene is initialized |
 | `block_added` / `block_removed` | `scene`, `position`, `block` |
+| `block_added:<block_id>` | Same payload, just for that block type (including bulk load); prefer this when watching a specific block. |
+| `block_state_removed` | `scene`, `position`, `block`, detached `state` |
 | `mod_pre_init` / `mod_init` / `mod_post_init` | `mod_id`, `module` |
 | registration events | registration-specific values |
 
-Payload objects are borrowed and may be expensive to retain. Callbacks execute
-synchronously on the core thread. Keep them short, do not sleep, and do not
+World-save results are stored under the owning mod id in save version 4.
+Inventory and dropped-item stacks may have an optional third metadata
+dictionary: `[name, count, metadata]`. Slot movement, stacking, drops, pickup,
+and saves preserve it; stacks merge only when both name and metadata match.
+Keep metadata bounded and pickle-safe. Payload objects are otherwise borrowed
+and may be expensive to retain. Callbacks execute synchronously on the core thread. Keep them short, do not sleep, and do not
 start rendering/audio contexts. Each mod has a non-blocking event token budget;
 excess calls are rejected. Callback CPU time is measured with moving average,
 maximum, total, slow-call, and denied-call counters. Three callback failures

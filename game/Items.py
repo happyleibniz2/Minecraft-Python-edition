@@ -45,6 +45,7 @@ SHEARS_BLOCKS = ("leaves_oak", "leaves_taiga", "tall_grass")
 # items that are never placeable as blocks
 NON_BLOCK_ITEMS = {
     "water_bucket", "bucket", "water_bottle", "glass_bottle", "book_and_quill",
+    "feather", "egg",
 }
 
 # internal texture layers that must never appear as usable items
@@ -53,6 +54,7 @@ CUSTOM_STACK_SIZES = {
     "water_bottle": 1,
     "glass_bottle": 16,
     "book_and_quill": 1,
+    "egg": 16,
 }
 
 
