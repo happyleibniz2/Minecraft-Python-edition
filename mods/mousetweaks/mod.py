@@ -33,7 +33,7 @@ def slot_drag(modal, cell, buttons):
         return True
     if buttons[2]:
         move(held, slot, 1)
-    elif buttons[0] and same_item(slot, held):
+    elif buttons[0] and same_item(slot, held) and slot[1]+held[1] <= max_stack_size(held[0]):
         move(slot, held, slot[1])
     if is_empty(held):
         owner.draggingItem = []
@@ -49,26 +49,33 @@ def scroll(scene, steps):
     if cell is None or owner is None:
         return False
     inv = scene.player.inventory
-    if hasattr(owner, '_resolve'):
-        store, cell = owner._resolve(cell)
-        if store is not inv.inventory:
-            return True
-    other = inv.STORAGE_SLOTS if cell in inv.HOTBAR_SLOTS else inv.HOTBAR_SLOTS
-    if cell not in inv.HOTBAR_SLOTS and cell not in inv.STORAGE_SLOTS:
+    if cell == owner.RESULT_SLOT: return True
+    table = hasattr(owner, '_resolve')
+    grid = owner.grid if table else inv.inventory
+    store, idx = owner._resolve(cell) if table else (inv.inventory, cell)
+    slot = store[idx]
+    if is_empty(slot) or (not is_empty(owner.draggingItem) and same_item(slot, owner.draggingItem)):
         return True
-    slots = inv.inventory
-    for _ in range(min(64, abs(steps))):
-        if steps < 0:  # pull one matching item into hovered slot
-            indexes = ((i, cell) for i in other)
-        else:  # push one, topping up matching stacks before empty slots
-            indexes = ((cell, i) for i in sorted(other, key=lambda i: is_empty(slots[i])))
-        for src, dst in indexes:
-            if move(slots[src], slots[dst], 1):
-                if src in inv.durability and is_empty(slots[src]):
-                    inv.durability[dst] = inv.durability.pop(src)
-                break
-        else:
-            break
+    if cell in owner.GRID_SLOTS:
+        other_store = inv.inventory
+        other = [*inv.STORAGE_SLOTS, *inv.HOTBAR_SLOTS]
+    elif idx in inv.HOTBAR_SLOTS or idx in inv.STORAGE_SLOTS:
+        other_store, other = grid, list(owner.GRID_SLOTS)
+    else: return True
+    push = steps < 0
+    order = sorted(other,key=lambda i:is_empty(other_store[i])) if push else reversed(other)
+    left = abs(steps)
+    for i in order:
+        src, dst = ((store,idx),(other_store,i)) if push else ((other_store,i),(store,idx))
+        source, dest = src[0][src[1]], dst[0][dst[1]]
+        # Wear is slot-local in this engine. Don't strip it in a detached table grid.
+        if table and src[0] is inv.inventory and src[1] in inv.durability: continue
+        count = source[1]
+        if move(source,dest,left):
+            left -= count - source[1]
+            if not table and src[1] in inv.durability and is_empty(source):
+                inv.durability[dst[1]] = inv.durability.pop(src[1])
+            if not left or (push and is_empty(slot)): break
     return True
 
 

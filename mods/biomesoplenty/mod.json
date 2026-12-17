@@ -1,0 +1,1 @@
+{"id":"biomesoplenty","name":"Biomes O' Plenty","version":"26.3.0.0.31-py1","description":"Seeded overworld regions with BOP climate tables, forest species, flowers and surface materials.","dependencies":["fabric-api","glitchcore","terrablender"],"documentation":"mods/docs/dependency-update.md"}

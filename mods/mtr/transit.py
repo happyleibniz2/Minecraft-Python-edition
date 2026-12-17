@@ -1,6 +1,7 @@
 """MTR lifecycle, builder controls and player interaction with the shared network."""
 
 import math
+import time
 
 import pyglet
 pyglet.options['shadow_window'] = False
@@ -11,6 +12,20 @@ from mods.mtr.network import Network
 from mods.mtr.view import TransitView, placements
 
 TABS = ('facilities','vehicles','rails','signs','objects')
+TOOLS = {'connector','dispatch','brush','key'}
+OPERATOR_KEYS = ('mtr_basic_driver_key','mtr_guard_key','mtr_advanced_driver_key','mtr_creative_driver_key')
+
+
+def key_authorized(stack, state, now_ms):
+    if not stack[1] or stack[0] not in OPERATOR_KEYS:
+        return False
+    if not state.get(f'required_key{OPERATOR_KEYS.index(stack[0])}', True):
+        return False
+    if stack[0] == 'mtr_creative_driver_key':
+        return True
+    metadata = stack[2] if len(stack) > 2 and isinstance(stack[2], dict) else {}
+    expiry = metadata.get('expiry_time', 0)
+    return isinstance(expiry, int) and expiry >= now_ms
 
 
 class Transit:
@@ -52,7 +67,7 @@ class Transit:
             asset = self.catalog.resolve(entry,entry.data['texture'])
             if asset is None:
                 raise ValueError(f'Missing facility art for {entry.id}')
-            if entry.data['role'] in ('connector','dispatch','brush'):
+            if entry.data['role'] in TOOLS:
                 api.register_item(entry.id,asset,1)
             else:
                 api.register_block(entry.id,asset)
@@ -86,8 +101,11 @@ class Transit:
         if not entries: return
         entry = entries[self.cursor%len(entries)]
         if self.tab == 0:
-            qty = 1 if entry.data['role'] in ('connector','dispatch','brush') else 16
-            left = scene.player.inventory.giveItem(entry.id,qty)
+            qty = 1 if entry.data['role'] in TOOLS else 16
+            metadata = None
+            if entry.id in OPERATOR_KEYS[:-1]:
+                metadata = {'expiry_time': time.time_ns()//1_000_000 + 3_600_000}
+            left = scene.player.inventory.giveItem(entry.id,qty,metadata=metadata)
             scene.gui.showText(f'Added {qty-left} × {entry.name}')
         else:
             setattr(self, ('','stock','style','sign','object')[self.tab],entry.id)
@@ -118,7 +136,7 @@ class Transit:
                     return True
             if symbol == ord('b') and self.rider is not None:
                 car = self.network.cars.get(self.rider)
-                if car and not car.dwell:
+                if car and not car.doors_open:
                     self.alight = True
                     scene.gui.showText('Alighting at the next platform')
                 else: self.leave(scene)
@@ -148,6 +166,17 @@ class Transit:
     def nearest(self,pos):
         return min((p for p,label in self.network.nodes.items() if label and math.dist(pos,p)<=48),
                    key=lambda p:math.dist(pos,p),default=None)
+
+    def departure_timer(self,pos):
+        # A platform is a single node here. SavedRailBase.closeTo uses padded
+        # bounds by axis, then chooses by approximate Manhattan distance.
+        nearby = (p for p,label in self.network.nodes.items() if label and
+                  all(abs(a-b)<=5 for a,b in zip(p,pos)))
+        stop = min(nearby,key=lambda p:sum(abs(a-b) for a,b in zip(p,pos)),default=None)
+        arrivals = self.network.arrivals(stop,self.catalog.vehicles) if stop is not None else ()
+        if not arrivals or arrivals[0][0] != 0: return ''
+        seconds = int(self.network.cars[arrivals[0][1]].dwell)
+        return f'{seconds//60%10}:{seconds%60:02}'
 
     def leave(self,scene):
         car = self.network.cars.get(self.rider)
@@ -191,6 +220,14 @@ class Transit:
         target = self.catalog.facilities.get(scene.cubes.name_at(pos))
         if target is None: return False
         role = target.data['role']
+        if role == 'operator' and not player.is_spectator:
+            state = scene.cubes.state_at(pos)
+            if key_authorized(stack,state,time.time_ns()//1_000_000):
+                if not state.get('pressed_ticks'):
+                    scene.cubes.set_redstone_state(pos,pressed_ticks=40)
+                message('Operator button powered')
+            else: message('A valid driver or guard key is required')
+            return True
         if role in ('node','station'):
             self.touch_node(pos,target)
         if tool in ('connector','dispatch'):
@@ -227,11 +264,17 @@ class Transit:
         if stack[1] or player.is_spectator: return False  # allow normal block placement
         if role == 'station':
             arrivals = self.network.arrivals(pos,self.catalog.vehicles)
-            if self.rider is not None: self.leave(scene)
-            elif arrivals and arrivals[0][0]==0:
-                self.rider = arrivals[0][1]; message(f'Boarded service {self.rider} (B to leave)')
+            boarding = next((n for eta,n in arrivals if eta==0 and self.network.cars[n].doors_open),None)
+            if self.rider is not None:
+                if self.network.cars[self.rider].doors_open: self.leave(scene)
+                else: self.alight = True
+            elif boarding is not None:
+                self.rider = boarding; message(f'Boarded service {self.rider} (B to leave)')
             else: message(self.board(pos))
         elif role == 'display': message(self.board(self.nearest(pos)))
+        elif role == 'departure':
+            countdown = self.departure_timer(pos)
+            if countdown: message(countdown)
         elif role == 'ticket':
             self.network.tickets += 1
             message(f'Transit ticket issued · {self.network.tickets} available')
@@ -241,12 +284,6 @@ class Transit:
                 self.open_gates[pos] = scene.cubes.cubes[pos], 3.
                 scene.cubes.collidable.pop(pos,None); message('Ticket accepted · gate open')
             elif pos not in self.open_gates: message('A transit ticket is required')
-        elif role == 'stop':
-            stop = self.nearest(pos)
-            cars = [c for c in self.network.cars.values() if stop in c.path]
-            paused = not all(c.paused for c in cars)
-            for car in cars: car.paused = paused
-            message(('Emergency stop' if paused else 'Resumed')+f' · {len(cars)} services')
         elif role == 'sign':
             if self.sign in self.catalog.signs:
                 self.network.signs[pos] = self.sign,round(player.rotation[1]/90)*-90
@@ -259,7 +296,8 @@ class Transit:
         arrivals = self.network.arrivals(stop,self.catalog.vehicles)
         if not arrivals: return f'{self.network.nodes[stop]} · No running services'
         eta,n = arrivals[0]
-        return f'{self.network.nodes[stop]} · Service {n} · '+('Boarding' if not eta else f'{math.ceil(eta)} s')
+        status = ('Boarding' if self.network.cars[n].doors_open else 'At platform') if not eta else f'{math.ceil(eta)} s'
+        return f'{self.network.nodes[stop]} · Service {n} · '+status
 
     def player_movement(self,scene,player,dt):
         if self.rider is None: return False
@@ -277,7 +315,7 @@ class Transit:
                 car.advance(self.network.nodes,min(.5,max(0.,dt)))
         car = self.network.cars.get(self.rider)
         if car:
-            if self.alight and car.dwell:
+            if self.alight and car.doors_open:
                 self.leave(scene)
                 return
             x,y,z = car.pose()[0]; p = scene.player
@@ -303,8 +341,15 @@ class Transit:
         elif self.rider is not None and self.rider in self.network.cars:
             c = self.network.cars[self.rider]; stop = c.path[-1 if c.direction>0 else 0]
             lines = [f'Service {self.rider} → {self.network.nodes[stop]}',
-                     'Emergency hold' if c.paused else f'Doors open · {math.ceil(c.dwell)} s' if c.dwell else 'In service · B: alight']
-        else: return
+                     ('Doors open' if c.doors_open else 'Doors closed')+f' · {math.ceil(c.dwell)} s' if c.dwell else 'In service · B: alight']
+        else:
+            pos = getattr(scene,'target_block',None)
+            if pos is None: return
+            entry = self.catalog.facilities.get(scene.cubes.name_at(pos))
+            if not entry or entry.data['role'] != 'departure': return
+            countdown = self.departure_timer(pos)
+            if not countdown: return
+            lines = [countdown]
         x,y = scene.WIDTH//2, scene.HEIGHT//2+45
         scene.gui.renderer.rect(x-196,y-18*len(lines),392,18*len(lines)+9,color=(18,25,32,220),layer=30)
         for i,line in enumerate(lines):

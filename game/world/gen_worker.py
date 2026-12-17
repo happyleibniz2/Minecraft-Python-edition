@@ -186,8 +186,9 @@ def block_entries(origin, volume, palette, min_y):
 class SurfaceCursor:
     """Expand only the next slice of a streamed volume, in reverse (Y,X,Z) order."""
 
-    def __init__(self, origin, volume, min_y):
+    def __init__(self, origin, volume, min_y, palette=BLOCK_NAMES):
         self.x, self.z = origin
+        self.palette = palette
         self.min_y = min_y
         _, sx, self.sz = volume.shape
         self.stride = sx * self.sz
@@ -199,7 +200,7 @@ class SurfaceCursor:
         indices = self.indices[max(0, self.remaining-limit):self.remaining][::-1]
         ids = self.volume[indices].tolist()
         return [((self.x + (i % self.stride) // self.sz, self.min_y + i // self.stride,
-                  self.z + i % self.sz), BLOCK_NAMES[b]) for i, b in zip(indices.tolist(), ids)]
+                   self.z + i % self.sz), self.palette[b]) for i, b in zip(indices.tolist(), ids)]
 
 
 # ---------------------------------------------------------------------------

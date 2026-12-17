@@ -20,7 +20,18 @@ def _must(catalog, entry, key):
     return asset
 
 
-def vehicle_mesh(catalog, entry, doors_open=False):
+def visible_part(part, doors_open, reversed_car):
+    # FLOOR/DOORWAY/SEAT are simulation bounds; DISPLAY has its own pass.
+    if part.get('type') in ('FLOOR','DOORWAY','SEAT','DISPLAY'): return False
+    condition = part.get('condition','NORMAL')
+    if condition == 'ON_ROUTE_FORWARDS': return not reversed_car
+    if condition == 'ON_ROUTE_BACKWARDS': return reversed_car
+    if condition == 'DOORS_OPENED': return doors_open
+    if condition == 'DOORS_CLOSED': return not doors_open
+    return condition == 'NORMAL'  # dispatched cars are on route; no seasonal pass
+
+
+def vehicle_mesh(catalog, entry, doors_open=False, reversed_car=False):
     materials = defaultdict(list)
     total = 0
     for spec in entry.data['models']:
@@ -46,7 +57,7 @@ def vehicle_mesh(catalog, entry, doors_open=False):
         defs = _must(catalog,entry,spec['positionDefinitionsResource']).json()
         positions = {v['name']:v for v in defs.get('positionDefinitions',())}
         for part in props.get('parts',()):
-            if part.get('type') in ('DOORWAY','SEAT','DISPLAY') or part.get('renderFromOpeningDoorTime'):
+            if not visible_part(part,doors_open,reversed_car) or part.get('renderFromOpeningDoorTime'):
                 continue
             for name in part.get('names',()):
                 mesh = bb.group(name)
@@ -60,9 +71,15 @@ def vehicle_mesh(catalog, entry, doors_open=False):
                             if total > 2_000_000:
                                 raise ValueError('Transit car exceeds geometry budget')
                             matrix = np.diag((sign,1,sign,1)).astype(float)
-                            matrix[:3,3] = (pos.get('x',0),pos.get('y',0)+props.get('modelYOffset',0),pos.get('z',0))
+                            # Our cuboids stay in Blockbench coordinates. MTR
+                            # setModelPart + StoredVertexData.write convert a
+                            # BB vertex to (-x,y,-z); undo that basis on the
+                            # writeCache translation (flippedX,-y+offset,-z).
+                            matrix[:3,3] = (-sign*pos.get('x',0),16*props.get('modelYOffset',0)-pos.get('y',0),pos.get('z',0))
                             if doors_open:
-                                matrix[0,3] += sign * part.get('doorXMultiplier',0)
+                                if part.get('doorAnimationType','STANDARD').startswith('PLUG_'):
+                                    multiplier = part.get('doorXMultiplier',0)
+                                    if multiplier: matrix[0,3] -= sign*np.sign(multiplier)*(abs(multiplier)+.05)
                                 matrix[2,3] += sign * part.get('doorZMultiplier',0)
                             materials[texture].append(mesh.placed(matrix))
     parts = [(merge(group),material) for material,group in materials.items() if group]

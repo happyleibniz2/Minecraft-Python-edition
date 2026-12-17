@@ -1,0 +1,1 @@
+{"id":"yes_steve_model","name":"Yes Steve Model","version":"2.6.5-py1","author":"Native adaptation; upstream YS Group and model authors in the included manifests","description":"Wear animated YSM player models. Press Y to choose a model, T in the selector to change its texture.","dependencies":["geckolib"],"documentation":"mods/docs/ysm-jei.md"}

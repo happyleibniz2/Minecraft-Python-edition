@@ -18,6 +18,8 @@ uniform vec3 u_sun_color;
 uniform vec3 u_sun_direction;
 uniform float u_wrap_gamma;
 uniform float u_torch_strength;
+uniform int movingLightCount;
+uniform vec4 movingLights[8];
 uniform float u_alpha_cutoff;
 uniform float u_alpha_scale;
 uniform vec3 u_fog_color;
@@ -112,7 +114,10 @@ void main() {
     float ambientVisibility = mix(0.08, 1.0, skyVisibility);
     vec3 ambient = u_sky_color * u_ambient_strength * ambientVisibility;
     vec3 illumination = ambient + u_sun_color * (0.28 + 0.72 * wrap) * skyVisibility;
-    illumination += vec3(1.15, 0.65, 0.32) * v_torch * u_torch_strength;
+    float localLight=v_torch;
+    for (int i=0; i<movingLightCount; ++i)
+        localLight=max(localLight,movingLights[i].w/15.0-distance(v_worldpos,movingLights[i].xyz)/7.75);
+    illumination += vec3(1.15, 0.65, 0.32) * localLight * u_torch_strength;
 
     vec3 color = base * illumination;
     // Direct-sun rim/specular highlights cannot leak through a cave roof.

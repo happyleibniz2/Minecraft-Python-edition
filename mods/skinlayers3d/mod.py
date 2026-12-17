@@ -82,5 +82,5 @@ def pre_init(api):
     with open(api.get_asset_path('walk.animation.json'), encoding='utf-8') as file:
         walk = api.get_service('geckolib')(json.load(file), 'walk')
     avatar = Avatar(walk)
-    api.subscribe('render_world', avatar.render)
+    api.subscribe('render_player', avatar.render)
     api.on_unload(avatar.close)

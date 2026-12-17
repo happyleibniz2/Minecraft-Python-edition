@@ -1,0 +1,1 @@
+{"id":"lambdynlights","name":"LambDynamicLights","version":"4.14.1-py1","description":"Held and dropped luminous items light nearby terrain as they move.","dependencies":["fabric-api"],"documentation":"mods/docs/dependency-update.md"}

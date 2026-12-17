@@ -54,7 +54,7 @@ class ModManager:
     ``auto_unload`` mods are unloaded after an idle period.
     """
 
-    FRAME_EVENTS = frozenset(('client_tick','player_movement','render_world','render_hud','camera_zoom','terrain_pass'))
+    FRAME_EVENTS = frozenset(('client_tick','player_movement','render_world','render_player','render_container','render_hud','camera_zoom','terrain_pass','distant_terrain'))
 
     def __init__(self, gl=None, sound=None, settings=None, player=None, gui=None,
                  gc=None, mods_path="mods", config_path=None, data_path=None,

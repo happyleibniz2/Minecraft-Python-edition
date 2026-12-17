@@ -122,7 +122,7 @@ class AnimeWorldRenderer:
             "u_projection", "u_view", "u_camera_position", "u_sky_color",
             "u_sun_color", "u_sun_direction", "u_fog_color", "u_fog_start",
             "u_fog_end", "u_torch_strength", "u_material_id", "u_alpha_cutoff",
-            "u_alpha_scale", "texture0", *self.DEFAULT_UNIFORMS,
+            "u_alpha_scale", "texture0", "movingLightCount", "movingLights[0]", *self.DEFAULT_UNIFORMS,
         }
         # glGetUniformLocation is a driver query, not a cheap dictionary read.
         # Locations are constant for the lifetime of the linked program.
@@ -231,6 +231,11 @@ class AnimeWorldRenderer:
         self._uniform1f("u_fog_start", scene.light.fog_start)
         self._uniform1f("u_fog_end", scene.light.fog_end)
         self._uniform1f("u_torch_strength", 1.0 if settings.DYNAMIC_LIGHTING else 0.0)
+        sources=getattr(getattr(scene,'moving_lights',None),'sources',()) if settings.DYNAMIC_LIGHTING else ()
+        self._uniform1i('movingLightCount',len(sources))
+        if sources:
+            values=(GLfloat*(len(sources)*4))(*(v for source in sources for v in source))
+            glUniform4fv(self._uniform_locations['movingLights[0]'],len(sources),values)
         self._uniform1i("texture0", 0)
         for name, value in self.uniforms.items():
             self._uniform1f(name, value)
@@ -333,6 +338,7 @@ class AnimeWorldRenderer:
         post_active = bool(post is not None and post.begin())
         try:
             self.render_chunks()
+            if scene.mod_loader is not None: scene.mod_loader.post('distant_terrain',scene=scene,dt=dt)
             # These far-depth passes are early-Z culled by the opaque chunks.
             scene.drawSky()
             self._check_gl("atmosphere and celestial sky")
@@ -352,6 +358,7 @@ class AnimeWorldRenderer:
                     logging.exception("GL batch draw failed in anime world pass")
                 if scene.mod_loader is not None:
                     scene.mod_loader.post("render_world", scene=scene, dt=dt)
+                    if scene.player.cameraType!=1: scene.mod_loader.post('render_player',scene=scene,dt=dt)
             finally:
                 scene.light.end_render()
             scene.stuffBatch.reset()

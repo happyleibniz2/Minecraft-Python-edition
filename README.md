@@ -86,6 +86,12 @@ The [client mod guide](mods/docs/client-mods.md) covers the new HUD, zoom,
 inventory, connected glass, terrain shader packs, character animation, 3D skins
 and silent sound-physics captions, plus the EntityCulling/FerriteCore decisions.
 
+Press **Y** to choose an animated **Yes Steve Model** avatar, or open your inventory
+and press **/** to search **Just Enough Items**. See the [model-pack and recipe guide](mods/docs/ysm-jei.md).
+
+The [dependency update guide](mods/docs/dependency-update.md) covers Biomes O' Plenty regions,
+inventory profiles, held-item lighting, distant terrain, and C2ME streaming.
+
 These Python implementations run directly in the game; no Java/Fabric runtime is
 used. They are gameplay adaptations rather than claims of full Java parity:
 - [Birds Boids](mods/birds_boids/README.md): 3D flocking, altitude steering,

@@ -20,6 +20,9 @@ class ModalWindow:
         self.slot_owner = None
         self._pressed = None
         self._dragged = set()
+        self._overlay_press = None
+        self._overlay_consumed = False
+        self.generation = 0
 
     def setWindow(self, win):
         self.window = win
@@ -98,7 +101,7 @@ class ModalWindow:
         click = host.mouse_buttons if host else (False, False, False)
         hover = self.gl.gui.GUI_TEXTURES["selected"]
         hovered_cell = self.cell_at(mp)
-        self.handle_gesture(click, hovered_cell)
+        self.handle_pointer(click, mp, hovered_cell)
         if hovered_cell is not None:
             position = self.cellPositions[hovered_cell][0]
             cell_x, cell_y, w, h = self.cell_bounds(position)
@@ -108,17 +111,31 @@ class ModalWindow:
             )
         for callback in tuple(self.updateFunctions):
             callback(win, mp)
-        if host:
-            from pyglet.window import key
-        if host and host.key_down(key.ESCAPE):
-            self.destroyWindow()
+        loader = getattr(self.gl,'mod_loader',None)
+        if loader: loader.post('render_container',modal=self)
+
+    def handle_pointer(self,buttons,pos,cell):
+        press = tuple(buttons) if any(buttons) else None
+        if press != self._overlay_press:
+            self._overlay_press = press
+            loader = getattr(self.gl,'mod_loader',None)
+            self._overlay_consumed = bool(press and loader and any(loader.post(
+                'container_click',modal=self,pos=pos,buttons=press)))
+        if not self._overlay_consumed: self.handle_gesture(buttons,cell)
+
+    def handle_key(self,symbol,modifiers):
+        loader = getattr(self.gl,'mod_loader',None)
+        if loader and any(loader.post('container_key',modal=self,symbol=symbol,modifiers=modifiers)): return
+        if symbol==65307: self.destroyWindow()  # Escape, including on the opening frame
 
     def show(self):
         if self.visible:
             return
         self._dragged.clear()
         self._pressed = None
+        self._overlay_press = None; self._overlay_consumed = False
         self.gl.active_modal = self
+        self.generation += 1
         self.gl.updateEvents.append(self.drawWindow)
         self.windowId = len(self.gl.updateEvents) - 1
         self.visible = True

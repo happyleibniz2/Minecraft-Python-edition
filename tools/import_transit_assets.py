@@ -7,7 +7,9 @@ previews, sounds, scripts, classes and duplicate high-resolution texture data.
 
 import io
 import json
+import argparse
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 from PIL import Image
@@ -22,10 +24,14 @@ KITS = {
         ('railway_sign','Railway sign','sign','block/metal'),
         ('connector','Rail connector','connector','item/rail_connector_60'),
         ('dashboard','Dispatch dashboard','dispatch','item/railway_dashboard'),
-        ('object_brush','Station scenery brush','brush','item/railway_sign_pole')],
-    'jsblock': [('departure_timer','Joban departure timer','display','block/countdown_timer'),
+        ('object_brush','Station scenery brush','brush','item/railway_sign_pole'),
+        ('basic_driver_key','Basic driver key','key','item/driver_key'),
+        ('guard_key','Guard key','key','item/driver_key'),
+        ('advanced_driver_key','Advanced driver key','key','item/driver_key'),
+        ('creative_driver_key','Creative driver key','key','item/driver_key')],
+    'jsblock': [('departure_timer','Joban departure timer','departure','block/countdown_timer'),
                 ('rv_pids','Railway Vision PIDS','display','block/pids/rv_default'),
-                ('operator_button','Emergency stop / resume','stop','block/fire_alarm'),
+                ('operator_button','Operator button','operator','block/operator_button'),
                 ('buffer_stop','East Rail buffer stop','node','block/buffer_stop')],
     'londonunderground': [('platform_tfl_1','London Underground platform','station','block/tube_platforms/platform_edge'),
                           ('roundel','Underground roundel','sign','block/londonunderground'),
@@ -175,7 +181,33 @@ def build(root, dest):
     print(f'{ns}: {len(files)} resources, {path.stat().st_size/1048576:.2f} MiB')
 
 
-if __name__ == '__main__':
-    for folder in sorted(Path('mods_origin').iterdir()):
-        if (folder/'fabric.mod.json').is_file():
-            build(folder,Path('mods'))
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--only', choices=KITS, action='append')
+    args = parser.parse_args()
+    selected = set(args.only or KITS)
+    origin = Path('mods_origin')
+    # Stage only visual data, metadata and licenses. station_models resolves
+    # inherited geometry against the core even for a single add-on build.
+    with TemporaryDirectory() as temp:
+        roots = {}
+        for jar in sorted((origin/'compiled').glob('*.jar')):
+            with ZipFile(jar) as z:
+                if 'fabric.mod.json' not in z.namelist(): continue
+                ns = json.loads(z.read('fabric.mod.json'))['id']
+                if ns not in selected | {'mtr'}: continue
+                root = Path(temp)/jar.stem
+                for name in z.namelist():
+                    if name in ('fabric.mod.json','LICENSE') or (name.startswith('assets/') and
+                            Path(name).suffix.lower() in ('.json','.png','.mtl','.obj','.bbmodel','.fbx')):
+                        z.extract(name,root)
+                roots[ns] = root
+        for folder in sorted(origin.iterdir()):
+            if (folder/'fabric.mod.json').is_file():
+                roots.setdefault(json.loads((folder/'fabric.mod.json').read_bytes())['id'],folder)
+        for ns in sorted(selected):
+            if ns not in roots: parser.error(f'Missing transit source: {ns}')
+            build(roots[ns],Path('mods'))
+
+
+if __name__ == '__main__': main()

@@ -6,7 +6,7 @@ pyglet.options['shadow_window'] = False
 import math
 from random import randint
 
-from game.crafting import MOD_RECIPE_RESULTS, getCraftingItem
+from game.crafting import getCraftingItem, recipe_enabled
 from game.SlotMechanics import (
     MAX_STACK,
     insert_stack,
@@ -205,9 +205,7 @@ class Inventory:
         if craftResult and craftResult[0]:
             # Mod recipes share the compact global table, but a disabled mod
             # must not yield an unregistered item with no usable icon/registry.
-            if (craftResult[0] in MOD_RECIPE_RESULTS
-                    and craftResult[0] not in getattr(self.gl, "inventory_textures", {})
-                    and craftResult[0] not in getattr(self.gl, "block", {})):
+            if not recipe_enabled(self.gl,craftResult[0]):
                 craftResult = ["", 0]
         self.inventory[self.RESULT_SLOT] = craftResult if craftResult else ["", 0]
 

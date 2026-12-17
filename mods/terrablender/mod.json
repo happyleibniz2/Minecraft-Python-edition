@@ -1,0 +1,1 @@
+{"id":"terrablender","name":"TerraBlender","version":"26.3.0.0.10-py1","description":"Weighted region registry for seeded overworld biome and surface providers.","dependencies":["fabric-api"],"documentation":"mods/docs/dependency-update.md"}

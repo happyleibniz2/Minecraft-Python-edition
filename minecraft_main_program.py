@@ -1243,6 +1243,10 @@ class GameEventHandler:
 
         if IN_MENU:
             return
+        modal = getattr(scene,'active_modal',None)
+        if not PAUSE and modal is not None and modal.visible:
+            modal.handle_key(symbol,modifiers)
+            return
         if not scene.allowEvents["keyboardAndMouse"]:
             return
 

@@ -3,14 +3,14 @@
 These are native adaptations of the second `mods_origin` snapshot. The nine
 entries below can be enabled and disabled separately in **Mods**, subject to
 the animation dependency. No Fabric runtime, source directory or network
-download is needed to play.
+download is needed to play. The [YSM and JEI guide](ysm-jei.md) covers the player wardrobe and recipe browser added after this snapshot. With YSM enabled, choose **Use base skin** in its wardrobe to use the 3D Skin Layers avatar.
 
 | Mod (reference version) | How to use it | Scope in this engine |
 | --- | --- | --- |
 | AppleSkin 3.0.10 | The orange bar is food; the thin yellow bar is saturation. Hold food to preview the gain, then right-click to eat. | The original overlays vanilla hunger. This engine supplies a small saved food/saturation model with walking/sprinting exhaustion and fed health regeneration. Naturalist raw meat and fish work as food. No starvation damage. |
 | Jade 26.4.2 | Aim at a block or nearby mob. | Top-center tooltip shows its name, coordinates/tool/mining progress or mob HP. Uses the same wall-obstructed entity pick as combat; skips ray sampling while the HUD is hidden. |
-| Zoomify 2.17.2 | Hold **X**. Scroll to adjust; release to ease back. | Zooms the projection and scales mouse sensitivity. Sprint FOV remains independent, and scrolling while zooming leaves the hotbar alone. |
-| Mouse Tweaks 2.32 | In inventory/table, drag a held stack with **right** to distribute one per slot or **left** to collect matching items. Wheel up pushes one from the hovered player slot to the other storage area; wheel down pulls one back. | Hotbar ↔ backpack; metadata participates in matching. Visiting a cell twice during one drag doesn't repeat it. Craft results are excluded from drag/wheel transfers. |
+| Zoomify 2.17.2 | Hold **X**. Scroll to adjust; release to ease back. | Starts at 4×; each wheel event changes one 1.5× tier. Releasing resets the tier. Divides the sprint-adjusted FOV; the easing and mouse sensitivity are native. |
+| Mouse Tweaks 2.32 | Drag with **right** to distribute one per slot or **left** to collect whole matching stacks that fit. Wheel **down** pushes out of the hovered stack; wheel **up** pulls matching items in. | Player inventory ↔ crafting inputs (2×2 or table). An empty hovered slot or a matching held stack does nothing. Pull searches from the end; push fills matches before empty slots. Craft results are excluded. |
 | Continuity 3.0.1 | Place clear glass blocks next to each other. | The default clear-glass `method=ctm`, `connect=block`, 0–46 tile pack; all six face orientations and inner corners, including section boundaries. Not a general OptiFine parser or an emissive pass. Tiles/rule from PepperCode1's Continuity, LGPL-3.0-only; license in `mods/continuity/ASSET_LICENSE.txt`. |
 | Iris 1.12.4 | In the **Original** visual style with shaders enabled, press **I** to cycle packs and return to the original lighting. `Amber` is included. | Local **directory** packs: `shaderpacks/NAME/shaders/gbuffers_terrain.{vsh,fsh}`. GLSL compatibility vertex/color/UV inputs and `texture`/`gtexture`, `worldTime`, `frameTimeCounter`, `rainStrength`, `skyLight`, `cameraPosition`, `viewWidth`, `viewHeight` uniforms. Local quoted includes are expanded. Single terrain pass, not general Iris deferred/composite/compute compatibility. A failed pack falls back to original lighting. |
 | GeckoLib 5.6 alpha 1 | Library used by 3D Skin Layers. Declare `geckolib` as a dependency, then call `api.get_service('geckolib')(document, clip_name)`. | `clip.pose(seconds)` returns per-bone numeric XYZ rotation, scale and position. Supports linear, step and Catmull–Rom keys, pre/post values, looping, hold and one-shot playback. Does not evaluate Molang or audio keyframes. |
@@ -18,6 +18,8 @@ download is needed to play.
 | Sound Physics Remastered 1.5.4 | Walk, place, or break a block. Look for directional captions at the lower right. | Silent model of distance falloff, intervening material transmission and short enclosure probes. Produces clear/muffled/echo captions; it never creates an audio device or decodes samples. |
 
 ## Optimization review and decisions
+
+See the [bytecode-backed method audit](upstream-audit.md) for source references and remaining differences.
 
 * **EntityCulling 1.12.3 — retain the current visibility path.** The source
   contains `CullTask`, `OcclusionCullingInstance`, section providers, ray caches

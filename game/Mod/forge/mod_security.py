@@ -228,6 +228,7 @@ class ModAPI:
         "register_block": "registry",
         "register_spawn_egg": "registry",
         "register_face_tiles": "registry",
+        "register_world_component": "registry",
         "provide_service": "registry",
         "get_service": "registry",
         "on_unload": "events",

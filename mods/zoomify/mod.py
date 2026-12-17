@@ -5,7 +5,7 @@ import math
 
 class Zoom:
     def __init__(self):
-        self.level = 4.0
+        self.tier = 0
         self.factor = 1.0
 
     @staticmethod
@@ -18,17 +18,22 @@ class Zoom:
     def scroll(self, scene, steps):
         if not self.held(scene):
             return False
-        self.level = max(1.5, min(32., self.level * 1.35 ** max(-8, min(8, steps))))
+        self.tier = max(-4, min(10, self.tier + (steps > 0) - (steps < 0)))
         return True
 
     def update(self, scene, dt):
-        target = self.level if self.held(scene) else 1.
+        if self.held(scene):
+            target = max(1., min(500., 4 * 1.5 ** self.tier))
+        else:
+            self.tier = 0
+            target = 1.
         self.factor += (target - self.factor) * -math.expm1(-16 * max(0., dt))
         if abs(self.factor - target) < .001:
             self.factor = target
         return self.factor
 
     def reset(self, scene):
+        self.tier = 0
         self.factor = 1.
 
 

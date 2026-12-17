@@ -31,7 +31,9 @@ def placements(network, catalog, eye):
     for car in network.cars.values():
         pos,yaw,pitch = car.pose()
         if car.stock in catalog.vehicles and math.dist(eye,pos) < RADIUS+12:
-            yield ('vehicle',car.stock,int(car.dwell > 0)),pos,yaw,pitch,1.
+            # Keep the physical cab facing the same way after a reversal.
+            backwards = car.direction < 0
+            yield ('vehicle',car.stock,int(car.doors_open) + 2*backwards),pos,yaw+(180 if backwards else 0),-pitch if backwards else pitch,1.
     for p,(ident,yaw) in network.signs.items():
         if ident in catalog.signs and math.dist(eye,p) < RADIUS:
             yield ('sign',ident,1),(p[0],p[1]+.5,p[2]),yaw,0.,1.
@@ -57,7 +59,7 @@ class TransitView:
 
     def parts(self,catalog,key):
         kind,ident,count = key
-        if kind == 'vehicle': return vehicle_mesh(catalog,catalog.vehicles[ident],doors_open=bool(count))
+        if kind == 'vehicle': return vehicle_mesh(catalog,catalog.vehicles[ident],doors_open=bool(count & 1),reversed_car=bool(count & 2))
         if kind == 'object': return scenery_mesh(catalog,catalog.objects[ident])
         if kind == 'rail':
             entry = catalog.rails[ident]

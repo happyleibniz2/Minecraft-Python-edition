@@ -62,6 +62,111 @@ class Replay:
         inv.inventory[inv.activeInventory] = [item, count] if item else ['', 0]
         return inv.inventory[inv.activeInventory]
 
+    def models_recipes(self):
+        """Draw real YSM models via the exclusive player pass; craft via the live JEI overlay."""
+        from OpenGL import GL, GLU
+        from mods.jei.mod import Panel
+        from tests.headless import assert_no_gl_error, capture_back
+
+        s,p,bus = self.s,self.p,self.m.loader
+        y = bus.api.services['yes_steve_model'](); j = bus.api.services['jei']()
+        w,h = s.host.size
+        old_pos,old_rot,old_camera,old_spectator = p.position,p.rotation,p.cameraType,p.is_spectator
+        p.position=[0,p.FEET_OFFSET,0]; p.rotation=[0,0]; p.cameraType=2; p.is_spectator=False
+        GL.glViewport(0,0,w,h); GL.glUseProgram(0)
+        GL.glMatrixMode(GL.GL_PROJECTION); GL.glLoadIdentity()
+        GL.glOrtho(-1.55*w/h,1.55*w/h,-1.30,1.80,.1,15.)
+        GL.glMatrixMode(GL.GL_MODELVIEW); GL.glLoadIdentity(); GLU.gluLookAt(1.0,1.0,-5,0,.98,0,0,1,0)
+        GL.glDisable(GL.GL_FOG); GL.glEnable(GL.GL_DEPTH_TEST); GL.glDepthMask(True)
+        GL.glReadBuffer(GL.GL_BACK); GL.glPixelStorei(GL.GL_PACK_ALIGNMENT,1)
+        drawn={}; bg=(17,7,29); GL.glClearColor(*(c/255 for c in bg),1.)
+        def pixels():
+            self.advance(.05); GL.glClear(GL.GL_COLOR_BUFFER_BIT|GL.GL_DEPTH_BUFFER_BIT)
+            require(bus.post('render_player',scene=s,dt=.05)==[True], 'YSM did not own the model pass')
+            assert_no_gl_error('YSM '+str(y.model))
+            frame=np.frombuffer(GL.glReadPixels(0,0,w,h,GL.GL_RGB,GL.GL_UNSIGNED_BYTE),np.uint8).reshape(h,w,3)
+            require(not (np.any(frame[[0,-1],:]!=bg) or np.any(frame[:,[0,-1]]!=bg)),
+                    'Verification camera clips '+str(y.model))
+            return frame
+        try:
+            for ident,pack in y.packs.items():
+                if ident.startswith('local/'): continue  # acceptance fixture uses the shipped packs
+                previous=None
+                for tex in pack.textures:
+                    y.apply(ident,tex); y.state='walk'; y.elapsed=.05
+                    first=pixels(); n=int(np.sum(np.any(first!=bg,axis=2)))
+                    require(n>160,f'{ident}/{tex} not visible')
+                    if previous is not None: require(np.any(previous!=first),f'{ident}: texture did not change')
+                    previous=first; y.elapsed=.36
+                    require(np.sum(np.any(first!=pixels(),axis=2))>20,f'{ident}: animation produced no visible change')
+                    drawn[ident+'/'+tex]=n
+            self.report['ysm_walk_draws']=drawn
+            self.report['ysm_image']=str(capture_back(s.host,'ysm_walking.png'))
+        finally:
+            y.apply('default'); p.position,p.rotation,p.cameraType,p.is_spectator=old_pos,old_rot,old_camera,old_spectator
+
+        inv=p.inventory; win=inv.window; win.show(); s.set2d()
+        try:
+            for key in '/crafting_table': win.handle_key(ord(key),0)
+            win.handle_key(65293,0); panel=Panel.layout(win)
+            s.host.mouse_pos=(panel.x+12,panel.y+61)
+            win.handle_key(ord('r'),0); require(j.focus==('crafting_table','recipes'),'JEI ingredient focus')
+            inv.inventory[10]=['planks_oak',4]; win.handle_key(65293,0)
+            require(inv.inventory[inv.RESULT_SLOT]==['crafting_table',1],'JEI did not fill actual grid')
+            s.gui.renderer.begin_frame(); GL.glClear(GL.GL_COLOR_BUFFER_BIT|GL.GL_DEPTH_BUFFER_BIT)
+            win.drawWindow(); s.gui.renderer.render(); assert_no_gl_error('JEI overlay')
+            self.report['jei_image']=str(capture_back(s.host,'jei_crafting.png'))
+            inv.windowClickEvent((True,False,False),inv.RESULT_SLOT)
+            require(inv.draggingItem==['crafting_table',1],'taking the JEI-filled recipe failed')
+            self.report['jei_crafted']=inv.draggingItem.copy()
+        finally: win.destroyWindow()
+
+    def dependency_mods(self):
+        from OpenGL import GL,GLU
+        from game.graphics import FixedFunctionVertexList
+        from tests.headless import assert_no_gl_error,capture_back
+        import settings
+
+        s,p=self.s,self.p; horizon=s.distant_terrain; lights=s.moving_lights
+        w,h=s.host.size; old=p.position,p.is_spectator,p.in_water,p.cameraType
+        previous_lighting=settings.DYNAMIC_LIGHTING
+        quad=FixedFunctionVertexList(4,('v3f',(-1,-1,0,1,-1,0,1,1,0,-1,1,0)),
+                                     ('t4f',(0,0,0,0,1,0,0,0,1,1,0,0,0,1,0,0)),('c4f',(1,1,1,1)*4))
+        try:
+            settings.DYNAMIC_LIGHTING=True
+            p.is_spectator=p.in_water=False;p.cameraType=1;p.position=[0,0,0]
+            # The preceding GUI uses a VAO; this isolated compatibility-pass
+            # fixture supplies its own vertex layout, depth and alpha state.
+            GL.glBindVertexArray(0);GL.glDisable(GL.GL_ALPHA_TEST);GL.glEnable(GL.GL_DEPTH_TEST);GL.glDepthFunc(GL.GL_LESS)
+            GL.glViewport(0,0,w,h); GL.glReadBuffer(GL.GL_BACK); GL.glClearColor(0,0,0,1)
+            GL.glMatrixMode(GL.GL_PROJECTION); GL.glLoadIdentity(); GL.glOrtho(-1,1,-1,1,-1,1)
+            GL.glMatrixMode(GL.GL_MODELVIEW); GL.glLoadIdentity(); GL.glDisable(GL.GL_CULL_FACE); GL.glDisable(GL.GL_BLEND)
+            GL.glDepthMask(True); s.light.set_environment((0,0,0),100,200);s.light.set_sky_brightness(.08)
+            def sample(item):
+                self.hold(item); lights.tick(s,.05);GL.glClear(GL.GL_COLOR_BUFFER_BIT|GL.GL_DEPTH_BUFFER_BIT)
+                tex=s.inventory_textures['stone'].get_texture(); GL.glActiveTexture(GL.GL_TEXTURE0);GL.glBindTexture(tex.target,tex.id)
+                require(s.light.begin_render(),'light shader unavailable');quad.draw(GL.GL_QUADS);s.light.end_render()
+                return float(np.frombuffer(GL.glReadPixels(w//2-8,h//2-8,16,16,GL.GL_RGB,GL.GL_UNSIGNED_BYTE),np.uint8).mean())
+            dark=sample('stone');bright=sample('torch')
+            require(bright>dark+12,f'moving torch had no visible effect ({dark}, {bright}); sources={lights.sources}, dead={p.playerDead}, '
+                    f'scissor={GL.glIsEnabled(GL.GL_SCISSOR_TEST)}, alpha={GL.glIsEnabled(GL.GL_ALPHA_TEST)}, '
+                    f'color mask={GL.glGetBooleanv(GL.GL_COLOR_WRITEMASK)}, vao={GL.glGetIntegerv(GL.GL_VERTEX_ARRAY_BINDING)}')
+            p.in_water=True;wet=sample('torch');require(abs(wet-dark)<1.,'submerged torch still lit the test surface')
+
+            p.position=[-512,105,-384];p.in_water=False;s.light.set_sky_brightness(1.)
+            horizon.update(s,0)
+            while horizon.pending: horizon.update(s,0)
+            GL.glMatrixMode(GL.GL_PROJECTION);GL.glLoadIdentity();GLU.gluPerspective(65,w/h,120,1000)
+            GL.glMatrixMode(GL.GL_MODELVIEW);GL.glLoadIdentity();GLU.gluLookAt(*p.position,-512,64,-620,0,1,0)
+            GL.glClearColor(.02,.04,.06,1.);GL.glClear(GL.GL_COLOR_BUFFER_BIT|GL.GL_DEPTH_BUFFER_BIT)
+            def frame(): return np.frombuffer(GL.glReadPixels(0,0,w,h,GL.GL_RGB,GL.GL_UNSIGNED_BYTE),np.uint8).copy().reshape(h,w,3)
+            before=frame();horizon.render(s,0); changed=int(np.sum(np.any(before!=frame(),axis=2)))
+            require(changed>200,'no LOD terrain beyond 120 blocks');assert_no_gl_error('dependency mods')
+            self.report['dependency_mods']=dict(torch_mean=bright,unlit_mean=dark,submerged_mean=wet,
+                lod_pixels_beyond_120=changed,tiles=len(horizon.cache),image=str(capture_back(s.host,'distant_terrain.png')))
+        finally:
+            quad.delete();p.position,p.is_spectator,p.in_water,p.cameraType=old; settings.DYNAMIC_LIGHTING=previous_lighting
+
     def aim(self, pos, *, fluid=False):
         # A downward ray from outside the destination AABB: the normal player
         # picking code, not a preprogrammed hitTest return value, picks the face.
@@ -197,7 +302,7 @@ class Replay:
 
         s, p, t = self.s, self.p, self.t
         a, via, b = (-12, 150, 0), (0, 150, 0), (0, 150, -16)
-        counter, gate, stop, display = ((x, 150, 2) for x in (-12, -9, -6, -3))
+        counter, gate, stop, display = ((x, 150, 2) for x in (-12, -9, -6, -10))
         for pos, name in ((a, 'mtr_platform'), (via, 'jsblock_buffer_stop'), (b, 'tjmetro_platform_tj_1'),
                           (counter, 'russianmetro_moscow_new_ticket_machine'), (gate, 'tjmetro_ticket_barrier_tianjin'),
                           (stop, 'jsblock_operator_button'), (display, 'jsblock_departure_timer')):
@@ -222,23 +327,24 @@ class Replay:
         self.click(counter); self.click(gate)
         require(gate not in s.cubes.collidable and t.network.tickets == 0, 'ticket / gate failed')
         self.click(display)
-        require('Boarding' in s.gui.tooltip_text, 'departure board did not find train')
+        require(s.gui.tooltip_text == '0:10', 'departure timer did not report remaining dwell')
         self.click(stop)
-        held = car.pose()
-        s.mod_loader.post('client_tick', scene=s, dt=.25)
-        require(car.paused and car.pose() == held, 'emergency hold failed')
-        self.click(stop); self.click(a)
-        require(t.rider == 1 and not car.paused, 'boarding/resume failed')
+        require(not s.cubes.state_at(stop)['pressed_ticks'], 'empty hand powered operator button')
+        self.click(stop,'mtr_creative_driver_key')
+        require(s.cubes.state_at(stop)['pressed_ticks'] == 40, 'missing operator pulse')
+        for _ in range(2): s.mod_loader.post('client_tick',scene=s,dt=.5)
+        self.click(a)
+        require(t.rider == 1, 'open-door boarding failed')
 
         seen_far_end = False
-        for frame in range(1200):
+        for frame in range(1700):
             self.advance(1/60)
             s.host.pump()
             s.updateScene(1/60)
             p.inventory.draw(); s.gui.update(); s.host.flip()
-            if frame == 340:
+            if frame == 580:
                 require(car.travelled > 0 and math.dist(p.position, car.pose()[0]) < 2.1, 'passenger not moving with train')
-            if car.index == 2 and car.dwell and not seen_far_end:
+            if car.index == 2 and car.doors_open and not seen_far_end:
                 require(car.direction == -1, 'terminal reversal failed')
                 seen_far_end = True
                 key(ord('b'))
@@ -420,7 +526,7 @@ def audit_catalog(transit, host, report):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--allow-visible', action='store_true', help='show a window only if the hidden context fails')
-    stages = ('terrain','blocks','inventory','item_use','route','catalog')
+    stages = ('terrain','blocks','inventory','item_use','route','catalog','models_recipes','dependency_mods')
     parser.add_argument('--stages', nargs='+', choices=stages, default=stages)
     args = parser.parse_args()
     os.environ['PYGLET_HEADLESS'] = 'false'  # native desktop rendering, window initially invisible

@@ -286,8 +286,10 @@ class Scene:
         # Compose optical zoom with the existing sprint FOV; never feed the
         # zoomed projection back into player physics.
         factor = getattr(self, 'view_zoom', 1.0)
-        fov = self.fov if factor == 1 else math.degrees(2 * math.atan(math.tan(math.radians(self.fov / 2)) / factor))
-        gluPerspective(fov, (self.WIDTH / self.HEIGHT), self.NEAR_PLANE, RENDER_DISTANCE)
+        fov = self.fov / factor  # Zoomify CameraMixin divides the calculated FOV in degrees.
+        horizon=getattr(self,'distant_terrain',None)
+        far=max(RENDER_DISTANCE,horizon.radius*2) if horizon and horizon.enabled else RENDER_DISTANCE
+        gluPerspective(fov, (self.WIDTH / self.HEIGHT), self.NEAR_PLANE, far)
         glMatrixMode(GL_MODELVIEW)
         glLoadIdentity()
 
@@ -355,7 +357,7 @@ class Scene:
         if self.mod_loader is not None and self.mod_loader.events.listeners.get('camera_zoom'):
             for value in self.mod_loader.post('camera_zoom', scene=self, dt=dt):
                 if isinstance(value, (int, float)) and math.isfinite(value):
-                    self.view_zoom = max(1.0, min(32.0, value))
+                    self.view_zoom = max(1.0, min(500.0, value))
 
         self.dayNight.update(dt)
         self.clouds.set_weather(self.dayNight.weather_strength)
@@ -382,8 +384,10 @@ class Scene:
             fog = self.dayNight.fog_color
             glFogfv(GL_FOG_COLOR, (GLfloat * 4)(fog[0], fog[1], fog[2], 1))
             glFogf(GL_FOG_START, 10)
-            glFogf(GL_FOG_END, 64)
-            self.light.set_environment(fog, 10, 64)
+            horizon=getattr(self,'distant_terrain',None)
+            fog_end=horizon.radius if horizon and horizon.enabled else 64
+            glFogf(GL_FOG_END, fog_end)
+            self.light.set_environment(fog, 10, fog_end)
 
         self.set3d()
         glClearColor(self.skyColor[0] / 255, self.skyColor[1] / 255, self.skyColor[2] / 255, 1)
@@ -469,6 +473,7 @@ class Scene:
         # after terrain lets early-Z reject covered pixels before their costly
         # fragment shaders run. Water is still drawn afterwards, so reflections
         # and transparency retain the same background.
+        if self.mod_loader is not None: self.mod_loader.post('distant_terrain',scene=self,dt=dt)
         self.drawSky()
         self.clouds.render(self.player, self.dayNight)
 
@@ -483,6 +488,8 @@ class Scene:
                 logging.exception("GL batch draw failed while rendering scene")
             if self.mod_loader is not None:
                 self.mod_loader.post("render_world", scene=self, dt=dt)
+                if self.player.cameraType != 1:
+                    self.mod_loader.post("render_player", scene=self, dt=dt)
         finally:
             self.light.end_render()
         # Reset, not dispose: reusing the same batch keeps Pyglet's shared

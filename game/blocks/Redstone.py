@@ -13,17 +13,18 @@ NEIGHBORS = (
     (0, -1, 0), (0, 0, 1), (0, 0, -1),
 )
 WIRE = "wire"
-SOURCES = frozenset(("torch", "lever", "button"))
+BUTTONS = frozenset(("button", "jsblock_operator_button"))
+SOURCES = BUTTONS | {"torch", "lever"}
 GATES = frozenset(("logic_and", "logic_or", "logic_xor", "logic_not"))
 CONSUMERS = frozenset(("door", "piston", "lamp"))
 NON_SOLID = frozenset((
     "water", "lava", "torch", "tall_grass", WIRE, "lever", "button",
-))
+)) | BUTTONS
 TRACKED = SOURCES | GATES | CONSUMERS | frozenset((WIRE, "piston_head"))
 IMMOVABLE = frozenset((
     "bedrock", "obsidian", "chest", "spawner", "door", "piston_head",
     "torch", "wire", "lever", "button", "tall_grass", "water", "lava",
-))
+)) | BUTTONS
 FACING = {
     "north": (0, 0, -1),
     "south": (0, 0, 1),
@@ -40,7 +41,7 @@ def default_block_state(name):
     """Return fresh primitive state for a newly placed interactive block."""
     if name == "lever":
         return {"enabled": False}
-    if name == "button":
+    if name in BUTTONS:
         return {"pressed_ticks": 0}
     if name == WIRE:
         return {"power": 0}
@@ -107,7 +108,7 @@ class RedstoneSimulator:
         state = self.world.state_at(position)
         if name == "lever" and state.get("enabled"):
             return 15
-        if name == "button" and int(state.get("pressed_ticks", 0)) > 0:
+        if name in BUTTONS and int(state.get("pressed_ticks", 0)) > 0:
             return 15
         return 0
 
@@ -269,7 +270,7 @@ class RedstoneSimulator:
         self.tick_count += 1
         positions = set(self.world.redstone_positions())
         for position in sorted(positions):
-            if self.world.name_at(position) != "button":
+            if self.world.name_at(position) not in BUTTONS:
                 continue
             remaining = int(self.world.state_at(position).get("pressed_ticks", 0))
             if remaining > 0:

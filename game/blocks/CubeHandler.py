@@ -886,7 +886,9 @@ class CubeHandler:
         for offset_x in range(-radius, radius + 1):
             for offset_z in range(-radius, radius + 1):
                 biome = self._get_biome(x + offset_x, z + offset_z)
-                colors.append(biome.getWaterFogColor() if fog else biome.getWaterColor())
+                pack=getattr(self.gl,'__dict__',{}).get('biome_surface_pack')
+                tint=pack.color(biome.biome,'water_fog' if fog else 'water',self.biome_colors) if pack else None
+                colors.append(tint or (biome.getWaterFogColor() if fog else biome.getWaterColor()))
         color = tuple(sum(sample[i] for sample in colors) // len(colors) for i in range(3))
         if cache is not None:
             cache[key] = color
@@ -924,6 +926,10 @@ class CubeHandler:
         color = self.block_tint_cache.get(key)
         if color is None:
             multiplier = self.biome_colors.block_multiplier(cube.name, biome)
+            pack=getattr(self.gl,'__dict__',{}).get('biome_surface_pack')
+            if pack and cube.name=='grass':
+                rgb=pack.color(biome,'grass',self.biome_colors)
+                if rgb: multiplier=tuple(c/255 for c in rgb)
             if multiplier is None:
                 return None
             color = self.block_tint_cache[key] = ('c3f', tuple(c * shade for c in multiplier) * 4)
@@ -944,6 +950,10 @@ class CubeHandler:
         color = self.block_tint_cache.get(key)
         if color is None:
             multiplier = self.biome_colors.grass_overlay_multiplier(biome)
+            pack=getattr(self.gl,'__dict__',{}).get('biome_surface_pack')
+            if pack:
+                rgb=pack.color(biome,'grass',self.biome_colors)
+                if rgb: multiplier=tuple(c/255 for c in rgb)
             color = self.block_tint_cache[key] = ('c3f', tuple(c * shade for c in multiplier) * 4)
         return overlay, color
 

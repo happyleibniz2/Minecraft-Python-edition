@@ -1,0 +1,1 @@
+{"id":"inventoryprofilesnext","name":"Inventory Profiles Next","version":"2.3.9-py1","description":"Sort storage, lock slots, refill the hotbar and save or recall three layouts.","dependencies":["libipn","fabric-language-kotlin"],"documentation":"mods/docs/dependency-update.md"}

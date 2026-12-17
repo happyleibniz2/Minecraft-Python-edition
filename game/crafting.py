@@ -25,6 +25,11 @@ MOD_RECIPE_RESULTS = frozenset((
 ))
 
 
+def recipe_enabled(scene, result):
+    return (result not in MOD_RECIPE_RESULTS or result in getattr(scene,'inventory_textures',{})
+            or result in getattr(scene,'block',{}))
+
+
 def _ingredient_key(objects, numbers):
     ingredients = []
     for index, name in enumerate(objects):

@@ -99,6 +99,8 @@ uniform vec2 cloudOffset;
 uniform float cloudCoverage;
 uniform float weatherStrength;
 uniform float dynamicLighting;
+uniform int movingLightCount;
+uniform vec4 movingLights[8];
 uniform int waterPass;
 uniform int waterStyle;
 uniform int waterQuality;
@@ -228,7 +230,12 @@ void main() {
 
     float flicker = 0.975 + 0.025 * sin(gameTime * 8.0
                      + worldPosition.x * 1.7 + worldPosition.z * 2.3);
-    float activeTorchLight = torchLight * dynamicLighting;
+    float localLight = torchLight;
+    for (int i=0; i<8; ++i) {
+        if (i>=movingLightCount) break;
+        localLight=max(localLight,movingLights[i].w/15.0-distance(worldPosition,movingLights[i].xyz)/7.75);
+    }
+    float activeTorchLight = localLight * dynamicLighting;
     vec3 torchColor = vec3(1.18, 0.73, 0.38) * activeTorchLight * flicker;
     vec3 illumination = max(skylight, torchColor);
 
@@ -445,6 +452,8 @@ class Light:
             self.cloud_coverage_uniform = glGetUniformLocation(self.shader, "cloudCoverage")
             self.weather_uniform = glGetUniformLocation(self.shader, "weatherStrength")
             self.dynamic_lighting_uniform = glGetUniformLocation(self.shader, "dynamicLighting")
+            self.moving_count = glGetUniformLocation(self.shader,'movingLightCount')
+            self.moving_array = glGetUniformLocation(self.shader,'movingLights[0]')
             self.leaves_sway_uniform = glGetUniformLocation(self.shader, "leavesSway")
             self.sway_attribute_location = glGetAttribLocation(self.shader, "swayWeight")
             self.water_uniforms = {
@@ -751,6 +760,9 @@ class Light:
         glUniform1f(self.cloud_coverage_uniform, self.cloud_coverage)
         glUniform1f(self.weather_uniform, self.weather_strength)
         glUniform1f(self.dynamic_lighting_uniform, 1.0 if settings.DYNAMIC_LIGHTING else 0.0)
+        sources=getattr(getattr(self.gl,'moving_lights',None),'sources',()) if settings.DYNAMIC_LIGHTING else ()
+        glUniform1i(self.moving_count,len(sources))
+        if sources: glUniform4fv(self.moving_array,len(sources),np.asarray(sources,dtype='f'))
         glUniform1f(self.leaves_sway_uniform, 1.0 if settings.LEAVES_SWAY else 0.0)
         self.set_water_pass(
             0, 0, 0.0, 0.0,

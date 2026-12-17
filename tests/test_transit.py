@@ -37,7 +37,7 @@ class TransitTests(unittest.TestCase):
 
     def start(self, resources=None, disabled=(), extra=()):
         scene = SimpleNamespace(allowEvents={'movePlayer':True}, fov=100, WIDTH=854,HEIGHT=480,
-              texture={}, inventory_textures={}, block={'stone':(None,)*6},
+              texture={}, inventory_textures={}, block={'stone':(None,)*6,'wire':(None,)*6},
               gui=Mock(), blockSound=Mock(), destroy=SimpleNamespace(destroyStage=-1),
               startPlayerPos=[0,-9000,0])
         with patch('game.blocks.CubeHandler.BiomeColorProvider'):
@@ -60,7 +60,7 @@ class TransitTests(unittest.TestCase):
     def tearDown(self):
         assert_headless(self,image_modules=True)
 
-    def test_build_ride_ticket_stop_save_and_resume(self):
+    def test_build_ride_keyed_pulse_save_and_resume(self):
         s,m,t = self.start(); p=s.player; bus=m.loader
         a,mid,b = (0,63,0),(12,63,0),(12,63,16)
         # Obtain materials through the same K palette that is available in-game.
@@ -84,10 +84,30 @@ class TransitTests(unittest.TestCase):
         car=t.network.cars[1]
         self.assertEqual(car.path,(a,mid,b))
         click((3,63,1));click((4,63,1));self.assertNotIn((4,63,1),s.cubes.collidable)
-        click((1,63,1));self.assertIn('Boarding',s.gui.showText.call_args.args[0])
-        click((0,63,2));self.assertTrue(car.paused)
-        click((0,63,2));click(a);self.assertEqual(t.rider,1)
-        for frame in range(390):
+        timer,button,wire=(1,63,1),(0,63,2),(0,63,3)
+        self.assertEqual(t.departure_timer((0,63,5)),'0:10')
+        self.assertEqual(t.departure_timer((0,63,6)),'')
+        self.assertEqual(t.departure_timer(b),'')  # future arrival
+        click(timer);self.assertEqual(s.gui.showText.call_args.args[0],'0:10')
+        self.assertTrue(s.cubes.add((0,62,3),'stone'))
+        self.assertTrue(s.cubes.add(wire,'wire'))
+        click(button);self.assertEqual(s.cubes.state_at(button)['pressed_ticks'],0)
+        click(button,'mtr_basic_driver_key')  # unissued/expired
+        self.assertEqual(s.cubes.state_at(button)['pressed_ticks'],0)
+        s.cubes.set_redstone_state(button,required_key3=False)
+        click(button,'mtr_creative_driver_key');self.assertEqual(s.cubes.state_at(button)['pressed_ticks'],0)
+        s.cubes.set_redstone_state(button,required_key3=True)
+        click(button,'mtr_creative_driver_key');self.assertEqual(s.cubes.state_at(button)['pressed_ticks'],40)
+        s.cubes.redstone.run(39);self.assertEqual(s.cubes.state_at(wire)['power'],15)
+        s.cubes.redstone.run(1);self.assertEqual(s.cubes.state_at(wire)['power'],0)
+        with patch('mods.mtr.transit.time.time_ns',return_value=50_000_000_000):
+            for expiry,expected in ((49_999,0),(50_001,40)):
+                t.item_used(s,p,['mtr_guard_key',1,{'expiry_time':expiry}],0,button,None,None)
+                self.assertEqual(s.cubes.state_at(button)['pressed_ticks'],expected)
+        click(a);self.assertIsNone(t.rider)  # doors are still closed on arrival
+        for _ in range(2): t.client_tick(s,.5)
+        click(a);self.assertEqual(t.rider,1)
+        for frame in range(640):
             self.clock+=1/60; m.update(1/60)
             p.update(1/60)
             bus.post('client_tick',scene=s,dt=1/60)
@@ -149,9 +169,9 @@ class TransitTests(unittest.TestCase):
         a,b=(0,0,0),(20,0,0); t.network.node(a,'A');t.network.node(b,'B');t.network.connect(a,b,'default_3d')
         n=t.network.dispatch(a,b,'london_underground_1995_roundel')
         car=t.network.cars[n];m.set_enabled('londonunderground',False)
-        t.client_tick(s,.1);self.assertEqual(car.dwell,5.)
+        t.client_tick(s,.1);self.assertEqual(car.dwell,10.)
         self.assertIn('london_underground_1992_refit_cab_forward',t.catalog.vehicles)
-        self.assertTrue(m.set_enabled('londonunderground',True).ok);t.client_tick(s,.1);self.assertLess(car.dwell,5.)
+        self.assertTrue(m.set_enabled('londonunderground',True).ok);t.client_tick(s,.1);self.assertLess(car.dwell,10.)
         m.set_enabled('mtr',False);self.assertFalse(m.loader.loaded_mods)
         self.assertNotIn('mtr_platform',s.block)
 
@@ -183,3 +203,25 @@ class TransitTests(unittest.TestCase):
         with self.assertRaises(ValueError): g.dispatch(a,d,'test')
         for x,y in ((a,c),(c,d),(a,b),(b,d)):g.connect(x,y,'test')
         self.assertEqual(g.route(a,d),(a,b,d))
+
+    def test_asymmetric_car_sections_bounds_and_direction(self):
+        # A one-face mesh keeps position errors visible; a centered/symmetric
+        # full-size model can still look plausible with the wrong axis signs.
+        model, props, defs = Mock(), Mock(), Mock()
+        model.name = 'car.bbmodel'
+        model.json.return_value = dict(elements=[dict(uuid='panel', **{'from':[0,0,0],'to':[2,2,1]},
+                                  faces={'north':{'uv':[0,0,2,2]}})],
+                                  outliner=[{'name':'panel','children':['panel']}])
+        defs.json.return_value = {'positionDefinitions':[dict(name='pair',positions=[dict(x=2,y=2,z=5)],
+                                        positionsFlipped=[dict(x=6,y=6,z=7)]),dict(name='extra',positions=[{}])]}
+        parts = [dict(names=['panel'], positionDefinitions=['pair']),
+                 dict(names=['panel'], positionDefinitions=['extra'],type='FLOOR'),
+                 dict(names=['panel'], positionDefinitions=['extra'],condition='ON_ROUTE_BACKWARDS'),
+                 dict(names=['panel'], positionDefinitions=['extra'],condition='DOORS_OPENED')]
+        props.json.return_value = {'parts':parts,'modelYOffset':1}
+        catalog = Mock(); catalog.resolve.side_effect=lambda _,key:{'car':model,'props':props,'defs':defs}[key]
+        entry = SimpleNamespace(data={'models':[dict(modelResource='car',modelPropertiesResource='props',positionDefinitionsResource='defs')]})
+        normal = vehicle_mesh(catalog,entry)[0][0].vertices
+        self.assertEqual(len(normal),8)  # two faces, no FLOOR or conditionally hidden panels
+        np.testing.assert_allclose((normal[4:].mean(0)-normal[:4].mean(0))*16, [6,-4,2])
+        self.assertEqual(len(vehicle_mesh(catalog,entry,True,True)[0][0].vertices),16)

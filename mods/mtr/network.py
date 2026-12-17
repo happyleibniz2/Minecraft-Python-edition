@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from heapq import heappop, heappush
 import math
 
-DWELL = 5.
+DWELL = 10.  # PlatformSchema.dwellTime = 10000 ms
 MAX_LINK = 256
 
 
@@ -20,8 +20,13 @@ class Shuttle:
     direction: int = 1
     travelled: float = 0.
     dwell: float = DWELL
-    paused: bool = False
     speed: float = 8.
+
+    @property
+    def doors_open(self):
+        # Two poses representing MTR Vehicle.simulateStopped's door commands.
+        elapsed = DWELL - self.dwell
+        return 1. <= elapsed < max(DWELL / 2, DWELL - 4.2)
 
     def endpoints(self):
         return self.path[self.index], self.path[self.index+self.direction]
@@ -42,7 +47,6 @@ class Shuttle:
         self.dwell = DWELL if nodes[self.path[self.index]] else 0.
 
     def advance(self, nodes, seconds):
-        if self.paused: return
         while seconds > 0:
             if self.dwell:
                 spent = min(seconds,self.dwell)
@@ -57,7 +61,7 @@ class Shuttle:
             self.arrive(nodes)
 
     def eta(self, nodes, stop):
-        if self.paused or stop not in self.path: return None
+        if stop not in self.path: return None
         if self.dwell and self.path[self.index] == stop: return 0.
         i, step = self.index, self.direction
         seconds = self.dwell - self.travelled/self.speed
@@ -157,7 +161,9 @@ class Network:
         for p,name in data.get('nodes',()): net.node(tuple(p),name)
         for a,b,style in data.get('links',()): net.connect(tuple(a),tuple(b),style)
         for n,record in data.get('cars',()):
-            car = Shuttle(**dict(record,path=tuple(map(tuple,record['path']))))
+            fields = dict(record,path=tuple(map(tuple,record['path'])))
+            fields.pop('paused', None)  # v1 saves could contain the obsolete Joban hold
+            car = Shuttle(**fields)
             if (len(car.path)>=2 and car.direction in (-1,1) and 0<=car.index<len(car.path)
                     and 0<=car.index+car.direction<len(car.path) and car.speed>0
                     and all(edge(a,b) in net.links for a,b in zip(car.path,car.path[1:]))):

@@ -68,6 +68,7 @@ class worldGenerator:
         self._stream_origin = None
         self._stream_future = None
         self._stream_cursor = None
+        self._prefetch = {}
         self._block_seconds = 6e-6  # adapts to actual insertion + mod callbacks
         self._last_queue_center = None
 
@@ -129,10 +130,12 @@ class worldGenerator:
             self.generating_chunks.add(origin)
             self._stream_origin = origin
             self._parallel_complete = True
-            self._ensure_executor(workers=1)
+            policy = getattr(self.gl,'__dict__',{}).get('chunk_scheduler')
+            self._ensure_executor(workers=policy.workers if policy else 1)
             if self._executor is not None:
                 try:
-                    self._stream_future = self._executor.submit(gen_worker.worker_generate, origin)
+                    self._stream_future = self._prefetch.pop(origin,None) or self._executor.submit(gen_worker.worker_generate, origin)
+                    if policy: policy.prefetch(self)
                 except (OSError, RuntimeError) as error:
                     self._stream_worker_failed(error)
 
@@ -155,7 +158,8 @@ class worldGenerator:
             volume = volume.reshape(self.MAX_Y - self.MIN_Y + 1, CHUNK_SIZE[0], CHUNK_SIZE[2])
             # Publish the surface first, so collision and top faces are available
             # while the underground slices and their lighting catch up.
-            self._stream_cursor = gen_worker.SurfaceCursor(origin, volume, self.MIN_Y)
+            volume,palette=self._surface_volume(origin,volume)
+            self._stream_cursor = gen_worker.SurfaceCursor(origin, volume, self.MIN_Y,palette)
             columns_generated = CHUNK_SIZE[0] * CHUNK_SIZE[2]
 
         return columns_generated, self._publish_blocks(block_budget, deadline)
@@ -272,6 +276,8 @@ class worldGenerator:
             elif future.done():
                 self._collect_future(future)
         self._futures.clear()
+        for future in self._prefetch.values(): future.cancel()
+        self._prefetch.clear()
         if self._stream_future is not None:
             self._stream_future.cancel()
             self._stream_future = None
@@ -379,10 +385,11 @@ class worldGenerator:
             block_array = block_array.reshape(
                 (WORLD_MAX_Y - WORLD_MIN_Y + 1, CHUNK_SIZE[0], CHUNK_SIZE[2])
             )
+        block_array,palette=self._surface_volume(origin,block_array)
         cubes = getattr(self.gl, "cubes", None)
         if cubes is not None and hasattr(cubes, "add_generated_chunk"):
             return cubes.add_generated_chunk(
-                origin, block_array, gen_worker.BLOCK_NAMES, self.MIN_Y,
+                origin, block_array, palette, self.MIN_Y,
                 defer_lighting=defer_lighting,
             )
 
@@ -394,7 +401,7 @@ class worldGenerator:
         for y, x, z, block_id in zip(
                 ys.tolist(), xs.tolist(), zs.tolist(),
                 block_array[ys, xs, zs].tolist()):
-            name = gen_worker.BLOCK_NAMES[block_id]
+            name = palette[block_id]
             if name == "air":
                 continue
             self.blocks[(x0 + x, self.MIN_Y + y, z0 + z)] = name
@@ -413,8 +420,14 @@ class worldGenerator:
         candidates = ((cx+dx, cz+dz) for dx, dz in
                       _nearby_offsets(self.GENERATION_RADIUS, size_x, size_z))
         self.queue = deque(p for p in candidates if p not in self.generated_chunks
-                           and p not in self.generating_chunks)
+                            and p not in self.generating_chunks)
+        policy=getattr(self.gl,'__dict__',{}).get('chunk_scheduler')
+        if policy: self.queue=deque(policy.prioritize(self.queue,center,self.BACKGROUND_GENERATION_RADIUS))
         self.queued_chunks = set(self.queue)
+
+    def _surface_volume(self,origin,volume):
+        pack=getattr(self.gl,'__dict__',{}).get('biome_surface_pack')
+        return pack.decorate(self,origin,volume) if pack else (volume,gen_worker.BLOCK_NAMES)
 
     def _biome_data(self, biome_name):
         """Cache the per-biome constants; they never change per column."""
@@ -435,6 +448,11 @@ class worldGenerator:
         return data
 
     def gen(self, xx, zz):
+        if getattr(self.gl,'__dict__',{}).get('biome_surface_pack'):
+            self._configure_fastgen()
+            origin,volume=gen_worker.generate_chunk((xx,zz)); volume,palette=self._surface_volume(origin,volume)
+            for pos,name in gen_worker.block_entries(origin,volume,palette,self.MIN_Y): self.add(pos,name)
+            return
         for x in range(xx, xx + CHUNK_SIZE[0]):
             for z in range(zz, zz + CHUNK_SIZE[2]):
                 self._generate_column(x, z)
@@ -543,6 +561,10 @@ class worldGenerator:
         return height
 
     def sample_biome(self, x, z):
+        regions=getattr(self.gl,'__dict__',{}).get('terrain_regions')
+        signature=(regions,regions.revision if regions else 0)
+        if getattr(self,'_region_signature',None)!=signature:
+            self._column_biome_cache.clear(); self._region_signature=signature
         key = (x, z)
         cached = self._column_biome_cache.get(key)
         if cached is not None:
@@ -567,6 +589,7 @@ class worldGenerator:
                 biome = "forest"
             else:
                 biome = "plains"
+        if regions: biome=regions.pick(self,x,z,biome) or biome
         if len(self._column_biome_cache) >= 65536:
             self._evict_some(self._column_biome_cache, 65536)
         self._column_biome_cache[key] = biome

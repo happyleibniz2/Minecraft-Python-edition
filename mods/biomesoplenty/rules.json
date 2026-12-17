@@ -1,0 +1,1931 @@
+{
+ "regions": {
+  "primary": {
+   "MIDDLE_BIOMES_BOP": [
+    [
+     "cold_desert",
+     "cold_desert",
+     "snowy_coniferous_forest",
+     "snowy_coniferous_forest",
+     "snowy_coniferous_forest"
+    ],
+    [
+     "coniferous_forest",
+     "coniferous_forest",
+     "coniferous_forest",
+     "field",
+     "field"
+    ],
+    [
+     "pasture",
+     "prairie",
+     "redwood_forest",
+     "overgrown_greens",
+     "subtropics"
+    ],
+    [
+     "scrubland",
+     "scrubland",
+     "woodland",
+     "rainforest",
+     "rainforest"
+    ],
+    [
+     "dryland",
+     "dryland",
+     "lush_desert",
+     "lush_desert",
+     "lush_desert"
+    ]
+   ],
+   "MIDDLE_BIOMES_VARIANT_BOP": [
+    [
+     null,
+     null,
+     "snowy_fir_clearing",
+     "snowy_fir_clearing",
+     "snowy_maple_woods"
+    ],
+    [
+     null,
+     "fir_clearing",
+     null,
+     null,
+     "forested_field"
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     "old_growth_woodland",
+     null,
+     "rocky_rainforest"
+    ],
+    [
+     null,
+     null,
+     null,
+     "lush_savanna",
+     "lush_savanna"
+    ]
+   ],
+   "PLATEAU_BIOMES_BOP": [
+    [
+     "cold_desert",
+     "cold_desert",
+     "snowy_fir_clearing",
+     "snowy_fir_clearing",
+     "snowy_coniferous_forest"
+    ],
+    [
+     "coniferous_forest",
+     "coniferous_forest",
+     "highland",
+     "highland",
+     "field"
+    ],
+    [
+     "prairie",
+     "prairie",
+     "highland",
+     "highland",
+     "highland"
+    ],
+    [
+     "scrubland",
+     "scrubland",
+     "woodland",
+     "rainforest",
+     "rocky_rainforest"
+    ],
+    [
+     "dryland",
+     "dryland",
+     "lush_desert",
+     "lush_desert",
+     "lush_desert"
+    ]
+   ],
+   "PLATEAU_BIOMES_VARIANT_BOP": [
+    [
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     "coniferous_forest",
+     "field",
+     null
+    ],
+    [
+     "pasture",
+     null,
+     "redwood_forest",
+     "overgrown_greens",
+     "moor"
+    ],
+    [
+     null,
+     null,
+     null,
+     "rocky_rainforest",
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     "lush_savanna"
+    ]
+   ],
+   "SLOPE_BIOMES_BOP": [
+    [
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     "crag",
+     "crag",
+     "crag",
+     "crag",
+     "crag"
+    ],
+    [
+     "jade_cliffs",
+     "jade_cliffs",
+     "jade_cliffs",
+     "jade_cliffs",
+     "jade_cliffs"
+    ],
+    [
+     null,
+     null,
+     null,
+     "volcano",
+     "volcano"
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   ],
+   "PEAK_BIOMES_BOP": [
+    [
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     "crag",
+     "crag",
+     "crag",
+     "crag",
+     "crag"
+    ],
+    [
+     "jade_cliffs",
+     "jade_cliffs",
+     "jade_cliffs",
+     "jade_cliffs",
+     "jade_cliffs"
+    ],
+    [
+     null,
+     null,
+     null,
+     "volcano",
+     "volcano"
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   ],
+   "SHATTERED_BIOMES_BOP": [
+    [
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     "highland",
+     "highland",
+     "highland",
+     "highland",
+     "highland"
+    ],
+    [
+     "highland",
+     "highland",
+     "highland",
+     "highland",
+     "highland"
+    ],
+    [
+     null,
+     null,
+     null,
+     "volcano",
+     "volcano"
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   ],
+   "SWAMP_BIOMES_BOP": [
+    [
+     "hot_springs",
+     "hot_springs",
+     "hot_springs",
+     "hot_springs",
+     "hot_springs"
+    ],
+    [
+     "wetland",
+     "wetland",
+     "wetland",
+     "wetland",
+     "wetland"
+    ],
+    [
+     "marsh",
+     "marsh",
+     "marsh",
+     "marsh",
+     "marsh"
+    ],
+    [
+     "bayou",
+     "bayou",
+     "bayou",
+     "floodplain",
+     "floodplain"
+    ],
+    [
+     "bayou",
+     "bayou",
+     "bayou",
+     "floodplain",
+     "floodplain"
+    ]
+   ],
+   "RIVER_BIOMES_BOP": [
+    [
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     "floodplain",
+     "floodplain"
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   ],
+   "BEACH_BIOMES_BOP": [
+    [
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     "gravel_beach",
+     "gravel_beach",
+     "gravel_beach",
+     "gravel_beach",
+     "gravel_beach"
+    ],
+    [
+     "dune_beach",
+     "dune_beach",
+     "dune_beach",
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     "floodplain",
+     "floodplain"
+    ],
+    [
+     "dryland",
+     "dryland",
+     "lush_desert",
+     "lush_desert",
+     "lush_desert"
+    ]
+   ],
+   "STONY_SHORES_BIOMES_BOP": [
+    [
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     "rocky_rainforest",
+     "rocky_rainforest"
+    ],
+    [
+     null,
+     null,
+     "lush_desert",
+     "lush_desert",
+     "lush_desert"
+    ]
+   ],
+   "ISLAND_BIOMES_BOP": [
+    [
+     "wintry_origin_valley",
+     "wintry_origin_valley",
+     "wintry_origin_valley",
+     "wintry_origin_valley",
+     "wintry_origin_valley"
+    ],
+    [
+     "origin_valley",
+     "origin_valley",
+     "origin_valley",
+     "origin_valley",
+     "origin_valley"
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     "tropics",
+     "tropics",
+     "tropics",
+     "tropics",
+     "tropics"
+    ],
+    [
+     "tropics",
+     "tropics",
+     "tropics",
+     "tropics",
+     "tropics"
+    ]
+   ]
+  },
+  "secondary": {
+   "MIDDLE_BIOMES_BOP": [
+    [
+     "tundra",
+     "tundra",
+     "muskeg",
+     "snowy_maple_woods",
+     "dead_forest"
+    ],
+    [
+     "maple_woods",
+     "maple_woods",
+     "maple_woods",
+     "seasonal_forest",
+     "seasonal_forest"
+    ],
+    [
+     "lavender_field",
+     "lavender_field",
+     "orchard",
+     "shrubland",
+     "shrubland"
+    ],
+    [
+     "mediterranean_forest",
+     "mediterranean_forest",
+     "woodland",
+     "rainforest",
+     "volcanic_plains"
+    ],
+    [
+     "wasteland",
+     "wasteland",
+     "wasteland",
+     "wasteland",
+     "wasteland"
+    ]
+   ],
+   "MIDDLE_BIOMES_VARIANT_BOP": [
+    [
+     null,
+     null,
+     null,
+     "snowblossom_grove",
+     "old_growth_dead_forest"
+    ],
+    [
+     null,
+     "pumpkin_patch",
+     "pumpkin_patch",
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     "rocky_shrubland",
+     "subtropics"
+    ],
+    [
+     null,
+     null,
+     "old_growth_woodland",
+     "volcanic_plains",
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   ],
+   "PLATEAU_BIOMES_BOP": [
+    [
+     "tundra",
+     "tundra",
+     "snowblossom_grove",
+     "snowy_maple_woods",
+     "dead_forest"
+    ],
+    [
+     "maple_woods",
+     "maple_woods",
+     "highland",
+     "highland",
+     "highland"
+    ],
+    [
+     "lavender_field",
+     "lavender_field",
+     "orchard",
+     "rocky_shrubland",
+     "highland"
+    ],
+    [
+     "mediterranean_forest",
+     "mediterranean_forest",
+     "woodland",
+     "rocky_rainforest",
+     "volcano"
+    ],
+    [
+     "wasteland_steppe",
+     "wasteland_steppe",
+     "wasteland_steppe",
+     "wasteland_steppe",
+     "wasteland_steppe"
+    ]
+   ],
+   "PLATEAU_BIOMES_VARIANT_BOP": [
+    [
+     null,
+     null,
+     null,
+     "snowblossom_grove",
+     "old_growth_dead_forest"
+    ],
+    [
+     null,
+     null,
+     "pumpkin_patch",
+     "seasonal_forest",
+     null
+    ],
+    [
+     null,
+     null,
+     "highland",
+     null,
+     "moor"
+    ],
+    [
+     null,
+     null,
+     "old_growth_woodland",
+     "volcano",
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   ],
+   "SWAMP_BIOMES_BOP": [
+    [
+     "hot_springs",
+     "hot_springs",
+     "hot_springs",
+     "hot_springs",
+     "hot_springs"
+    ],
+    [
+     "bog",
+     "bog",
+     "bog",
+     "bog",
+     "bog"
+    ],
+    [
+     "marsh",
+     "marsh",
+     "marsh",
+     "marsh",
+     "marsh"
+    ],
+    [
+     "bayou",
+     "bayou",
+     "bayou",
+     "floodplain",
+     "floodplain"
+    ],
+    [
+     "wasteland",
+     "wasteland",
+     "bayou",
+     "floodplain",
+     "floodplain"
+    ]
+   ],
+   "RIVER_BIOMES_BOP": [
+    [
+     null,
+     null,
+     "muskeg",
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     "wasteland",
+     "wasteland",
+     "wasteland",
+     "wasteland",
+     "wasteland"
+    ]
+   ],
+   "BEACH_BIOMES_BOP": [
+    [
+     null,
+     null,
+     null,
+     null,
+     "gravel_beach"
+    ],
+    [
+     "gravel_beach",
+     "gravel_beach",
+     "gravel_beach",
+     "gravel_beach",
+     "gravel_beach"
+    ],
+    [
+     "dune_beach",
+     "dune_beach",
+     "dune_beach",
+     null,
+     null
+    ],
+    [
+     "mediterranean_forest",
+     "mediterranean_forest",
+     null,
+     "floodplain",
+     "volcanic_plains"
+    ],
+    [
+     "wasteland",
+     "wasteland",
+     "wasteland",
+     "wasteland",
+     "wasteland"
+    ]
+   ],
+   "STONY_SHORES_BIOMES_BOP": [
+    [
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     "volcanic_plains"
+    ],
+    [
+     "wasteland",
+     "wasteland",
+     "wasteland",
+     "wasteland",
+     "wasteland"
+    ]
+   ]
+  },
+  "rare": {
+   "RARE_BIOMES_BOP": [
+    [
+     null,
+     null,
+     null,
+     "auroral_garden",
+     null
+    ],
+    [
+     null,
+     null,
+     "ominous_woods",
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     "mystic_grove",
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     "fungal_jungle"
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   ],
+   "RARE_BIOMES_VARIANT_BOP": [
+    [
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   ]
+  }
+ },
+ "biomes": {
+  "auroral_garden": {
+   "temperature": -0.25,
+   "downfall": 0.5,
+   "effects": {
+    "foliage_color": "#d1ffff",
+    "grass_color": "#dbfcfc",
+    "water_color": "#3938c9"
+   },
+   "features": [
+    "prismarine_spike",
+    "trees_auroral_garden",
+    "flower_violet",
+    "patch_icy_iris",
+    "patch_grass_12"
+   ]
+  },
+  "bayou": {
+   "temperature": 0.95,
+   "downfall": 0.9,
+   "effects": {
+    "foliage_color": "#8bdb67",
+    "grass_color": "#6faa50",
+    "water_color": "#62af84"
+   },
+   "features": [
+    "disk_mud",
+    "trees_bayou",
+    "patch_cattail_normal",
+    "patch_fern_8",
+    "patch_large_fern_normal",
+    "patch_lily_pad_10",
+    "patch_grass_12"
+   ]
+  },
+  "bog": {
+   "temperature": 0.2,
+   "downfall": 0.5,
+   "effects": {
+    "foliage_color": "#c67f5b",
+    "grass_color": "#a89557",
+    "water_color": "#3f76e4"
+   },
+   "features": [
+    "lake_water",
+    "trees_bog",
+    "patch_bog_berry_bush",
+    "patch_bush_4",
+    "patch_fern_4",
+    "patch_reed_10",
+    "patch_grass_6"
+   ]
+  },
+  "cold_desert": {
+   "temperature": 0.25,
+   "downfall": 0.0,
+   "effects": {
+    "foliage_color": "#b5a76c",
+    "grass_color": "#ad9364",
+    "water_color": "#3f76e4"
+   },
+   "features": [
+    "cold_desert_rocks",
+    "wasteland_grass_1"
+   ]
+  },
+  "coniferous_forest": {
+   "temperature": 0.45,
+   "downfall": 0.5,
+   "effects": {
+    "water_color": "#3f76e4"
+   },
+   "features": [
+    "trees_coniferous_forest",
+    "flower_coniferous_forest",
+    "patch_fern_2",
+    "toadstool_normal",
+    "patch_grass_12"
+   ]
+  },
+  "crag": {
+   "temperature": 0.6,
+   "downfall": 0.6,
+   "effects": {
+    "water_color": "#3f76e4"
+   },
+   "features": [
+    "crag_moss",
+    "crag_splatter",
+    "patch_grass_12",
+    "patch_tall_grass_24"
+   ]
+  },
+  "crystalline_chasm": {
+   "temperature": 2.0,
+   "downfall": 0.0,
+   "effects": {
+    "water_color": "#3f76e4"
+   },
+   "features": [
+    "large_rose_quartz",
+    "small_crystal"
+   ]
+  },
+  "dead_forest": {
+   "temperature": 0.2,
+   "downfall": 0.3,
+   "effects": {
+    "foliage_color": "#b7b763",
+    "grass_color": "#baad64",
+    "water_color": "#3f76e4"
+   },
+   "features": [
+    "trees_dead_forest",
+    "patch_grass_3"
+   ]
+  },
+  "dryland": {
+   "temperature": 0.85,
+   "downfall": 0.05,
+   "effects": {
+    "foliage_color": "#dae0b3",
+    "grass_color": "#e5dfa9",
+    "water_color": "#3f76e4"
+   },
+   "features": [
+    "trees_dryland",
+    "patch_grass_6",
+    "patch_dead_bush_4",
+    "patch_tiny_cactus"
+   ]
+  },
+  "dune_beach": {
+   "temperature": 0.7,
+   "downfall": 0.4,
+   "effects": {
+    "water_color": "#3f76e4"
+   },
+   "features": [
+    "patch_dune_grass",
+    "patch_sea_oats"
+   ]
+  },
+  "end_corruption": {
+   "temperature": 0.5,
+   "downfall": 0.5,
+   "effects": {
+    "foliage_color": "#48b518",
+    "grass_color": "#7cbd6b",
+    "water_color": "#3f76e4"
+   },
+   "features": [
+    "liquid_null_lake",
+    "anomaly",
+    "monolith",
+    "liquid_null_spring",
+    "trees_end_corruption",
+    "patch_null_plants"
+   ]
+  },
+  "end_flats": {
+   "temperature": 0.5,
+   "downfall": 0.5,
+   "effects": {
+    "water_color": "#66a977"
+   },
+   "features": [
+    "endscraper"
+   ]
+  },
+  "end_reef": {
+   "temperature": 0.5,
+   "downfall": 0.5,
+   "effects": {
+    "foliage_color": "#e5fffc",
+    "grass_color": "#e5fffc",
+    "water_color": "#e5fffc"
+   },
+   "features": [
+    "jagged_sandstone",
+    "tidepool",
+    "dead_coral",
+    "dead_coral_patch",
+    "barnacles",
+    "wispjelly",
+    "patch_dead_grass"
+   ]
+  },
+  "end_wilds": {
+   "temperature": 0.5,
+   "downfall": 0.5,
+   "effects": {
+    "foliage_color": "#eab35d",
+    "grass_color": "#eab35d",
+    "water_color": "#3f76e4"
+   },
+   "features": [
+    "trees_end_wilds",
+    "flower_end_wilds",
+    "patch_enderphytes",
+    "lumaloop"
+   ]
+  },
+  "erupting_inferno": {
+   "temperature": 2.0,
+   "downfall": 0.0,
+   "effects": {
+    "water_color": "#3f76e4"
+   },
+   "features": [
+    "orpiment_fire",
+    "inferno_lava_lake",
+    "inferno_lava_spring",
+    "inferno_splatter",
+    "large_fumarole",
+    "small_fumarole",
+    "orpiment_bud",
+    "orpiment_cluster"
+   ]
+  },
+  "field": {
+   "temperature": 0.4,
+   "downfall": 0.7,
+   "effects": {
+    "foliage_color": "#63b26d",
+    "grass_color": "#63b26d",
+    "water_color": "#3f76e4"
+   },
+   "features": [
+    "rose_bush_normal",
+    "sunflower",
+    "flower_field",
+    "trees_field",
+    "patch_tall_white_lavender",
+    "patch_sprouts_10",
+    "flower_purple_wildflowers",
+    "patch_grass_6"
+   ]
+  },
+  "fir_clearing": {
+   "temperature": 0.45,
+   "downfall": 0.5,
+   "effects": {
+    "water_color": "#3f76e4"
+   },
+   "features": [
+    "trees_fir_clearing",
+    "fallen_fir_log",
+    "flower_coniferous_forest",
+    "patch_fern_4",
+    "toadstool_normal",
+    "patch_grass_12"
+   ]
+  },
+  "floodplain": {
+   "temperature": 1.2,
+   "downfall": 2.0,
+   "effects": {
+    "foliage_color": "#5bcd25",
+    "grass_color": "#7fd43d",
+    "water_color": "#3faabe"
+   },
+   "features": [
+    "lake_water_extra",
+    "trees_rainforest_floodplain",
+    "flower_rainforest",
+    "patch_lily_pad_15",
+    "huge_lily_pad",
+    "patch_waterlily_flowers",
+    "patch_grass_12",
+    "patch_tall_grass_24",
+    "patch_watergrass_50"
+   ]
+  },
+  "forested_field": {
+   "temperature": 0.4,
+   "downfall": 0.7,
+   "effects": {
+    "foliage_color": "#63b26d",
+    "grass_color": "#63b26d",
+    "water_color": "#3f76e4"
+   },
+   "features": [
+    "rose_bush_normal",
+    "sunflower",
+    "flower_field",
+    "trees_field_forest",
+    "patch_sprouts_15",
+    "flower_purple_wildflowers",
+    "patch_grass_6"
+   ]
+  },
+  "fungal_jungle": {
+   "temperature": 0.9,
+   "downfall": 0.9,
+   "effects": {
+    "foliage_color": "#e0e522",
+    "grass_color": "#cce525",
+    "water_color": "#3fdf64"
+   },
+   "features": [
+    "trees_fungal_jungle",
+    "huge_toadstool",
+    "small_toadstool",
+    "toadstool_extra",
+    "dripstone_splatter",
+    "patch_sprouts_5",
+    "patch_grass_12",
+    "patch_tall_grass_12"
+   ]
+  },
+  "glowing_grotto": {
+   "temperature": 0.5,
+   "downfall": 0.5,
+   "effects": {
+    "water_color": "#87f9ff"
+   },
+   "features": [
+    "glowing_grotto_vegetation",
+    "glowing_grotto_mud",
+    "glowworm_silk_strands",
+    "giant_glowshroom_cave",
+    "huge_glowshroom_cave",
+    "medium_glowshroom_cave",
+    "small_glowshroom_cave",
+    "extra_glow_lichen"
+   ]
+  },
+  "gravel_beach": {
+   "temperature": 0.45,
+   "downfall": 0.5,
+   "effects": {
+    "water_color": "#3d57d6"
+   },
+   "features": []
+  },
+  "highland": {
+   "temperature": 0.6,
+   "downfall": 0.6,
+   "effects": {
+    "water_color": "#3f76e4"
+   },
+   "features": [
+    "highland_rocks",
+    "patch_bush_1",
+    "patch_grass_24",
+    "patch_tall_grass_64",
+    "scattered_rocks_highland"
+   ]
+  },
+  "hot_springs": {
+   "temperature": 0.17,
+   "downfall": 0.5,
+   "effects": {
+    "foliage_color": "#60a17b",
+    "grass_color": "#80b497",
+    "water_color": "#43d5ee"
+   },
+   "features": [
+    "lake_hot_spring",
+    "disk_hot_spring_gravel",
+    "disk_hot_spring_calcite",
+    "disk_hot_spring_basalt",
+    "disk_hot_spring_packed_mud",
+    "disk_hot_spring_cinnabar",
+    "disk_hot_spring_orpiment",
+    "disk_hot_spring_sulfur",
+    "disk_hot_spring_sphalerite",
+    "trees_hot_springs",
+    "thin_bamboo",
+    "patch_bush_1",
+    "patch_fern_2",
+    "patch_large_fern_normal",
+    "patch_grass_6",
+    "hot_spring_vents"
+   ]
+  },
+  "jade_cliffs": {
+   "temperature": 0.8,
+   "downfall": 0.85,
+   "effects": {
+    "foliage_color": "#8bb76e",
+    "grass_color": "#7ca568",
+    "water_color": "#3f76e4"
+   },
+   "features": [
+    "jade_cliffs_eroded_pillars",
+    "trees_jade_cliffs",
+    "patch_grass_12"
+   ]
+  },
+  "lavender_field": {
+   "temperature": 0.8,
+   "downfall": 0.7,
+   "effects": {
+    "foliage_color": "#a1c36d",
+    "grass_color": "#a1c36d",
+    "water_color": "#3f76e4"
+   },
+   "features": [
+    "trees_lavender_field",
+    "fallen_jacaranda_log",
+    "patch_grass_24",
+    "patch_tall_grass_64",
+    "flower_lavender",
+    "patch_tall_lavender"
+   ]
+  },
+  "lush_desert": {
+   "temperature": 0.9,
+   "downfall": 0.5,
+   "effects": {
+    "foliage_color": "#d3d156",
+    "grass_color": "#efe182",
+    "water_color": "#45adf2"
+   },
+   "features": [
+    "lake_hot_spring",
+    "spring_water_extra",
+    "trees_lush_desert",
+    "flower_lush_desert",
+    "patch_dry_grass_extra",
+    "sparse_dune_grass"
+   ]
+  },
+  "lush_savanna": {
+   "temperature": 0.9,
+   "downfall": 0.5,
+   "effects": {
+    "foliage_color": "#d3d156",
+    "grass_color": "#efe182",
+    "water_color": "#45adf2"
+   },
+   "features": [
+    "flower_poppy",
+    "rose_bush_extra",
+    "patch_flower_buds_extra",
+    "patch_sprouts_5",
+    "patch_grass_24",
+    "patch_tall_grass_24"
+   ]
+  },
+  "maple_woods": {
+   "temperature": 0.4,
+   "downfall": 0.8,
+   "effects": {
+    "foliage_color": "#d1b24a",
+    "grass_color": "#dd9a4a",
+    "water_color": "#3f76e4"
+   },
+   "features": [
+    "trees_maple_woods",
+    "flower_seasonal_forest",
+    "toadstool_normal",
+    "patch_reed_5",
+    "patch_grass_12",
+    "maple_leaf_litter"
+   ]
+  },
+  "marsh": {
+   "temperature": 0.65,
+   "downfall": 0.4,
+   "effects": {
+    "water_color": "#3f76e4"
+   },
+   "features": [
+    "lake_water_marsh",
+    "patch_reed_50",
+    "patch_grass_24",
+    "patch_tall_grass_128",
+    "patch_watergrass_250"
+   ]
+  },
+  "mediterranean_forest": {
+   "temperature": 0.8,
+   "downfall": 0.275,
+   "effects": {
+    "water_color": "#45adf2"
+   },
+   "features": [
+    "disk_calcite",
+    "trees_mediterranean_forest",
+    "flower_default_extended_6",
+    "patch_bush_1",
+    "patch_peony",
+    "patch_grass_3"
+   ]
+  },
+  "moor": {
+   "temperature": 0.6,
+   "downfall": 0.6,
+   "effects": {
+    "foliage_color": "#78c46d",
+    "grass_color": "#71aa70",
+    "water_color": "#3f76e4"
+   },
+   "features": [
+    "flower_moor",
+    "flower_violet",
+    "scrub_normal",
+    "patch_bush_1",
+    "patch_grass_12",
+    "patch_tall_grass_12"
+   ]
+  },
+  "muskeg": {
+   "temperature": 0.0,
+   "downfall": 0.6,
+   "effects": {
+    "foliage_color": "#8d9b6b",
+    "grass_color": "#94966e",
+    "water_color": "#3f76e4"
+   },
+   "features": [
+    "disk_mud",
+    "trees_muskeg",
+    "huge_brown_mushroom_extra",
+    "small_brown_mushroom",
+    "mud_splatter",
+    "patch_grass_1",
+    "patch_tall_grass_6"
+   ]
+  },
+  "mystic_grove": {
+   "temperature": 0.7,
+   "downfall": 0.8,
+   "effects": {
+    "dry_foliage_color": "#8f9a6f",
+    "foliage_color": "#70e0b5",
+    "grass_color": "#69cfdb",
+    "water_color": "#9c3fe4"
+   },
+   "features": [
+    "disk_white_sand",
+    "trees_mystic_grove",
+    "flower_mystic_grove",
+    "patch_blue_hydrangea",
+    "huge_red_mushroom_extra",
+    "small_red_mushroom",
+    "patch_clover_normal",
+    "patch_lilac_normal",
+    "patch_sprouts_15",
+    "patch_grass_12",
+    "patch_watergrass_10"
+   ]
+  },
+  "old_growth_dead_forest": {
+   "temperature": 0.3,
+   "downfall": 0.3,
+   "effects": {
+    "foliage_color": "#b7b763",
+    "grass_color": "#baad64",
+    "water_color": "#3f76e4"
+   },
+   "features": [
+    "trees_old_growth_dead_forest",
+    "fallen_dead_log",
+    "patch_grass_6"
+   ]
+  },
+  "old_growth_woodland": {
+   "temperature": 0.8,
+   "downfall": 0.5,
+   "effects": {
+    "foliage_color": "#85b408",
+    "grass_color": "#9cc439",
+    "water_color": "#3f76e4"
+   },
+   "features": [
+    "flower_default_extended_6",
+    "rose_bush_normal",
+    "fallen_log",
+    "trees_dense_woodland",
+    "patch_grass_12",
+    "patch_tall_grass_12"
+   ]
+  },
+  "ominous_woods": {
+   "temperature": 0.6,
+   "downfall": 0.6,
+   "effects": {
+    "dry_foliage_color": "#856d62",
+    "foliage_color": "#6b487c",
+    "grass_color": "#4c4a70",
+    "water_color": "#312346"
+   },
+   "features": [
+    "trees_ominous_woods",
+    "flower_ominous_woods",
+    "patch_dead_grass",
+    "patch_grass_6"
+   ]
+  },
+  "orchard": {
+   "temperature": 0.8,
+   "downfall": 0.4,
+   "effects": {
+    "foliage_color": "#c9f75d",
+    "grass_color": "#a9db69",
+    "water_color": "#3f76e4"
+   },
+   "features": [
+    "trees_orchard",
+    "flower_default_extended_15",
+    "patch_clover_normal",
+    "rose_bush_normal",
+    "patch_sprouts_5",
+    "patch_grass_12"
+   ]
+  },
+  "origin_valley": {
+   "temperature": 0.6,
+   "downfall": 0.6,
+   "effects": {
+    "dry_foliage_color": "#3aff00",
+    "foliage_color": "#3aff00",
+    "grass_color": "#9aff5f",
+    "water_color": "#2032ff"
+   },
+   "features": [
+    "trees_origin_valley",
+    "flower_origin_valley",
+    "origin_gravel_cliffs"
+   ]
+  },
+  "overgrown_greens": {
+   "temperature": 0.6,
+   "downfall": 0.9,
+   "effects": {
+    "foliage_color": "#55bc71",
+    "grass_color": "#5ebf6a",
+    "water_color": "#3f76e4"
+   },
+   "features": [
+    "flower_overgrown_greens",
+    "huge_flower",
+    "patch_flower_buds",
+    "patch_grass_24",
+    "patch_tall_grass_64",
+    "high_grass",
+    "patch_clover_extra",
+    "huge_clover"
+   ]
+  },
+  "pasture": {
+   "temperature": 0.8,
+   "downfall": 0.3,
+   "effects": {
+    "foliage_color": "#c7e672",
+    "grass_color": "#e4ea77",
+    "water_color": "#3f76e4"
+   },
+   "features": [
+    "patch_barley",
+    "patch_grass_24",
+    "patch_tall_grass_64"
+   ]
+  },
+  "prairie": {
+   "temperature": 0.8,
+   "downfall": 0.3,
+   "effects": {
+    "foliage_color": "#c7e672",
+    "grass_color": "#e4ea77",
+    "water_color": "#3f76e4"
+   },
+   "features": [
+    "trees_prairie",
+    "flower_coniferous_forest",
+    "rooted_stump",
+    "goldenrod",
+    "patch_grass_24",
+    "patch_tall_grass_24"
+   ]
+  },
+  "pumpkin_patch": {
+   "temperature": 0.4,
+   "downfall": 0.8,
+   "effects": {
+    "foliage_color": "#ced14a",
+    "grass_color": "#ddbf4a",
+    "water_color": "#3f76e4"
+   },
+   "features": [
+    "trees_seasonal_pumpkin_patch",
+    "flower_pumpkin_patch",
+    "fallen_birch_log",
+    "patch_barley_sparse",
+    "big_pumpkin",
+    "pumpkin_patch",
+    "toadstool_normal",
+    "patch_sprouts_10",
+    "patch_reed_5",
+    "patch_grass_6"
+   ]
+  },
+  "rainforest": {
+   "temperature": 1.2,
+   "downfall": 2.0,
+   "effects": {
+    "foliage_color": "#88e140",
+    "grass_color": "#a7e140",
+    "water_color": "#3fdf99"
+   },
+   "features": [
+    "disk_orange_sand",
+    "trees_rainforest",
+    "flower_rainforest",
+    "patch_pitcher_plant",
+    "big_dripleaf",
+    "patch_bush_4",
+    "patch_fern_8",
+    "patch_large_fern_extra",
+    "patch_lily_pad_10",
+    "small_dripleaf",
+    "patch_grass_12",
+    "patch_tall_grass_12",
+    "patch_watergrass_10"
+   ]
+  },
+  "redwood_forest": {
+   "temperature": 0.8,
+   "downfall": 0.6,
+   "effects": {
+    "foliage_color": "#8ebf42",
+    "grass_color": "#b5d55c",
+    "water_color": "#3f76e4"
+   },
+   "features": [
+    "trees_redwood_forest",
+    "patch_bush_1",
+    "patch_fern_4",
+    "patch_large_fern_extra",
+    "moss_splatter"
+   ]
+  },
+  "rocky_rainforest": {
+   "temperature": 1.2,
+   "downfall": 2.0,
+   "effects": {
+    "foliage_color": "#88e140",
+    "grass_color": "#a7e140",
+    "water_color": "#3fdf99"
+   },
+   "features": [
+    "disk_orange_sand",
+    "spring_water_extra",
+    "trees_rainforest_cliffs",
+    "flower_rainforest",
+    "patch_bush_4",
+    "patch_fern_8",
+    "patch_large_fern_normal",
+    "rainforest_cliffs_vines",
+    "patch_sprouts_10",
+    "patch_grass_12",
+    "patch_tall_grass_24",
+    "patch_watergrass_10"
+   ]
+  },
+  "rocky_shrubland": {
+   "temperature": 0.6,
+   "downfall": 0.05,
+   "effects": {
+    "water_color": "#3f76e4"
+   },
+   "features": [
+    "trees_rocky_shrubland",
+    "flower_shrubland",
+    "patch_bush_4",
+    "patch_grass_6"
+   ]
+  },
+  "scrubland": {
+   "temperature": 1.1,
+   "downfall": 0.15,
+   "effects": {
+    "water_color": "#3f76e4"
+   },
+   "features": [
+    "termite_mound",
+    "trees_scrubland",
+    "flower_scrubland",
+    "scrub_extra",
+    "patch_desert_grass",
+    "patch_grass_12",
+    "patch_tall_grass_6"
+   ]
+  },
+  "seasonal_forest": {
+   "temperature": 0.175,
+   "downfall": 0.5,
+   "effects": {
+    "water_color": "#3f76e4"
+   },
+   "features": [
+    "trees_seasonal_forest",
+    "flower_snowy",
+    "patch_fern_2",
+    "patch_grass_6"
+   ]
+  },
+  "shrubland": {
+   "temperature": 0.6,
+   "downfall": 0.05,
+   "effects": {
+    "water_color": "#3f76e4"
+   },
+   "features": [
+    "trees_shrubland",
+    "flower_shrubland",
+    "patch_bush_4",
+    "patch_lilac_normal",
+    "patch_reed_5",
+    "patch_grass_6"
+   ]
+  },
+  "snowblossom_grove": {
+   "temperature": -0.25,
+   "downfall": 0.8,
+   "effects": {
+    "foliage_color": "#75936e",
+    "grass_color": "#8ea88b",
+    "water_color": "#3f76e4"
+   },
+   "features": [
+    "trees_snowblossom_grove",
+    "flower_snowblossom_grove",
+    "patch_grass_3"
+   ]
+  },
+  "snowy_coniferous_forest": {
+   "temperature": -0.25,
+   "downfall": 0.5,
+   "effects": {
+    "water_color": "#3f76e4"
+   },
+   "features": [
+    "trees_snowy_coniferous_forest",
+    "flower_snowy",
+    "patch_fern_2",
+    "toadstool_normal",
+    "patch_grass_12"
+   ]
+  },
+  "snowy_fir_clearing": {
+   "temperature": -0.25,
+   "downfall": 0.5,
+   "effects": {
+    "water_color": "#3f76e4"
+   },
+   "features": [
+    "trees_fir_clearing",
+    "fallen_fir_log",
+    "flower_snowy",
+    "patch_fern_2",
+    "patch_grass_1"
+   ]
+  },
+  "snowy_maple_woods": {
+   "temperature": -0.25,
+   "downfall": 0.8,
+   "effects": {
+    "foliage_color": "#769a9e",
+    "grass_color": "#c19083",
+    "water_color": "#3f76e4"
+   },
+   "features": [
+    "trees_snowy_maple_woods",
+    "patch_grass_6"
+   ]
+  },
+  "spider_nest": {
+   "temperature": 0.5,
+   "downfall": 0.5,
+   "effects": {
+    "water_color": "#3f76e4"
+   },
+   "features": [
+    "hanging_cobwebs",
+    "corner_cobwebs",
+    "webbing",
+    "spider_eggs",
+    "stringy_cobweb"
+   ]
+  },
+  "subtropics": {
+   "temperature": 0.6,
+   "downfall": 0.7,
+   "effects": {
+    "foliage_color": "#67b96c",
+    "grass_color": "#86c87c",
+    "water_color": "#3f76e4"
+   },
+   "features": [
+    "disk_surface_clay",
+    "trees_subtropics",
+    "flower_subtropics",
+    "patch_blue_hydrangea_extra",
+    "patch_sprouts_1",
+    "patch_grass_12",
+    "patch_tall_grass_6"
+   ]
+  },
+  "tropics": {
+   "temperature": 0.95,
+   "downfall": 1.0,
+   "effects": {
+    "water_color": "#43d5ee"
+   },
+   "features": [
+    "disk_white_sand_extra",
+    "disk_white_sandstone",
+    "trees_tropics",
+    "flower_tropics",
+    "patch_blue_hydrangea",
+    "rose_bush_normal",
+    "short_bamboo",
+    "patch_bush_1",
+    "patch_grass_12"
+   ]
+  },
+  "tundra": {
+   "temperature": 0.2,
+   "downfall": 0.5,
+   "effects": {
+    "foliage_color": "#c5975c",
+    "grass_color": "#c08359",
+    "water_color": "#3f76e4"
+   },
+   "features": [
+    "disk_gravel_extra",
+    "trees_tundra",
+    "patch_bush_1",
+    "patch_fern_2",
+    "patch_reed_5",
+    "patch_grass_6",
+    "patch_tundra_shrubs",
+    "scattered_rocks"
+   ]
+  },
+  "undergrowth": {
+   "temperature": 2.0,
+   "downfall": 0.0,
+   "effects": {
+    "water_color": "#3f76e4"
+   },
+   "features": [
+    "trees_undergrowth",
+    "flower_undergrowth",
+    "nether_bramble",
+    "sprouts_undergrowth",
+    "dead_grass_45",
+    "nether_vines"
+   ]
+  },
+  "visceral_heap": {
+   "temperature": 2.0,
+   "downfall": 0.0,
+   "effects": {
+    "water_color": "#3f76e4"
+   },
+   "features": [
+    "blood_lake",
+    "blood_spring",
+    "nether_bone_spine",
+    "flesh_tendon",
+    "hanging_flesh_tendons",
+    "porous_flesh",
+    "pus_bubbles",
+    "eyebulb",
+    "hair"
+   ]
+  },
+  "volcanic_plains": {
+   "temperature": 0.95,
+   "downfall": 0.3,
+   "effects": {
+    "dry_foliage_color": "#a06f5d",
+    "foliage_color": "#547d42",
+    "grass_color": "#4a703b",
+    "water_color": "#45adf2"
+   },
+   "features": [
+    "lake_obsidian",
+    "spring_lava_volcano",
+    "trees_volcanic_plains",
+    "mossy_black_sand_splatter",
+    "patch_bush_1",
+    "patch_sprouts_10",
+    "patch_grass_12"
+   ]
+  },
+  "volcano": {
+   "temperature": 0.95,
+   "downfall": 0.3,
+   "effects": {
+    "dry_foliage_color": "#977a6a",
+    "foliage_color": "#547d42",
+    "grass_color": "#4a703b",
+    "water_color": "#45adf2"
+   },
+   "features": [
+    "lake_lava_surface_extra",
+    "disk_volcano_smooth_basalt",
+    "disk_volcano_black_sandstone",
+    "disk_volcano_magma",
+    "spring_lava_volcano"
+   ]
+  },
+  "wasteland": {
+   "temperature": 2.0,
+   "downfall": 0.0,
+   "effects": {
+    "dry_foliage_color": "#a08963",
+    "foliage_color": "#b5a76c",
+    "grass_color": "#ad9364",
+    "water_color": "#433721"
+   },
+   "features": [
+    "trees_wasteland",
+    "flower_wasteland",
+    "wasteland_grass_2"
+   ]
+  },
+  "wasteland_steppe": {
+   "temperature": 2.0,
+   "downfall": 0.0,
+   "effects": {
+    "dry_foliage_color": "#a18454",
+    "foliage_color": "#c7c38f",
+    "grass_color": "#c9b986",
+    "water_color": "#405682"
+   },
+   "features": [
+    "patch_dead_grass",
+    "wasteland_grass_2",
+    "patch_grass_6"
+   ]
+  },
+  "wetland": {
+   "temperature": 0.6,
+   "downfall": 0.7,
+   "effects": {
+    "foliage_color": "#4f9657",
+    "grass_color": "#5a935f",
+    "water_color": "#272179"
+   },
+   "features": [
+    "disk_mud",
+    "trees_wetland",
+    "flower_wetland",
+    "patch_cattail_extra",
+    "patch_fern_8",
+    "patch_lily_pad_10",
+    "toadstool_normal",
+    "patch_reed_5",
+    "patch_grass_12",
+    "patch_watergrass_10"
+   ]
+  },
+  "wintry_origin_valley": {
+   "temperature": -0.25,
+   "downfall": 0.6,
+   "effects": {
+    "dry_foliage_color": "#3aff00",
+    "foliage_color": "#3aff00",
+    "grass_color": "#9aff5f",
+    "water_color": "#2032ff"
+   },
+   "features": [
+    "trees_origin_valley",
+    "flower_origin_valley",
+    "origin_gravel_cliffs"
+   ]
+  },
+  "withered_abyss": {
+   "temperature": 2.0,
+   "downfall": 0.0,
+   "effects": {
+    "foliage_color": "#312c36",
+    "grass_color": "#312c36",
+    "water_color": "#3f76e4"
+   },
+   "features": [
+    "obsidian_splatter",
+    "blackstone_spines",
+    "blackstone_bulbs"
+   ]
+  },
+  "woodland": {
+   "temperature": 0.8,
+   "downfall": 0.5,
+   "effects": {
+    "foliage_color": "#85b408",
+    "grass_color": "#9cc439",
+    "water_color": "#3f76e4"
+   },
+   "features": [
+    "flower_default_extended_6",
+    "rose_bush_normal",
+    "fallen_log",
+    "patch_grass_6",
+    "patch_tall_grass_6",
+    "trees_woodland"
+   ]
+  }
+ }
+}

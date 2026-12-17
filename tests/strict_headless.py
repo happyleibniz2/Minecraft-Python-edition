@@ -42,6 +42,8 @@ MODULES = (
     "tests.test_terrain_replay",
     "tests.test_client_ports",
     "tests.test_transit",
+    "tests.test_ysm_jei",
+    "tests.test_dependency_update",
 )
 
 

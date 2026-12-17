@@ -1,0 +1,1 @@
+{"id":"glitchcore","name":"GlitchCore","version":"26.3.0.0.6-py1","description":"Typed lifecycle events for biome and content registration.","dependencies":["fabric-api"],"documentation":"mods/docs/dependency-update.md"}

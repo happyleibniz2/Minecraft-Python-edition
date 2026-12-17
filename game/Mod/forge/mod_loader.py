@@ -30,7 +30,7 @@ from OpenGL.GL import *
 
 
 class EventBus:
-    CONSUMABLE = frozenset(('game_scroll', 'game_key', 'slot_drag', 'item_used', 'player_movement'))
+    CONSUMABLE = frozenset(('game_scroll', 'game_key', 'container_key', 'container_click', 'render_player', 'slot_drag', 'item_used', 'player_movement'))
 
     def __init__(self, loader=None):
         self.listeners = defaultdict(list)
@@ -129,6 +129,11 @@ class ForgeAPI:
         self.scene = loader.gl
         self.events = loader.events
         self.services = {}
+        self.item_owners = {}
+
+    def _record_item_owner(self,name):
+        self.loader._record_mapping_change(self.item_owners,name)
+        self.item_owners[name] = self.loader.current_mod
 
     def provide_service(self, factory):
         owner = self.loader.current_mod
@@ -145,6 +150,30 @@ class ForgeAPI:
     def on_unload(self, callback):
         """Release mod-owned render resources on failure, disable or shutdown."""
         self.loader._record_undo(callback)
+
+    def register_world_component(self,kind,component):
+        """Install one of the engine's named providers without handing out the scene."""
+        kinds={'terrain_regions','biome_surface_pack','chunk_scheduler','distant_terrain','moving_lights'}
+        if kind not in kinds or kind in vars(self.scene) or not self.loader.current_mod:
+            raise ValueError(f'Unavailable world component: {kind}')
+        scene=self.scene
+        def detach():
+            if vars(scene).get(kind) is not component: return
+            world=getattr(scene,'worldGen',None)
+            if kind=='biome_surface_pack' and world is not None: world.finish_partial_chunk()
+            if kind=='chunk_scheduler' and world is not None:
+                for future in world._prefetch.values(): future.cancel()
+                world._prefetch.clear(); world._last_queue_center=None
+            delattr(scene,kind)
+            if kind=='biome_surface_pack': clear_tints()
+        def clear_tints():
+            cubes=getattr(scene,'cubes',None)
+            if cubes is not None:
+                for name in ('block_tint_cache','water_tint_cache','biome_cache'): getattr(cubes,name,{}).clear()
+                for chunk in getattr(cubes,'render_chunks',{}).values(): chunk.mark_dirty()
+        self.loader._record_undo(detach)
+        setattr(scene,kind,component)
+        if kind=='biome_surface_pack': clear_tints()
 
     def register_face_tiles(self, block_id, paths):
         from game.blocks.ConnectedTextures import FaceTiles
@@ -198,6 +227,7 @@ class ForgeAPI:
         self.loader._record_mapping_change(self.scene.texture, name)
         self.loader._record_mapping_change(self.scene.inventory_textures, name)
 
+        self._record_item_owner(name)
         if pyglet.options['headless']:
             self.scene.texture[name] = self.scene.inventory_textures[name] = None
         else:
@@ -229,6 +259,7 @@ class ForgeAPI:
         self.loader._record_mapping_change(self.scene.block, name)
         self.loader._record_mapping_change(self.scene.texture, name)
         self.loader._record_mapping_change(self.scene.inventory_textures, name)
+        self._record_item_owner(name)
         icons, groups = {}, {}
         for path in dict.fromkeys(texture_paths):
             if pyglet.options['headless']:
@@ -262,6 +293,7 @@ class ForgeAPI:
         name = f"{entity_id}_spawn_egg"
         self.loader._record_mapping_change(self.scene.texture, name)
         self.loader._record_mapping_change(self.scene.inventory_textures, name)
+        self._record_item_owner(name)
         self.scene.spawn_egg_items = getattr(self.scene, "spawn_egg_items", {})
         self.loader._record_undo(lambda name=name: self.scene.spawn_egg_items.pop(name, None))
         if pyglet.options["headless"]:

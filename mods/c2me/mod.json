@@ -1,0 +1,1 @@
+{"id":"c2me","name":"C2ME","version":"0.4.1-beta.1.0-py1","description":"Bounded concurrent terrain prefetch and player-distance scheduling for the native chunk streamer.","dependencies":["fabric-api"],"documentation":"mods/docs/dependency-update.md"}

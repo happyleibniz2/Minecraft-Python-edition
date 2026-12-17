@@ -1,0 +1,2080 @@
+[
+  {
+    "archive": "BiomesOPlenty-fabric-26.4-26.3.0.0.31.jar",
+    "sha256": "95cc3858fea65b0b81e4cc699b47a7108d3d56a07771eeb967ad5cfce7efbb42",
+    "classes": 293,
+    "source_files": 251,
+    "classes_mapped": 293,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "BiomesOPlenty-fabric-26.4-26.3.0.0.31.jar!/META-INF/jars/core-3.6.7.jar",
+    "sha256": "5a6a12f017acf3beaf9b29b8dcfb408e9f56e70e9e5acce1f4a688784b034ee9",
+    "classes": 140,
+    "source_files": 101,
+    "classes_mapped": 140,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "BiomesOPlenty-fabric-26.4-26.3.0.0.31.jar!/META-INF/jars/jsr305-3.0.2.jar",
+    "sha256": "af9ea084599634edd164fdaf9d0a5bad5ab4c8c4898de1d81614b85dfb1e7e1d",
+    "classes": 35,
+    "source_files": 31,
+    "classes_mapped": 35,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "BiomesOPlenty-fabric-26.4-26.3.0.0.31.jar!/META-INF/jars/toml-3.6.7.jar",
+    "sha256": "8a1a0e67feefcf0abf80496c0003ac54ace73c5b3a47f9e8dbea02573f70aeea",
+    "classes": 14,
+    "source_files": 14,
+    "classes_mapped": 14,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "BiomesOPlenty-fabric-26.4-26.3.0.0.31.jar!/META-INF/jars/typetools-0.6.3.jar",
+    "sha256": "e5aaad77a23d10c925230842484707fbc79d227e0bec7cf69bf833b1bd27946b",
+    "classes": 8,
+    "source_files": 2,
+    "classes_mapped": 8,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "c2me-fabric-mc26.2-0.4.1-beta.1.0.jar",
+    "sha256": "aaa2d1c54126de073df5413e8ffe329d0cd5d67c3c4fe1647032c294d0e46fb0",
+    "classes": 2,
+    "source_files": 2,
+    "classes_mapped": 2,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "c2me-fabric-mc26.2-0.4.1-beta.1.0.jar!/META-INF/jars/asyncutil-0.1.0.jar",
+    "sha256": "a400b26d460730518a6af2536e1ff37f0d677a70b3afa121ea5c08de9630f13c",
+    "classes": 90,
+    "source_files": 30,
+    "classes_mapped": 90,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "c2me-fabric-mc26.2-0.4.1-beta.1.0.jar!/META-INF/jars/c2me-fabric-base-mc26.2-0.4.1-beta.1.0-all.jar",
+    "sha256": "913a40f8a26be4105d280dc0d2100d6e3367dc68963c7adb73e61148039ffd5a",
+    "classes": 169,
+    "source_files": 141,
+    "classes_mapped": 169,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "c2me-fabric-mc26.2-0.4.1-beta.1.0.jar!/META-INF/jars/c2me-fabric-client-uncapvd-mc26.2-0.4.1-beta.1.0.jar",
+    "sha256": "580189c1263375809d410f911e08dbe15acb7904ca0375bfe895f3fbdc033e7b",
+    "classes": 10,
+    "source_files": 10,
+    "classes_mapped": 10,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "c2me-fabric-mc26.2-0.4.1-beta.1.0.jar!/META-INF/jars/c2me-fabric-fixes-chunkio-threading-issues-mc26.2-0.4.1-beta.1.0.jar",
+    "sha256": "619fd1c3a6d01ca85abc7bed75e53e87f720a8f0af0dfcf3cd24612ef84a4bb5",
+    "classes": 4,
+    "source_files": 3,
+    "classes_mapped": 4,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "c2me-fabric-mc26.2-0.4.1-beta.1.0.jar!/META-INF/jars/c2me-fabric-fixes-general-threading-issues-mc26.2-0.4.1-beta.1.0.jar",
+    "sha256": "43d3050bf8970de577f701d0f5d5b90a8dd362956f23429a2fc57338c6e20476",
+    "classes": 5,
+    "source_files": 5,
+    "classes_mapped": 5,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "c2me-fabric-mc26.2-0.4.1-beta.1.0.jar!/META-INF/jars/c2me-fabric-fixes-worldgen-threading-issues-mc26.2-0.4.1-beta.1.0.jar",
+    "sha256": "8f0e98b4abafe4f8df165c70c33fe27bca503993673b7adfd31f475dc321a4e0",
+    "classes": 51,
+    "source_files": 46,
+    "classes_mapped": 51,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "c2me-fabric-mc26.2-0.4.1-beta.1.0.jar!/META-INF/jars/c2me-fabric-fixes-worldgen-vanilla-bugs-mc26.2-0.4.1-beta.1.0.jar",
+    "sha256": "0969f760e8d74e079d0170016c6a9d1a28ab4fefbd9b424ed28a7038bba31729",
+    "classes": 3,
+    "source_files": 2,
+    "classes_mapped": 3,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "c2me-fabric-mc26.2-0.4.1-beta.1.0.jar!/META-INF/jars/c2me-fabric-notickvd-mc26.2-0.4.1-beta.1.0.jar",
+    "sha256": "01be5b930484182c721eb92e59e9f1104905532098cb6aef3269f734812d9eb9",
+    "classes": 31,
+    "source_files": 30,
+    "classes_mapped": 31,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "c2me-fabric-mc26.2-0.4.1-beta.1.0.jar!/META-INF/jars/c2me-fabric-opts-allocs-mc26.2-0.4.1-beta.1.0.jar",
+    "sha256": "b3c5398c935643c010bb38b7054f94547a437b555e0ec074a16cfddf46402857",
+    "classes": 17,
+    "source_files": 17,
+    "classes_mapped": 17,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "c2me-fabric-mc26.2-0.4.1-beta.1.0.jar!/META-INF/jars/c2me-fabric-opts-chunkio-mc26.2-0.4.1-beta.1.0.jar",
+    "sha256": "09a429497b65b02313d8c24e00950c079e4c378502242b5af01c7a77918d9739",
+    "classes": 5,
+    "source_files": 5,
+    "classes_mapped": 5,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "c2me-fabric-mc26.2-0.4.1-beta.1.0.jar!/META-INF/jars/c2me-fabric-opts-dfc-mc26.2-0.4.1-beta.1.0.jar",
+    "sha256": "b5e8827458bdef0d68071659706ec9153d71159f229ee6669a7e5839a8143720",
+    "classes": 140,
+    "source_files": 106,
+    "classes_mapped": 140,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "c2me-fabric-mc26.2-0.4.1-beta.1.0.jar!/META-INF/jars/c2me-fabric-opts-math-mc26.2-0.4.1-beta.1.0.jar",
+    "sha256": "10e364d1724dde9f62a3c2d09948359c2d1e3d69a6197b1b286fc00e16949715",
+    "classes": 3,
+    "source_files": 3,
+    "classes_mapped": 3,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "c2me-fabric-mc26.2-0.4.1-beta.1.0.jar!/META-INF/jars/c2me-fabric-opts-natives-math-mc26.2-0.4.1-beta.1.0.jar",
+    "sha256": "a714251a7906df0e530c0f9c9eeddc29804a78643cc5b2a32c692d1c0ccdff1d",
+    "classes": 21,
+    "source_files": 18,
+    "classes_mapped": 21,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "c2me-fabric-mc26.2-0.4.1-beta.1.0.jar!/META-INF/jars/c2me-fabric-opts-scheduling-mc26.2-0.4.1-beta.1.0.jar",
+    "sha256": "35238974ec1328039b148637e32578b94f3c0f3944de051055244030d90bdb05",
+    "classes": 24,
+    "source_files": 23,
+    "classes_mapped": 24,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "c2me-fabric-mc26.2-0.4.1-beta.1.0.jar!/META-INF/jars/c2me-fabric-opts-worldgen-general-mc26.2-0.4.1-beta.1.0.jar",
+    "sha256": "1cc37a25a99d1614f02f67fd164e919e789d5f554bdcc8db38c0b2050e83190a",
+    "classes": 6,
+    "source_files": 6,
+    "classes_mapped": 6,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "c2me-fabric-mc26.2-0.4.1-beta.1.0.jar!/META-INF/jars/c2me-fabric-opts-worldgen-vanilla-mc26.2-0.4.1-beta.1.0.jar",
+    "sha256": "4228a6598d8da78a96d1c12d40ebdf748aa6e045535fe0485b7e1be207385454",
+    "classes": 9,
+    "source_files": 7,
+    "classes_mapped": 9,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "c2me-fabric-mc26.2-0.4.1-beta.1.0.jar!/META-INF/jars/c2me-fabric-rewrites-chunk-serializer-mc26.2-0.4.1-beta.1.0.jar",
+    "sha256": "236519b6db6778e2c51c69cba8826ce9b21d89c56823fac2d72be642a0a87cf4",
+    "classes": 20,
+    "source_files": 19,
+    "classes_mapped": 20,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "c2me-fabric-mc26.2-0.4.1-beta.1.0.jar!/META-INF/jars/c2me-fabric-rewrites-chunk-system-mc26.2-0.4.1-beta.1.0.jar",
+    "sha256": "32c224510e6fd77ad76a1bb3325b5c57b86095d63170f438a34a9c6f4da4fc64",
+    "classes": 59,
+    "source_files": 55,
+    "classes_mapped": 59,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "c2me-fabric-mc26.2-0.4.1-beta.1.0.jar!/META-INF/jars/c2me-fabric-rewrites-chunkio-mc26.2-0.4.1-beta.1.0.jar",
+    "sha256": "6f27c8106b616d590756153e0ffb2c07147c0fc259a929a13dc5210f9ed5d0a4",
+    "classes": 8,
+    "source_files": 6,
+    "classes_mapped": 8,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "c2me-fabric-mc26.2-0.4.1-beta.1.0.jar!/META-INF/jars/c2me-fabric-server-utils-mc26.2-0.4.1-beta.1.0.jar",
+    "sha256": "d75b7ba739da381637e4975a3ec8c016124707de960598392e5191e9082fc820",
+    "classes": 3,
+    "source_files": 3,
+    "classes_mapped": 3,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "c2me-fabric-mc26.2-0.4.1-beta.1.0.jar!/META-INF/jars/c2me-fabric-threading-lighting-mc26.2-0.4.1-beta.1.0.jar",
+    "sha256": "6849b9835675c0d47d14a5245127604cf6caa66fe17ff28d9eb97fe3ec27edb4",
+    "classes": 4,
+    "source_files": 4,
+    "classes_mapped": 4,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "c2me-fabric-mc26.2-0.4.1-beta.1.0.jar!/META-INF/jars/caffeine-3.2.1.jar",
+    "sha256": "e976971acbb33f3fdff1eb104399c63dca6ff0986956b791b03354efdc40e81f",
+    "classes": 709,
+    "source_files": 605,
+    "classes_mapped": 709,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "c2me-fabric-mc26.2-0.4.1-beta.1.0.jar!/META-INF/jars/core-3.6.5.jar",
+    "sha256": "a2c178dbd6d33ea94b1289f0d1323ae3ef1d01d792f460cee3c4e98ffeeb05f7",
+    "classes": 138,
+    "source_files": 99,
+    "classes_mapped": 138,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "c2me-fabric-mc26.2-0.4.1-beta.1.0.jar!/META-INF/jars/exp4j-0.4.8.jar",
+    "sha256": "3474ade61d228afb14fa927f7437bdfc8e8a026585fcb90106ff51dd0b444d73",
+    "classes": 51,
+    "source_files": 19,
+    "classes_mapped": 51,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "c2me-fabric-mc26.2-0.4.1-beta.1.0.jar!/META-INF/jars/jctools-core-4.0.5.jar",
+    "sha256": "bd6697042dc230a17a1643c7a0cad72a8d01567b22ed67cd92ee704db104b134",
+    "classes": 352,
+    "source_files": 309,
+    "classes_mapped": 352,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "c2me-fabric-mc26.2-0.4.1-beta.1.0.jar!/META-INF/jars/mixinsquared-fabric-0.3.7-beta.1.jar",
+    "sha256": "1ecdfa399549500542f0014535e16941eb0c73fc9dd78ce59464f02d20167e30",
+    "classes": 75,
+    "source_files": 70,
+    "classes_mapped": 75,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "c2me-fabric-mc26.2-0.4.1-beta.1.0.jar!/META-INF/jars/reactive-streams-1.0.4.jar",
+    "sha256": "822d75732dc3c5706f27fc2d768e9d0ff5f782f7840bfaacb1cc180e565ef453",
+    "classes": 13,
+    "source_files": 5,
+    "classes_mapped": 13,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "c2me-fabric-mc26.2-0.4.1-beta.1.0.jar!/META-INF/jars/rxjava-3.1.12.jar",
+    "sha256": "39ebfaed6929d9ecee2769a2e1227ea918df2c5515da6476f4dd12a056205c58",
+    "classes": 1758,
+    "source_files": 849,
+    "classes_mapped": 1758,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "c2me-fabric-mc26.2-0.4.1-beta.1.0.jar!/META-INF/jars/tests-mc26.2-0.4.1-beta.1.0.jar",
+    "sha256": "d28aaefb62354ccda8cdfc742a1ee323a16f228f265bfba172645aedf832d0ba",
+    "classes": 0,
+    "source_files": 0,
+    "classes_mapped": 0,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "c2me-fabric-mc26.2-0.4.1-beta.1.0.jar!/META-INF/jars/toml-3.6.5.jar",
+    "sha256": "495b8f401f86558b17f3ecbd9507e12a216a1d9ec13cf03f509416d5013baa86",
+    "classes": 14,
+    "source_files": 14,
+    "classes_mapped": 14,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar",
+    "sha256": "5bf15ee491a90b917700bf2596d36fe3c1342d38821fc71b9424b43e53f7252d",
+    "classes": 1698,
+    "source_files": 1235,
+    "classes_mapped": 1698,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-advancement-api-v1-1.0.11+766e951ba2.jar",
+    "sha256": "848076bc33542ff936d42912343a681a4acccd2320dc45ecc6ba3fc9e58649b7",
+    "classes": 15,
+    "source_files": 12,
+    "classes_mapped": 15,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-api-0.169.2+26.4.jar",
+    "sha256": "ead38b1936a284ca358090ed51bfb477d33f66314e7f717b6794e556a3c08f14",
+    "classes": 0,
+    "source_files": 0,
+    "classes_mapped": 0,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-api-0.169.2+26.4.jar!/META-INF/jars/fabric-advancement-api-v1-1.0.11+766e951ba2.jar",
+    "sha256": "ff65e37ca264b2a1193fd38e74d43290ab693956bb7ad9b666d28e25bd288bb2",
+    "classes": 15,
+    "source_files": 12,
+    "classes_mapped": 15,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-api-0.169.2+26.4.jar!/META-INF/jars/fabric-api-base-2.1.2+59cb0b3ba2.jar",
+    "sha256": "564043d831991acc9c7f80332a4879796d0400c2b661bea352d244d92f657ed8",
+    "classes": 30,
+    "source_files": 20,
+    "classes_mapped": 30,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-api-0.169.2+26.4.jar!/META-INF/jars/fabric-api-lookup-api-v1-2.0.31+24b2efa9a2.jar",
+    "sha256": "b0ad4ed59e16b57c04c9a914993ea2b71060381b109e0cd02425c31eeb2fbf3b",
+    "classes": 34,
+    "source_files": 27,
+    "classes_mapped": 34,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-api-0.169.2+26.4.jar!/META-INF/jars/fabric-biome-api-v1-20.2.7+2519ef36a2.jar",
+    "sha256": "a65302a5324b46aee53a01cd14475bdc621a13b89e658db4a3ad034733c95baa",
+    "classes": 59,
+    "source_files": 45,
+    "classes_mapped": 59,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-api-0.169.2+26.4.jar!/META-INF/jars/fabric-block-api-v1-3.2.0+766e951ba2.jar",
+    "sha256": "ce18c1aef428ccaf24d85056f17bd8d2cd3fb24cf3d8ec97f5eb4356a37828ce",
+    "classes": 42,
+    "source_files": 38,
+    "classes_mapped": 42,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-api-0.169.2+26.4.jar!/META-INF/jars/fabric-block-getter-api-v2-2.0.15+42ae23a1a2.jar",
+    "sha256": "7874c00c8a74b7dc63f8a01b68e3d83346e4bd9b6a9b5516fb47fcc53f0ab795",
+    "classes": 13,
+    "source_files": 13,
+    "classes_mapped": 13,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-api-0.169.2+26.4.jar!/META-INF/jars/fabric-command-api-v2-4.0.4+0d7d78eda2.jar",
+    "sha256": "818c979a6832171973b2b7c4d0d20c23ec0ad214adc5c55a3478076ecc35b5b6",
+    "classes": 27,
+    "source_files": 26,
+    "classes_mapped": 27,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-api-0.169.2+26.4.jar!/META-INF/jars/fabric-content-registries-v0-16.0.1+10acde1ba2.jar",
+    "sha256": "6906d1e632479476f140224501d79033e06cc454336a5e889f1bf3b73ff3fdd4",
+    "classes": 32,
+    "source_files": 27,
+    "classes_mapped": 32,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-api-0.169.2+26.4.jar!/META-INF/jars/fabric-convention-tags-v2-4.12.4+f30078ada2.jar",
+    "sha256": "389d3d0e9266637cba138971821c57cb9b48acc042d8bbeb117a5f3e72e79b2f",
+    "classes": 19,
+    "source_files": 18,
+    "classes_mapped": 19,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-api-0.169.2+26.4.jar!/META-INF/jars/fabric-crash-report-info-v1-1.0.11+24b2efa9a2.jar",
+    "sha256": "d2f9a943e13741d1d368801eed969c4bc4d5cd651055e6d6786d297a5cba6828",
+    "classes": 6,
+    "source_files": 5,
+    "classes_mapped": 6,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-api-0.169.2+26.4.jar!/META-INF/jars/fabric-creative-tab-api-v1-5.0.32+766e951ba2.jar",
+    "sha256": "c87d42b4cb0aaa1a4f80bb1d814e3a32b802fdd332a5bbaf28ff3702f5058a4b",
+    "classes": 24,
+    "source_files": 18,
+    "classes_mapped": 24,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-api-0.169.2+26.4.jar!/META-INF/jars/fabric-data-attachment-api-v1-2.2.51+69b04459a2.jar",
+    "sha256": "4cc0f44477146776d7b1e253f39b5ad2d7c53849c3875cfb51b83447e952df4d",
+    "classes": 60,
+    "source_files": 50,
+    "classes_mapped": 60,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-api-0.169.2+26.4.jar!/META-INF/jars/fabric-data-generation-api-v1-28.0.13+a2876701a2.jar",
+    "sha256": "8e6efb0a2d3c76dee6997c9e7a8a449458046226129b8af835a7f24a9d78b8a7",
+    "classes": 104,
+    "source_files": 77,
+    "classes_mapped": 104,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-api-0.169.2+26.4.jar!/META-INF/jars/fabric-debug-api-v1-1.0.12+dc58e406a2.jar",
+    "sha256": "9bf29de8eb0079f2b47b9f4ec11c42b450ef95d086958cace72af9c7cca0b332",
+    "classes": 22,
+    "source_files": 20,
+    "classes_mapped": 22,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-api-0.169.2+26.4.jar!/META-INF/jars/fabric-dimensions-v1-5.1.29+766e951ba2.jar",
+    "sha256": "477df4557f299f2c517f4071fa20505750bd18295da52e5f5680bdc34ea73507",
+    "classes": 17,
+    "source_files": 16,
+    "classes_mapped": 17,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-api-0.169.2+26.4.jar!/META-INF/jars/fabric-entity-events-v1-6.0.11+766e951ba2.jar",
+    "sha256": "af2b042b29c1222222bb6130aca058d1a51ebb1da9e56ddd0285af005b6341d4",
+    "classes": 62,
+    "source_files": 30,
+    "classes_mapped": 62,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-api-0.169.2+26.4.jar!/META-INF/jars/fabric-events-interaction-v0-5.3.21+766e951ba2.jar",
+    "sha256": "eb73ee590107a75b07af0128ba9f27b34e4894b6cebf434afba5d489c8e0342a",
+    "classes": 49,
+    "source_files": 34,
+    "classes_mapped": 49,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-api-0.169.2+26.4.jar!/META-INF/jars/fabric-game-rule-api-v1-5.0.4+a2876701a2.jar",
+    "sha256": "1379b7022170262c89a6199bee7eb50f10815f9d15059095437ffde267d61cd9",
+    "classes": 30,
+    "source_files": 24,
+    "classes_mapped": 30,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-api-0.169.2+26.4.jar!/META-INF/jars/fabric-item-api-v1-15.0.6+766e951ba2.jar",
+    "sha256": "c22f1b8c46ddae3bca11c606c177f00ae258e7db39583c596058f5667be9ca93",
+    "classes": 66,
+    "source_files": 53,
+    "classes_mapped": 66,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-api-0.169.2+26.4.jar!/META-INF/jars/fabric-key-mapping-api-v1-2.1.4+43822102a2.jar",
+    "sha256": "5534011607cbc92c0065ad5ce33f526ce1a6131696e0b657f27e8fbaebba1e40",
+    "classes": 20,
+    "source_files": 16,
+    "classes_mapped": 20,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-api-0.169.2+26.4.jar!/META-INF/jars/fabric-lifecycle-events-v1-4.1.15+766e951ba2.jar",
+    "sha256": "7304ac2d315adda9f120fd01e1a41aef8b72834a0961484da7d20f6fc3db09a5",
+    "classes": 89,
+    "source_files": 50,
+    "classes_mapped": 89,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-api-0.169.2+26.4.jar!/META-INF/jars/fabric-loot-api-v3-4.0.19+766e951ba2.jar",
+    "sha256": "ca06cae0c89354c4b6ce67f51e64b4941bb978f01801550092f19e30ac07db34",
+    "classes": 22,
+    "source_files": 18,
+    "classes_mapped": 22,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-api-0.169.2+26.4.jar!/META-INF/jars/fabric-menu-api-v1-2.0.46+a2876701a2.jar",
+    "sha256": "ea43b06287b7950c1c50ee129e60e6cbb1268d56b001effd30a3c1af26b21b27",
+    "classes": 13,
+    "source_files": 11,
+    "classes_mapped": 13,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-api-0.169.2+26.4.jar!/META-INF/jars/fabric-message-api-v1-7.1.4+766e951ba2.jar",
+    "sha256": "f921ae8eddbcb6d51f47e4b88c4a68db6f45d2dc61b89f86f00bf90110dac778",
+    "classes": 42,
+    "source_files": 12,
+    "classes_mapped": 42,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-api-0.169.2+26.4.jar!/META-INF/jars/fabric-mod-protocol-api-v1-1.0.4+74597492a2.jar",
+    "sha256": "5cba59c19211a24a9a8c6a5c9d71fba5a5aca61b1a2f8d3a508338bc33ebed59",
+    "classes": 36,
+    "source_files": 32,
+    "classes_mapped": 36,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-api-0.169.2+26.4.jar!/META-INF/jars/fabric-model-loading-api-v1-8.1.2+676b821da2.jar",
+    "sha256": "a160ec6fcc29797dc7887a8b61c74091ebc25b0d11d1cfe4518cfa0beeaa3b82",
+    "classes": 64,
+    "source_files": 35,
+    "classes_mapped": 64,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-api-0.169.2+26.4.jar!/META-INF/jars/fabric-networking-api-v1-6.4.8+766e951ba2.jar",
+    "sha256": "04dd105f0a590c535d14603948670d1711bbc20984f963324e25752e46f76009",
+    "classes": 172,
+    "source_files": 114,
+    "classes_mapped": 172,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-api-0.169.2+26.4.jar!/META-INF/jars/fabric-object-builder-api-v1-25.0.16+766e951ba2.jar",
+    "sha256": "bf367ef9c653cf2f95c0f88bcabdf394342599b66f28f4a1e93e30bb406d7e32",
+    "classes": 44,
+    "source_files": 33,
+    "classes_mapped": 44,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-api-0.169.2+26.4.jar!/META-INF/jars/fabric-particles-v1-5.0.40+766e951ba2.jar",
+    "sha256": "9317282d106bd48bb65b0ee9cbb412efff8520aa6a2f902fb2f8baae9eb69cd1",
+    "classes": 41,
+    "source_files": 32,
+    "classes_mapped": 41,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-api-0.169.2+26.4.jar!/META-INF/jars/fabric-permission-api-v1-2.0.5+80c3ccf7a2.jar",
+    "sha256": "bbda83051c93fcfe05928c5f243d344293838133758b977af1b711c3bf948a56",
+    "classes": 30,
+    "source_files": 24,
+    "classes_mapped": 30,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-api-0.169.2+26.4.jar!/META-INF/jars/fabric-recipe-api-v1-10.0.23+766e951ba2.jar",
+    "sha256": "e2207656604ee60e2acb8b1cfc74eb22c36a448e41ea0769ab198aefb7aa0e45",
+    "classes": 62,
+    "source_files": 56,
+    "classes_mapped": 62,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-api-0.169.2+26.4.jar!/META-INF/jars/fabric-registry-sync-v0-8.1.12+766e951ba2.jar",
+    "sha256": "9e87b3322b321d48116bd10cbfef9d4987ac2a7452c7948f77d8f74be8296fcc",
+    "classes": 78,
+    "source_files": 68,
+    "classes_mapped": 78,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-api-0.169.2+26.4.jar!/META-INF/jars/fabric-renderer-api-v1-18.0.1+8eb81800a2.jar",
+    "sha256": "4fd37c1f70101f57e9e07454ba88e783718044c92856700cf17e3a2e5b7c234e",
+    "classes": 91,
+    "source_files": 78,
+    "classes_mapped": 91,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-api-0.169.2+26.4.jar!/META-INF/jars/fabric-renderer-indigo-10.0.1+76773767a2.jar",
+    "sha256": "77cfb2e32af6917a48df88999c671c480458f1bfbd8ee435490ff8b06c99378a",
+    "classes": 57,
+    "source_files": 39,
+    "classes_mapped": 57,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-api-0.169.2+26.4.jar!/META-INF/jars/fabric-rendering-fluids-v1-7.0.2+97453797a2.jar",
+    "sha256": "709cd8bf9fa4913b74bc93cd60b665f6eeaecce4160149d1f48920c55b9429c0",
+    "classes": 12,
+    "source_files": 10,
+    "classes_mapped": 12,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-api-0.169.2+26.4.jar!/META-INF/jars/fabric-rendering-v1-30.0.3+766e951ba2.jar",
+    "sha256": "355b94590fa645a244677a323b05b86fdb7c1f8c9df97081b2eadc53fc6f3620",
+    "classes": 166,
+    "source_files": 128,
+    "classes_mapped": 166,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-api-0.169.2+26.4.jar!/META-INF/jars/fabric-resource-conditions-api-v1-7.0.3+a2876701a2.jar",
+    "sha256": "6c1bf73243d87af27c830c22d4fd3fc05d3d6b1306578c3a702771b4cecf20ae",
+    "classes": 30,
+    "source_files": 28,
+    "classes_mapped": 30,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-api-0.169.2+26.4.jar!/META-INF/jars/fabric-resource-loader-v0-3.3.36+4fc5413fa2.jar",
+    "sha256": "dfcd3ace000a7a86c8a9fbec76d3e8c76e9a3729de342dfe1c441c23436d7e79",
+    "classes": 11,
+    "source_files": 10,
+    "classes_mapped": 11,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-api-0.169.2+26.4.jar!/META-INF/jars/fabric-resource-loader-v1-3.1.8+3a278143a2.jar",
+    "sha256": "9230af752ad92057b1cacffa813bbe1fddc56582dd809d8516b4ed3f6cf32e74",
+    "classes": 77,
+    "source_files": 62,
+    "classes_mapped": 77,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-api-0.169.2+26.4.jar!/META-INF/jars/fabric-screen-api-v1-6.0.8+766e951ba2.jar",
+    "sha256": "a2092ea81789d1195e2641991d63b31489985703b3f9cbfcd7aa378cfa9c60c1",
+    "classes": 49,
+    "source_files": 19,
+    "classes_mapped": 49,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-api-0.169.2+26.4.jar!/META-INF/jars/fabric-serialization-api-v1-2.0.13+c31dc046a2.jar",
+    "sha256": "2df5259eee33bd968c83f06f5182467b11fab5b1fc4f1dc677570c5d6f07d1bf",
+    "classes": 14,
+    "source_files": 12,
+    "classes_mapped": 14,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-api-0.169.2+26.4.jar!/META-INF/jars/fabric-sound-api-v1-2.0.11+24b2efa9a2.jar",
+    "sha256": "5b9cf92c838c0227455cf9d02572b26f6f7765ce94f46f911ba832ac38a464c5",
+    "classes": 5,
+    "source_files": 5,
+    "classes_mapped": 5,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-api-0.169.2+26.4.jar!/META-INF/jars/fabric-tag-api-v1-2.1.20+24b2efa9a2.jar",
+    "sha256": "16c431789b2586a3ec572c9d571c594438e7f3b236e7df88b05dd8dfb86f1b4c",
+    "classes": 28,
+    "source_files": 24,
+    "classes_mapped": 28,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-api-0.169.2+26.4.jar!/META-INF/jars/fabric-transfer-api-v1-8.0.40+e9f57327a2.jar",
+    "sha256": "703da925e2fe8e94b1522f85ab2f44b171f9338e656adfa39b0004937594b571",
+    "classes": 132,
+    "source_files": 101,
+    "classes_mapped": 132,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-api-0.169.2+26.4.jar!/META-INF/jars/fabric-transitive-access-wideners-v1-9.0.8+fae1020ba2.jar",
+    "sha256": "ee72ba56824ed9be6105abfa0ab04a3f569670b845eb53725e99c9aa016142ad",
+    "classes": 0,
+    "source_files": 0,
+    "classes_mapped": 0,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-api-base-2.1.2+59cb0b3ba2.jar",
+    "sha256": "a25f42deed96d61b7e2680f1b54eb8191ea2d8b2b74d10daddd6f4766b095b0f",
+    "classes": 30,
+    "source_files": 20,
+    "classes_mapped": 30,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-api-lookup-api-v1-2.0.31+24b2efa9a2.jar",
+    "sha256": "10ff8ec83255a38c1b617fe5ec6135b0dd40e570f1cd1df6069763a0fac02c72",
+    "classes": 34,
+    "source_files": 27,
+    "classes_mapped": 34,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-biome-api-v1-20.2.7+2519ef36a2.jar",
+    "sha256": "78aef79c59462b6c0301defe6c7360501b6fdff1049e8cc921f68df38e4a21f7",
+    "classes": 59,
+    "source_files": 45,
+    "classes_mapped": 59,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-block-api-v1-3.2.0+766e951ba2.jar",
+    "sha256": "c0554b5a741cd962472649e67ff2248c3b2d95a739d8fa24f9a490e3ca103e37",
+    "classes": 42,
+    "source_files": 38,
+    "classes_mapped": 42,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-block-getter-api-v2-2.0.15+42ae23a1a2.jar",
+    "sha256": "a6541c574ae200c4e1625ccdb26169f4fb0f1efa42b4048c267cdbe06dbbbf46",
+    "classes": 13,
+    "source_files": 13,
+    "classes_mapped": 13,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-client-gametest-api-v1-6.0.24+fae1020ba2.jar",
+    "sha256": "66f4f930bf373bcf842f615084e69364f3ca62653072a3a068db3694728f6c73",
+    "classes": 89,
+    "source_files": 80,
+    "classes_mapped": 89,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-command-api-v2-4.0.4+0d7d78eda2.jar",
+    "sha256": "e9ac5bfb9fec42f55517077f698ec75cc4109a18b6d3bda582697189e751f7a6",
+    "classes": 27,
+    "source_files": 26,
+    "classes_mapped": 27,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-content-registries-v0-16.0.1+10acde1ba2.jar",
+    "sha256": "1282d02c7f518ec715adecfc2cbc9534f1aa37a44e6ab2ab4bb2536277356c27",
+    "classes": 32,
+    "source_files": 27,
+    "classes_mapped": 32,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-convention-tags-v2-4.12.4+f30078ada2.jar",
+    "sha256": "0df468b77cc789174721999b75f17da80176610e35cf84886e199ce6ea9e99fb",
+    "classes": 19,
+    "source_files": 18,
+    "classes_mapped": 19,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-crash-report-info-v1-1.0.11+24b2efa9a2.jar",
+    "sha256": "1a3605241ac215c11cfaa9836bb098b9fac377486daadbd380ec46770bca1ee9",
+    "classes": 6,
+    "source_files": 5,
+    "classes_mapped": 6,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-creative-tab-api-v1-5.0.32+766e951ba2.jar",
+    "sha256": "6653317f05a93f36ec7befd5f3a6fc0f100e4db49c17828a6b141b9bdaccea0d",
+    "classes": 24,
+    "source_files": 18,
+    "classes_mapped": 24,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-data-attachment-api-v1-2.2.51+69b04459a2.jar",
+    "sha256": "a1ee306f80d4e4bb2461b9003a954b4ab7033409eb3279fff6bb4ffa2df7077a",
+    "classes": 60,
+    "source_files": 50,
+    "classes_mapped": 60,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-data-generation-api-v1-28.0.13+a2876701a2.jar",
+    "sha256": "08bb7ffb2f0ef6ed472041e56633703bce30487ac154a38b4540c0b4ae32cce2",
+    "classes": 104,
+    "source_files": 77,
+    "classes_mapped": 104,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-debug-api-v1-1.0.12+dc58e406a2.jar",
+    "sha256": "0c3e48845850b228b9c8aceb38fd131fa7a081fdd15416712d9cfa2666ef3cbf",
+    "classes": 22,
+    "source_files": 20,
+    "classes_mapped": 22,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-dimensions-v1-5.1.29+766e951ba2.jar",
+    "sha256": "0dc09b00a5eeab882c5155df797f8ca8bb576b743371439dbf7b9d098d99e718",
+    "classes": 17,
+    "source_files": 16,
+    "classes_mapped": 17,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-entity-events-v1-6.0.11+766e951ba2.jar",
+    "sha256": "ec33a430f4925db2b4ee096ecd33e1c41f7e68fbfa2b9c81b24b88ff766c6ba8",
+    "classes": 62,
+    "source_files": 30,
+    "classes_mapped": 62,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-events-interaction-v0-5.3.21+766e951ba2.jar",
+    "sha256": "d4975fedef7dddb9b726859b60ee75e7012f1cee6bc79ae14137d5729c792906",
+    "classes": 49,
+    "source_files": 34,
+    "classes_mapped": 49,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-game-rule-api-v1-5.0.4+a2876701a2.jar",
+    "sha256": "d3b2b84d3c021331d6d4d297df5185a79227481b92cf557d384424159743bcbe",
+    "classes": 30,
+    "source_files": 24,
+    "classes_mapped": 30,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-item-api-v1-15.0.6+766e951ba2.jar",
+    "sha256": "037aaa0152e49f1279648d12291b07ea9a0c288d2ee7351ae4d7c5f1291739a0",
+    "classes": 66,
+    "source_files": 53,
+    "classes_mapped": 66,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-key-mapping-api-v1-2.1.4+43822102a2.jar",
+    "sha256": "50d5ff49e15e66e07470c4e326c6d8afa615a3fbed0afdb0ae25c3211d1197ac",
+    "classes": 20,
+    "source_files": 16,
+    "classes_mapped": 20,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-lifecycle-events-v1-4.1.15+766e951ba2.jar",
+    "sha256": "220ce282baa60ce114ef1ec6a32c4a6215ac8f37dc2fe6b82183695938223655",
+    "classes": 89,
+    "source_files": 50,
+    "classes_mapped": 89,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-loot-api-v3-4.0.19+766e951ba2.jar",
+    "sha256": "ef499eb2774a1fbf6f75bfafb9177c7690fcb8083063259a0c4a298355374c14",
+    "classes": 22,
+    "source_files": 18,
+    "classes_mapped": 22,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-menu-api-v1-2.0.46+a2876701a2.jar",
+    "sha256": "39b0804396f5603784795aebab13e052200254fa55a91f134e76f60fa7bc1746",
+    "classes": 13,
+    "source_files": 11,
+    "classes_mapped": 13,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-message-api-v1-7.1.4+766e951ba2.jar",
+    "sha256": "dc4b43b39af3468a8efa7c997370d54aa1373f88262c8a9918129e8ef333c915",
+    "classes": 42,
+    "source_files": 12,
+    "classes_mapped": 42,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-mod-protocol-api-v1-1.0.4+74597492a2.jar",
+    "sha256": "22643419dbf44e8a7ec71c1bb560b7d8f5d25ad3e61cee5a9e3c930ba38a4666",
+    "classes": 36,
+    "source_files": 32,
+    "classes_mapped": 36,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-model-loading-api-v1-8.1.2+676b821da2.jar",
+    "sha256": "dca0c453aed9c6c7e50c90e6715e02409a11aa10a2db63d72b852c2c9d7b844c",
+    "classes": 64,
+    "source_files": 35,
+    "classes_mapped": 64,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-networking-api-v1-6.4.8+766e951ba2.jar",
+    "sha256": "7c542ec4636ab478dea206b59b008f654e3a3587e849f0d05d3796903e876716",
+    "classes": 172,
+    "source_files": 114,
+    "classes_mapped": 172,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-object-builder-api-v1-25.0.16+766e951ba2.jar",
+    "sha256": "5d0f38c5150f122a25d2f4960a1d0a36505074e9b493680103481869cd4a54b8",
+    "classes": 44,
+    "source_files": 33,
+    "classes_mapped": 44,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-particles-v1-5.0.40+766e951ba2.jar",
+    "sha256": "b05ff5df9351ac9b8c85c362ea5b1581f88dd5f46309625c2e0915bfffbe6ce9",
+    "classes": 41,
+    "source_files": 32,
+    "classes_mapped": 41,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-permission-api-v1-2.0.5+80c3ccf7a2.jar",
+    "sha256": "fce77a8a72b4bec115b9681b24d1f6f5a5c156db5dce12ae6597d80f9c3c9a57",
+    "classes": 30,
+    "source_files": 24,
+    "classes_mapped": 30,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-recipe-api-v1-10.0.23+766e951ba2.jar",
+    "sha256": "b37fa3d8d5c79d0aeba93f6ad29224ebb97d4eb0e5e19ebe46ce9b92e86211b5",
+    "classes": 62,
+    "source_files": 56,
+    "classes_mapped": 62,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-registry-sync-v0-8.1.12+766e951ba2.jar",
+    "sha256": "19e1b925c6340253ae8681d4d3513a3cd1b063d7613ecd2e82e11a42f8ccb7d0",
+    "classes": 78,
+    "source_files": 68,
+    "classes_mapped": 78,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-renderer-api-v1-18.0.1+8eb81800a2.jar",
+    "sha256": "aecc6b71717cdd6dda2a06846532076cca5f41993ee1aa45240170bf691d8503",
+    "classes": 91,
+    "source_files": 78,
+    "classes_mapped": 91,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-renderer-indigo-10.0.1+76773767a2.jar",
+    "sha256": "0146bd6692c484ce6039aa93783bb5632fa2df46f099e569ef82e169d5cccb63",
+    "classes": 57,
+    "source_files": 39,
+    "classes_mapped": 57,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-rendering-fluids-v1-7.0.2+97453797a2.jar",
+    "sha256": "cb98ed58ece34b9a5a7b60782ebe0f5db21ae6b8900faf6ef535e31f24db301d",
+    "classes": 12,
+    "source_files": 10,
+    "classes_mapped": 12,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-rendering-v1-30.0.3+766e951ba2.jar",
+    "sha256": "8b9e391bd7711a4a64276ba90d76a863b68197403df744ce0d08ef19b3e7d44a",
+    "classes": 166,
+    "source_files": 128,
+    "classes_mapped": 166,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-resource-conditions-api-v1-7.0.3+a2876701a2.jar",
+    "sha256": "f918fc6df3dbaa9e06d600251db153d96aa7f745e4056e8ca78f29cd372db316",
+    "classes": 30,
+    "source_files": 28,
+    "classes_mapped": 30,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-resource-loader-v0-3.3.36+4fc5413fa2.jar",
+    "sha256": "139bb8fbd96b2919fd548f8c22bbd4cebcca75c4fac25b6863cbb051794249b7",
+    "classes": 11,
+    "source_files": 10,
+    "classes_mapped": 11,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-resource-loader-v1-3.1.8+3a278143a2.jar",
+    "sha256": "e34fbee211ffb55d24b78297fb64dcb42e5b707ca92d7e1c53faa9867ca2fd51",
+    "classes": 77,
+    "source_files": 62,
+    "classes_mapped": 77,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-screen-api-v1-6.0.8+766e951ba2.jar",
+    "sha256": "425c02f04cc0902e57b39eb136a4c3c55f92efe9e3d053a0f44f2af173724257",
+    "classes": 49,
+    "source_files": 19,
+    "classes_mapped": 49,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-serialization-api-v1-2.0.13+c31dc046a2.jar",
+    "sha256": "2994800ee3682985d67a6d1fd64cd4bddebb3a4e230db0ec68b7c0546e47c150",
+    "classes": 14,
+    "source_files": 12,
+    "classes_mapped": 14,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-sound-api-v1-2.0.11+24b2efa9a2.jar",
+    "sha256": "52ac6eb92455c49db9f4d6072a11b7e6bff45ac7cd2da726f4b10c35af1e7886",
+    "classes": 5,
+    "source_files": 5,
+    "classes_mapped": 5,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-tag-api-v1-2.1.20+24b2efa9a2.jar",
+    "sha256": "fb6171f174b72c60c7ef78936625008da7baba0fddaec3b817a45b5044c4fd2d",
+    "classes": 28,
+    "source_files": 24,
+    "classes_mapped": 28,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-transfer-api-v1-8.0.40+e9f57327a2.jar",
+    "sha256": "5fe33ab888be5c78e0abc376bf102443b036fe621f549de213faceb1a7792f7d",
+    "classes": 132,
+    "source_files": 101,
+    "classes_mapped": 132,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "DistantHorizons-3.4.1-26.4-fabric-neoforge.jar!/META-INF/jars/fabric-transitive-access-wideners-v1-9.0.8+fae1020ba2.jar",
+    "sha256": "675de3084e2e610c2b60b744ff109d085623dd86c7ed3a53d8171f25217aff3c",
+    "classes": 0,
+    "source_files": 0,
+    "classes_mapped": 0,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-api-0.169.4+26.4.1.jar",
+    "sha256": "ecfe4b3de3fc4f071add624fed617db996c83e05e92a8596747a8000d95ea927",
+    "classes": 0,
+    "source_files": 0,
+    "classes_mapped": 0,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-api-0.169.4+26.4.1.jar!/META-INF/jars/fabric-advancement-api-v1-1.0.11+766e951b5a.jar",
+    "sha256": "ebd83aa0c0105975cf9b57be49e9ffe4732325e0d80d38465b27fdfb2e77ab40",
+    "classes": 15,
+    "source_files": 12,
+    "classes_mapped": 15,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-api-0.169.4+26.4.1.jar!/META-INF/jars/fabric-api-base-2.1.2+59cb0b3b5a.jar",
+    "sha256": "ae6c59e0d00e2552c40f3cf2ff29be33a1bb5efb0d38e79e25bd3b940536ecf3",
+    "classes": 30,
+    "source_files": 20,
+    "classes_mapped": 30,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-api-0.169.4+26.4.1.jar!/META-INF/jars/fabric-api-lookup-api-v1-2.0.31+24b2efa95a.jar",
+    "sha256": "eda21943f75137e183efbe8bf01981c9013f1b50abb53ef29321a1613b7b3b83",
+    "classes": 34,
+    "source_files": 27,
+    "classes_mapped": 34,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-api-0.169.4+26.4.1.jar!/META-INF/jars/fabric-biome-api-v1-20.2.9+2519ef365a.jar",
+    "sha256": "b4fc6dacb49af714bc0b268ae529726138161decf12efecd2bf5482ac86b2e59",
+    "classes": 59,
+    "source_files": 45,
+    "classes_mapped": 59,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-api-0.169.4+26.4.1.jar!/META-INF/jars/fabric-block-api-v1-3.2.0+766e951b5a.jar",
+    "sha256": "ca17ded5c7162e4380144685b9a27da9ef891bcf819faca62d7087a7bcb423ce",
+    "classes": 42,
+    "source_files": 38,
+    "classes_mapped": 42,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-api-0.169.4+26.4.1.jar!/META-INF/jars/fabric-block-getter-api-v2-2.0.15+42ae23a15a.jar",
+    "sha256": "d2004c0a9b227619fd77da6aaa7045460990e3bc71d0440615a909895394eb5a",
+    "classes": 13,
+    "source_files": 13,
+    "classes_mapped": 13,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-api-0.169.4+26.4.1.jar!/META-INF/jars/fabric-command-api-v2-4.0.5+327018c55a.jar",
+    "sha256": "555ff6b18647433909c647faa189d5c8ae9c7800ef4fe6a8656de0f69ddf4303",
+    "classes": 29,
+    "source_files": 28,
+    "classes_mapped": 29,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-api-0.169.4+26.4.1.jar!/META-INF/jars/fabric-content-registries-v0-16.0.2+eac8ed805a.jar",
+    "sha256": "c57298c9df8ee2de3c11c4c9fd90dbfffa82d2b92f81eade49e8e2a061a764b4",
+    "classes": 33,
+    "source_files": 28,
+    "classes_mapped": 33,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-api-0.169.4+26.4.1.jar!/META-INF/jars/fabric-convention-tags-v2-4.12.5+333dd3435a.jar",
+    "sha256": "03fe70b6f96329a64a948a970c66fa7a50dbfadbd139ce2adad1e62a2eac1341",
+    "classes": 19,
+    "source_files": 18,
+    "classes_mapped": 19,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-api-0.169.4+26.4.1.jar!/META-INF/jars/fabric-crash-report-info-v1-1.0.11+24b2efa95a.jar",
+    "sha256": "4b9a883d844b9ee4fd2a7481ae8bec4da863c81d4ee9b7938276159b6ef7924c",
+    "classes": 6,
+    "source_files": 5,
+    "classes_mapped": 6,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-api-0.169.4+26.4.1.jar!/META-INF/jars/fabric-creative-tab-api-v1-5.0.32+766e951b5a.jar",
+    "sha256": "956269c7fc168353d75a559ce46392e8b4cbcae1cbaddecf8923e47661bb8024",
+    "classes": 24,
+    "source_files": 18,
+    "classes_mapped": 24,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-api-0.169.4+26.4.1.jar!/META-INF/jars/fabric-data-attachment-api-v1-2.2.53+69b044595a.jar",
+    "sha256": "39e6067b001baa00351236e561c1fee5ee96692885f0b8522cd95937a8dd09d4",
+    "classes": 60,
+    "source_files": 50,
+    "classes_mapped": 60,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-api-0.169.4+26.4.1.jar!/META-INF/jars/fabric-data-generation-api-v1-28.0.15+a28767015a.jar",
+    "sha256": "a37841cc11db1df3fe6395bb87989167c5846ac09582f85067a0743f7532f2fb",
+    "classes": 104,
+    "source_files": 77,
+    "classes_mapped": 104,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-api-0.169.4+26.4.1.jar!/META-INF/jars/fabric-debug-api-v1-1.0.12+dc58e4065a.jar",
+    "sha256": "9fafb4485255c31d8a25e7a444d00b5dc81526244e1732c6996352e2b682edd9",
+    "classes": 22,
+    "source_files": 20,
+    "classes_mapped": 22,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-api-0.169.4+26.4.1.jar!/META-INF/jars/fabric-dimensions-v1-5.1.29+766e951b5a.jar",
+    "sha256": "0c51dc770a6c44ab181a9c0f68f7a28c5dac3aff996a4de8e2bc8ea65acf1610",
+    "classes": 17,
+    "source_files": 16,
+    "classes_mapped": 17,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-api-0.169.4+26.4.1.jar!/META-INF/jars/fabric-entity-events-v1-6.0.11+766e951b5a.jar",
+    "sha256": "31d885a1c8056c18e5282dd1d0401437bd96ee7ec9649a4c29882285a2fd58af",
+    "classes": 62,
+    "source_files": 30,
+    "classes_mapped": 62,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-api-0.169.4+26.4.1.jar!/META-INF/jars/fabric-events-interaction-v0-5.3.23+766e951b5a.jar",
+    "sha256": "8aba1aa7fb29798fcc6f5c8a8c0b6f0864cad678df0519080dcbe6d6c08a32ac",
+    "classes": 49,
+    "source_files": 34,
+    "classes_mapped": 49,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-api-0.169.4+26.4.1.jar!/META-INF/jars/fabric-game-rule-api-v1-5.0.4+a28767015a.jar",
+    "sha256": "6dc97029edb75043dc3ae3f4a6cd106f7f1395bb58f0a4ebaf15dcbaf1e146d3",
+    "classes": 30,
+    "source_files": 24,
+    "classes_mapped": 30,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-api-0.169.4+26.4.1.jar!/META-INF/jars/fabric-item-api-v1-15.0.6+766e951b5a.jar",
+    "sha256": "ae1dd5d07c835519d12dc172223a0afa3f75ef6cac7b1cf260d5e1e5b180aac9",
+    "classes": 66,
+    "source_files": 53,
+    "classes_mapped": 66,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-api-0.169.4+26.4.1.jar!/META-INF/jars/fabric-key-mapping-api-v1-2.1.4+438221025a.jar",
+    "sha256": "0efecd27fde379d465e084539329af0f77f72ea42e57479f7ba702560c63a177",
+    "classes": 20,
+    "source_files": 16,
+    "classes_mapped": 20,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-api-0.169.4+26.4.1.jar!/META-INF/jars/fabric-lifecycle-events-v1-4.1.15+766e951b5a.jar",
+    "sha256": "f88c52e6ef16374837955afbc4c0bd0e3e11a43d5f220ad8f6d64ee6f2bdca1f",
+    "classes": 89,
+    "source_files": 50,
+    "classes_mapped": 89,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-api-0.169.4+26.4.1.jar!/META-INF/jars/fabric-loot-api-v3-4.0.19+766e951b5a.jar",
+    "sha256": "fcaf7385946eb3fe661f24eac1c142517f7b223906b0596e4da3ebe8d76af645",
+    "classes": 22,
+    "source_files": 18,
+    "classes_mapped": 22,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-api-0.169.4+26.4.1.jar!/META-INF/jars/fabric-menu-api-v1-2.0.48+a28767015a.jar",
+    "sha256": "6a0e0232ad99ea3bfd505c542f2bfc13d0d2bfd27b4da55be7a9f26d8f989662",
+    "classes": 13,
+    "source_files": 11,
+    "classes_mapped": 13,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-api-0.169.4+26.4.1.jar!/META-INF/jars/fabric-message-api-v1-7.1.4+766e951b5a.jar",
+    "sha256": "e087782d9df7e11d9a23915d6fec4ad51878128830fa501a3ec47c8c8b184b8d",
+    "classes": 42,
+    "source_files": 12,
+    "classes_mapped": 42,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-api-0.169.4+26.4.1.jar!/META-INF/jars/fabric-mod-protocol-api-v1-1.0.6+745974925a.jar",
+    "sha256": "e649ac1582a7135ecc141430a27466ca93e1f7988f4e6d396e451e06e734fd94",
+    "classes": 36,
+    "source_files": 32,
+    "classes_mapped": 36,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-api-0.169.4+26.4.1.jar!/META-INF/jars/fabric-model-loading-api-v1-8.1.4+676b821d5a.jar",
+    "sha256": "29617153fd4452e0301d8f30ce5f6c1835c915d89b7420ad618347df940dee28",
+    "classes": 64,
+    "source_files": 35,
+    "classes_mapped": 64,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-api-0.169.4+26.4.1.jar!/META-INF/jars/fabric-networking-api-v1-6.4.10+204f39455a.jar",
+    "sha256": "7184ac47a723fdef3a66315ea26b32408ef285ba9752e9e7f51fa7263e4c1a40",
+    "classes": 172,
+    "source_files": 114,
+    "classes_mapped": 172,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-api-0.169.4+26.4.1.jar!/META-INF/jars/fabric-object-builder-api-v1-25.0.18+766e951b5a.jar",
+    "sha256": "f76a9ed41f096a76865279a030a33fbd329eff96b8b9f1db40d733c8fd350f08",
+    "classes": 44,
+    "source_files": 33,
+    "classes_mapped": 44,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-api-0.169.4+26.4.1.jar!/META-INF/jars/fabric-particles-v1-5.0.42+766e951b5a.jar",
+    "sha256": "06ea2b888843d0263594740739021af52bbec9e87f53cc30d0f2ae66b47b470b",
+    "classes": 41,
+    "source_files": 32,
+    "classes_mapped": 41,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-api-0.169.4+26.4.1.jar!/META-INF/jars/fabric-permission-api-v1-2.0.6+25a25de15a.jar",
+    "sha256": "73d18e3a0cc06d3bac1fc9ad7d0baa482045e0b080bc2eaa841f657859cb912f",
+    "classes": 30,
+    "source_files": 24,
+    "classes_mapped": 30,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-api-0.169.4+26.4.1.jar!/META-INF/jars/fabric-recipe-api-v1-10.0.25+766e951b5a.jar",
+    "sha256": "f8bb52da2f0da8aed618a3022f3011f3218866b8ad489dbec23d70e7e912abb4",
+    "classes": 62,
+    "source_files": 56,
+    "classes_mapped": 62,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-api-0.169.4+26.4.1.jar!/META-INF/jars/fabric-registry-sync-v0-8.1.14+e21f89495a.jar",
+    "sha256": "814eafba040fc447c1f8c6c544966588097a8e2e52e82c22389fc15d4fb02bec",
+    "classes": 80,
+    "source_files": 70,
+    "classes_mapped": 80,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-api-0.169.4+26.4.1.jar!/META-INF/jars/fabric-renderer-api-v1-18.0.3+8eb818005a.jar",
+    "sha256": "7da25265694e3e9661a59878badcde586a8cb11d1213d19cc50e68a784b56e61",
+    "classes": 91,
+    "source_files": 78,
+    "classes_mapped": 91,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-api-0.169.4+26.4.1.jar!/META-INF/jars/fabric-renderer-indigo-10.0.3+767737675a.jar",
+    "sha256": "cb5a4288295f82a473cd101144a8c65dfcfeea30f5d5b77c90bc8d96d325393a",
+    "classes": 57,
+    "source_files": 39,
+    "classes_mapped": 57,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-api-0.169.4+26.4.1.jar!/META-INF/jars/fabric-rendering-fluids-v1-7.0.2+974537975a.jar",
+    "sha256": "7f7b844b0c296fabe8b4f206d23ed0f78ecb31e88b45c436a0f4cd5f16834d9f",
+    "classes": 12,
+    "source_files": 10,
+    "classes_mapped": 12,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-api-0.169.4+26.4.1.jar!/META-INF/jars/fabric-rendering-v1-30.0.3+766e951b5a.jar",
+    "sha256": "42f549ef2782a25194da80af3149c543c8f27d563683964c26c482b0cda80a09",
+    "classes": 166,
+    "source_files": 128,
+    "classes_mapped": 166,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-api-0.169.4+26.4.1.jar!/META-INF/jars/fabric-resource-conditions-api-v1-7.0.3+a28767015a.jar",
+    "sha256": "4a203819c2269fbd64a02021b631550b9db6206b5ea46af6f95b872cd102be49",
+    "classes": 30,
+    "source_files": 28,
+    "classes_mapped": 30,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-api-0.169.4+26.4.1.jar!/META-INF/jars/fabric-resource-loader-v0-3.3.36+4fc5413f5a.jar",
+    "sha256": "ff5f3143b4153a5f399fa8a236e5ab6f8ad91f889ebf0cf3fa2c3cb7d59208a3",
+    "classes": 11,
+    "source_files": 10,
+    "classes_mapped": 11,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-api-0.169.4+26.4.1.jar!/META-INF/jars/fabric-resource-loader-v1-3.1.8+3a2781435a.jar",
+    "sha256": "3edff6bf30c0d426287341f936299203366f649a7e92017a8c8c6c63d7cef48e",
+    "classes": 77,
+    "source_files": 62,
+    "classes_mapped": 77,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-api-0.169.4+26.4.1.jar!/META-INF/jars/fabric-screen-api-v1-6.0.8+766e951b5a.jar",
+    "sha256": "d0329f0e15810bb3beb12e165009496c5a24ed85243aa1ecbe88945726e7b049",
+    "classes": 49,
+    "source_files": 19,
+    "classes_mapped": 49,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-api-0.169.4+26.4.1.jar!/META-INF/jars/fabric-serialization-api-v1-2.0.13+c31dc0465a.jar",
+    "sha256": "374c41fe48e3aa945f99fb5b3cedf56819c9370bc6474bacfab472d3ab268a9f",
+    "classes": 14,
+    "source_files": 12,
+    "classes_mapped": 14,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-api-0.169.4+26.4.1.jar!/META-INF/jars/fabric-sound-api-v1-2.0.11+24b2efa95a.jar",
+    "sha256": "3560c187d40b17d54ae3254d9eb76b319c266bf12aa36e9aa87511d699be1945",
+    "classes": 5,
+    "source_files": 5,
+    "classes_mapped": 5,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-api-0.169.4+26.4.1.jar!/META-INF/jars/fabric-tag-api-v1-2.1.20+24b2efa95a.jar",
+    "sha256": "f1a418dd043a40e4cd13a07285ffb88c402f02590c84be360a1739e980cbe153",
+    "classes": 28,
+    "source_files": 24,
+    "classes_mapped": 28,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-api-0.169.4+26.4.1.jar!/META-INF/jars/fabric-transfer-api-v1-8.0.40+e9f573275a.jar",
+    "sha256": "7368dd1c98b4e961475b8ab8d5f484d386e71e8d12b690ae9551150343bff1fd",
+    "classes": 132,
+    "source_files": 101,
+    "classes_mapped": 132,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-api-0.169.4+26.4.1.jar!/META-INF/jars/fabric-transitive-access-wideners-v1-9.0.8+fae1020b5a.jar",
+    "sha256": "0b83e2d292e78bd31204550db41ae652911787ba2d942f2c03f03686ab0ce5ad",
+    "classes": 0,
+    "source_files": 0,
+    "classes_mapped": 0,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-language-kotlin-1.14.4+kotlin.2.5.0.jar",
+    "sha256": "d26682a52384a51f63d5e052e62d18629c4465edaa39a6d2d094046a3add277b",
+    "classes": 3,
+    "source_files": 3,
+    "classes_mapped": 3,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-language-kotlin-1.14.4+kotlin.2.5.0.jar!/META-INF/jars/atomicfu-jvm-0.33.0.jar",
+    "sha256": "843dd749ff32112956dba51a57923ad995900665d058cb9c90d44cbeace7dcdb",
+    "classes": 47,
+    "source_files": 35,
+    "classes_mapped": 47,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-language-kotlin-1.14.4+kotlin.2.5.0.jar!/META-INF/jars/kotlin-reflect-2.5.0.jar",
+    "sha256": "03a21fc2e261fe917d13dd5c31e124361ed7f5e23dabd023cebd1ad933b3cbe6",
+    "classes": 2472,
+    "source_files": 1653,
+    "classes_mapped": 2472,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": [
+      "kotlin/reflect/jvm/internal/CacheByClassKt.java"
+    ]
+  },
+  {
+    "archive": "fabric-language-kotlin-1.14.4+kotlin.2.5.0.jar!/META-INF/jars/kotlin-stdlib-2.5.0.jar",
+    "sha256": "a8dc7aa1b6c4130da68701b06cdddeafdfb55bf2b59c77713d4cde69250a147a",
+    "classes": 1033,
+    "source_files": 766,
+    "classes_mapped": 1033,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-language-kotlin-1.14.4+kotlin.2.5.0.jar!/META-INF/jars/kotlin-stdlib-jdk7-2.5.0.jar",
+    "sha256": "4cf1e6275ff34e088a6fe2cea77bbc4c3864b91b9be9519cf739722ca937155d",
+    "classes": 1,
+    "source_files": 1,
+    "classes_mapped": 1,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-language-kotlin-1.14.4+kotlin.2.5.0.jar!/META-INF/jars/kotlin-stdlib-jdk8-2.5.0.jar",
+    "sha256": "9eebd7706a512d16b131c009da8c1b5fcc013a9592edfcfdd27905186dcdb5ab",
+    "classes": 1,
+    "source_files": 1,
+    "classes_mapped": 1,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-language-kotlin-1.14.4+kotlin.2.5.0.jar!/META-INF/jars/kotlinx-coroutines-core-jvm-1.11.0.jar",
+    "sha256": "14f5a46b344ab7420d35ed618ed0a483687d57b23470722b6568f1b643f001f3",
+    "classes": 869,
+    "source_files": 516,
+    "classes_mapped": 869,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": [
+      "kotlinx/coroutines/channels/ChannelsKt__Channels_commonKt.java",
+      "kotlinx/coroutines/channels/ChannelsKt__DeprecatedKt.java",
+      "kotlinx/coroutines/channels/ProduceKt.java",
+      "kotlinx/coroutines/flow/AbstractFlow.java",
+      "kotlinx/coroutines/flow/FlowKt__ChannelsKt.java",
+      "kotlinx/coroutines/flow/FlowKt__EmittersKt$onCompletion$$inlined$unsafeFlow$1.java",
+      "kotlinx/coroutines/flow/FlowKt__EmittersKt$onEmpty$$inlined$unsafeFlow$1.java",
+      "kotlinx/coroutines/flow/FlowKt__EmittersKt$onStart$$inlined$unsafeFlow$1.java",
+      "kotlinx/coroutines/flow/StateFlowImpl.java",
+      "kotlinx/coroutines/flow/SubscribedFlowCollector.java",
+      "kotlinx/coroutines/flow/internal/ChannelFlowKt.java",
+      "kotlinx/coroutines/flow/internal/ChannelFlowMerge.java",
+      "kotlinx/coroutines/flow/internal/CombineKt$zipImpl$$inlined$unsafeFlow$1.java",
+      "kotlinx/coroutines/flow/internal/CombineKt.java",
+      "kotlinx/coroutines/stream/StreamFlow.java"
+    ]
+  },
+  {
+    "archive": "fabric-language-kotlin-1.14.4+kotlin.2.5.0.jar!/META-INF/jars/kotlinx-coroutines-jdk8-1.11.0.jar",
+    "sha256": "180d58cac512a1a3003b2f11085a81636792dc13fcf0b4859e6f502a93ab9ded",
+    "classes": 1,
+    "source_files": 1,
+    "classes_mapped": 1,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-language-kotlin-1.14.4+kotlin.2.5.0.jar!/META-INF/jars/kotlinx-datetime-jvm-0.8.0.jar",
+    "sha256": "28cf54bf6dc8fd304249fea4b33ae10855e65fb4ef007c5acbbcf3dfa72f549e",
+    "classes": 437,
+    "source_files": 243,
+    "classes_mapped": 437,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-language-kotlin-1.14.4+kotlin.2.5.0.jar!/META-INF/jars/kotlinx-io-bytestring-jvm-0.9.3.jar",
+    "sha256": "b03507ef1c3eb8a7a5d81aea05f2bc311bc223089ac35b5d55a0f7b8c43892b2",
+    "classes": 13,
+    "source_files": 12,
+    "classes_mapped": 13,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-language-kotlin-1.14.4+kotlin.2.5.0.jar!/META-INF/jars/kotlinx-io-core-jvm-0.9.3.jar",
+    "sha256": "a08097581481ba1c99d4c4702dc8389b0793febbb2b3fcc35772b5d6b9377f17",
+    "classes": 65,
+    "source_files": 53,
+    "classes_mapped": 65,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-language-kotlin-1.14.4+kotlin.2.5.0.jar!/META-INF/jars/kotlinx-serialization-cbor-jvm-1.13.0.jar",
+    "sha256": "d2a11670d7d855f3073dbc80904ed5bdc75e23b2d32d8f324e404dcaa165aa72",
+    "classes": 43,
+    "source_files": 30,
+    "classes_mapped": 43,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-language-kotlin-1.14.4+kotlin.2.5.0.jar!/META-INF/jars/kotlinx-serialization-core-jvm-1.13.0.jar",
+    "sha256": "8032084798c5873c0c5d97ee3f6ec4f9ca50d1dc4b17f0d621636530b1fe7ef0",
+    "classes": 230,
+    "source_files": 192,
+    "classes_mapped": 230,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "fabric-language-kotlin-1.14.4+kotlin.2.5.0.jar!/META-INF/jars/kotlinx-serialization-json-jvm-1.13.0.jar",
+    "sha256": "81519025295caaab9babb98462c1a99af8e2b4799d07fd8f670b8d575dc361ee",
+    "classes": 140,
+    "source_files": 107,
+    "classes_mapped": 140,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "GlitchCore-fabric-26.4-26.3.0.0.6.jar",
+    "sha256": "42ca791b172e786e04cb7946ed3648ebefd1ff4f5e1ed191c6535e5c803cd926",
+    "classes": 87,
+    "source_files": 55,
+    "classes_mapped": 87,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "GlitchCore-fabric-26.4-26.3.0.0.6.jar!/META-INF/jars/core-3.6.7.jar",
+    "sha256": "5a6a12f017acf3beaf9b29b8dcfb408e9f56e70e9e5acce1f4a688784b034ee9",
+    "identical_to": "BiomesOPlenty-fabric-26.4-26.3.0.0.31/libraries/core-3.6.7"
+  },
+  {
+    "archive": "GlitchCore-fabric-26.4-26.3.0.0.6.jar!/META-INF/jars/toml-3.6.7.jar",
+    "sha256": "8a1a0e67feefcf0abf80496c0003ac54ace73c5b3a47f9e8dbea02573f70aeea",
+    "identical_to": "BiomesOPlenty-fabric-26.4-26.3.0.0.31/libraries/toml-3.6.7"
+  },
+  {
+    "archive": "GlitchCore-fabric-26.4-26.3.0.0.6.jar!/META-INF/jars/typetools-0.6.3.jar",
+    "sha256": "e5aaad77a23d10c925230842484707fbc79d227e0bec7cf69bf833b1bd27946b",
+    "identical_to": "BiomesOPlenty-fabric-26.4-26.3.0.0.31/libraries/typetools-0.6.3"
+  },
+  {
+    "archive": "InventoryProfilesNext-fabric-26.4-2.3.9.jar",
+    "sha256": "466b830e315e515a7dfa21d62d34a7499e81ffc66e696605e844ef23080e746d",
+    "classes": 755,
+    "source_files": 755,
+    "classes_mapped": 755,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": [
+      "org/anti_ad/mc/ipnext/debug/GenerateRuleListButtonInfoDelegate.java",
+      "org/anti_ad/mc/ipnext/event/ProfileSwitchHandler.java",
+      "org/anti_ad/mc/ipnext/event/villagers/VillagerTradeManager.java",
+      "org/anti_ad/mc/ipnext/item/rule/file/RuleFileRegister$RuleFinder.java",
+      "org/anti_ad/mc/ipnext/parser/TemporaryRuleParser.java"
+    ]
+  },
+  {
+    "archive": "lambdynamiclights-4.14.1+26.4.jar",
+    "sha256": "446418933932253b1f79ea3851d8cd3f1391aeb1c8db5d0db5d7cbcb35016868",
+    "classes": 382,
+    "source_files": 264,
+    "classes_mapped": 382,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "lambdynamiclights-4.14.1+26.4.jar!/META-INF/jars/lambdynamiclights-api-4.14.1+26.4.jar",
+    "sha256": "a111d955b78965be88ac85ee1f23cb66025fab56761d06d74c46ad053ee13afe",
+    "classes": 62,
+    "source_files": 38,
+    "classes_mapped": 62,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "lambdynamiclights-4.14.1+26.4.jar!/META-INF/jars/lambdynamiclights-api-4.14.1+26.4.jar!/META-INF/jars/yumi-commons-collections-2.0.0.jar",
+    "sha256": "524294bab69b36dc029ded8470981bbd30fcfaffb8749954be905f8bfe07e182",
+    "classes": 5,
+    "source_files": 4,
+    "classes_mapped": 5,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "lambdynamiclights-4.14.1+26.4.jar!/META-INF/jars/lambdynamiclights-api-4.14.1+26.4.jar!/META-INF/jars/yumi-commons-core-2.0.0.jar",
+    "sha256": "0dfbfa7852dabd778bbf5cc8fc960ea13f2853b15d451fca45f1a84b6ed4bbe2",
+    "classes": 17,
+    "source_files": 10,
+    "classes_mapped": 17,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "lambdynamiclights-4.14.1+26.4.jar!/META-INF/jars/lambdynamiclights-api-4.14.1+26.4.jar!/META-INF/jars/yumi-commons-event-2.0.0.jar",
+    "sha256": "6c5a9c00ad20982ba63183c7ddcc8b388f677b2397aadfa664ce03f37737cb93",
+    "classes": 27,
+    "source_files": 18,
+    "classes_mapped": 27,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "lambdynamiclights-4.14.1+26.4.jar!/META-INF/jars/pridelib-1.9.0+26.4.jar",
+    "sha256": "5fcc02bd2b8805371abe740a93e47019dab8d4026b316e1242e7a020a72b19de",
+    "classes": 26,
+    "source_files": 24,
+    "classes_mapped": 26,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "lambdynamiclights-4.14.1+26.4.jar!/META-INF/jars/spruceui-13.0.0+26.4.jar",
+    "sha256": "5ac9f0558098c90b0057657e094944d5920ddf7819895588bb62798850d5211f",
+    "classes": 156,
+    "source_files": 106,
+    "classes_mapped": 156,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "lambdynamiclights-4.14.1+26.4.jar!/META-INF/jars/yumi-mc-foundation-1.3.0+26.4.jar",
+    "sha256": "339fb12527e426bba86d0a6a904c8220015eed2fe61d8f1183fcc0afe01bec0b",
+    "classes": 77,
+    "source_files": 58,
+    "classes_mapped": 77,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "lambdynamiclights-4.14.1+26.4.jar!/META-INF/jars/yumi-mc-foundation-1.3.0+26.4.jar!/META-INF/jars/yumi-commons-collections-2.0.0.jar",
+    "sha256": "524294bab69b36dc029ded8470981bbd30fcfaffb8749954be905f8bfe07e182",
+    "identical_to": "lambdynamiclights-4.14.1+26.4/libraries/lambdynamiclights-api-4.14.1+26.4/libraries/yumi-commons-collections-2.0.0"
+  },
+  {
+    "archive": "lambdynamiclights-4.14.1+26.4.jar!/META-INF/jars/yumi-mc-foundation-1.3.0+26.4.jar!/META-INF/jars/yumi-commons-core-2.0.0.jar",
+    "sha256": "0dfbfa7852dabd778bbf5cc8fc960ea13f2853b15d451fca45f1a84b6ed4bbe2",
+    "identical_to": "lambdynamiclights-4.14.1+26.4/libraries/lambdynamiclights-api-4.14.1+26.4/libraries/yumi-commons-core-2.0.0"
+  },
+  {
+    "archive": "lambdynamiclights-4.14.1+26.4.jar!/META-INF/jars/yumi-mc-foundation-1.3.0+26.4.jar!/META-INF/jars/yumi-commons-event-2.0.0.jar",
+    "sha256": "6c5a9c00ad20982ba63183c7ddcc8b388f677b2397aadfa664ce03f37737cb93",
+    "identical_to": "lambdynamiclights-4.14.1+26.4/libraries/lambdynamiclights-api-4.14.1+26.4/libraries/yumi-commons-event-2.0.0"
+  },
+  {
+    "archive": "libIPN-fabric-26.4-6.10.0.jar",
+    "sha256": "bfa6a8d201c4f4454f27a4d18d87fede548841e13fd76a2fe226f7bea4fdebec",
+    "classes": 326,
+    "source_files": 243,
+    "classes_mapped": 326,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": [
+      "org/anti_ad/mc/common/config/options/ConfigKeyToggleBoolean.java",
+      "org/anti_ad/mc/common/extensions/JsonKt.java",
+      "org/anti_ad/mc/common/gui/widgets/ConfigWidgetsKt.java"
+    ]
+  },
+  {
+    "archive": "TerraBlender-fabric-26.4-26.3.0.0.10.jar",
+    "sha256": "dee682d8c666822b6f1f41a4deaf15c93e08ffccc58fd3d4e33ce4da8c2abcc8",
+    "classes": 79,
+    "source_files": 62,
+    "classes_mapped": 79,
+    "unmapped": [],
+    "batch_errors": [],
+    "flagged_sources": []
+  },
+  {
+    "archive": "TerraBlender-fabric-26.4-26.3.0.0.10.jar!/META-INF/jars/core-3.6.7.jar",
+    "sha256": "5a6a12f017acf3beaf9b29b8dcfb408e9f56e70e9e5acce1f4a688784b034ee9",
+    "identical_to": "BiomesOPlenty-fabric-26.4-26.3.0.0.31/libraries/core-3.6.7"
+  },
+  {
+    "archive": "TerraBlender-fabric-26.4-26.3.0.0.10.jar!/META-INF/jars/toml-3.6.7.jar",
+    "sha256": "8a1a0e67feefcf0abf80496c0003ac54ace73c5b3a47f9e8dbea02573f70aeea",
+    "identical_to": "BiomesOPlenty-fabric-26.4-26.3.0.0.31/libraries/toml-3.6.7"
+  }
+]

@@ -5,7 +5,7 @@ import pyglet
 pyglet.options['shadow_window'] = False
 
 from game.GUI.ModalWindow import ModalWindow
-from game.crafting import getCraftingItem
+from game.crafting import getCraftingItem, recipe_enabled
 from game.SlotMechanics import MAX_STACK, is_empty, left_click, right_click
 from settings import *
 
@@ -88,16 +88,19 @@ class CraftingTable:
 
     def returnGridItems(self):
         """Give grid and held items back when the window closes."""
+        def give_back(stack):
+            if is_empty(stack): return
+            data = stack[2] if len(stack)>2 else None
+            left = self.playerInventory.giveItem(stack[0],stack[1],metadata=data)
+            if left:
+                self.gl.droppedBlock.addBlock(tuple(self.pc.position),stack[0],count=left,metadata=data)
+
         for slot in self.GRID_SLOTS:
-            stack = self.grid.get(slot, ["", 0])
-            if not is_empty(stack):
-                self.playerInventory.giveItem(stack[0], stack[1])
+            give_back(self.grid.get(slot))
             self.grid[slot] = ["", 0]
         self.grid[self.RESULT_SLOT] = ["", 0]
 
-        held = self.draggingItem
-        if not is_empty(held):
-            self.playerInventory.giveItem(held[0], held[1])
+        give_back(self.draggingItem)
         self.draggingItem = []
 
     def takeResult(self):
@@ -142,7 +145,7 @@ class CraftingTable:
         names = [self.grid[slot][0] if self.grid[slot][1] else "" for slot in self.GRID_SLOTS]
         counts = [self.grid[slot][1] for slot in self.GRID_SLOTS]
         result = getCraftingItem(names, tableType=False, numbers=counts)
-        self.grid[self.RESULT_SLOT] = result if result and result[0] else ["", 0]
+        self.grid[self.RESULT_SLOT] = result if result and recipe_enabled(self.gl,result[0]) else ["", 0]
 
     def update(self, win, mousePos):
         if not hasattr(self.gl, 'player') or not hasattr(self.gl.player, 'inventory'):

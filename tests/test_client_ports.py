@@ -77,10 +77,12 @@ class ClientPortsTests(unittest.TestCase):
 
         s.host.keys_down.add(ord('x'))
         self.assertEqual(bus.post('game_scroll', scene=s, steps=1)[-1], True)
-        self.assertGreater(bus.post('camera_zoom', scene=s, dt=.5)[0], 4.)
+        self.assertAlmostEqual(bus.post('camera_zoom', scene=s, dt=1.)[0], 6.)
         s.host.keys_down.clear()
         self.assertEqual(bus.post('camera_zoom', scene=s, dt=1.)[0], 1.)
         self.assertFalse(any(bus.post('game_scroll', scene=s, steps=1)))
+        s.host.keys_down.add(ord('x'))
+        self.assertAlmostEqual(bus.post('camera_zoom', scene=s, dt=1.)[0], 4.)
         self.assertFalse(self.manager.event_errors)
 
     def test_modal_drags_and_wheel_are_single_transfers(self):
@@ -99,11 +101,42 @@ class ClientPortsTests(unittest.TestCase):
         modal.handle_gesture(right, 1)
         self.assertEqual(inv.draggingItem[1], 1)
         self.assertEqual(inv.inventory[1], ['package',1,{'text':'one'}])
-        inv.inventory[9] = ['package',1,{'text':'different'}]
-        self.assertTrue(any(s.mod_loader.post('game_scroll', scene=s, steps=1)))
-        self.assertEqual(inv.inventory[9][1], 1)
-        self.assertEqual(inv.inventory[10], ['package',1,{'text':'one'}])
+        wheel = lambda steps: any(s.mod_loader.post('game_scroll', scene=s, steps=steps))
+        self.assertTrue(wheel(-1));self.assertEqual(inv.inventory[1][1],1) # matching cursor blocks scroll
+        inv.draggingItem = []
+        inv.inventory[37] = ['package',1,{'text':'different'}]
+        inv.inventory[40] = ['package',2,{'text':'one'}]
+        self.assertTrue(wheel(-1))
+        self.assertEqual(inv.inventory[37][1], 1)
+        self.assertEqual(inv.inventory[40], ['package',3,{'text':'one'}])
         self.assertEqual(inv.inventory[1], ['',0])
+        self.assertTrue(wheel(1));self.assertEqual(inv.inventory[1],['',0]) # no pulling into empty space
+        inv.inventory[1] = ['package',1,{'text':'one'}]
+        inv.inventory[38] = ['package',2,{'text':'one'}]
+        self.assertTrue(wheel(1));self.assertEqual(inv.inventory[40][1],2) # pull last compatible input
+        self.assertEqual(inv.inventory[1][1],2)
+        inv.draggingItem = ['stone',63];inv.inventory[3]=['stone',4]
+        from mods.mousetweaks.mod import slot_drag
+        slot_drag(modal,3,(True,False,False))
+        self.assertEqual((inv.inventory[3][1],inv.draggingItem[1]),(4,63))
+
+    def test_table_wheel_crosses_inventories_without_losing_metadata(self):
+        from game.blocks.CraftingTable import CraftingTable
+        s = self.scene; inv = s.player.inventory
+        s.updateEvents = []; s.gui.GUI_TEXTURES = {'crafting_table':Mock()}
+        table = CraftingTable(s.player,None,s)
+        data = {'destination':'Depot'}
+        inv.inventory[4] = ['package',2,data]
+        table.window.cell_at = lambda pos: table.HOTBAR_OFFSET+4
+        self.assertTrue(any(s.mod_loader.post('game_scroll',scene=s,steps=-2)))
+        self.assertEqual((table.grid[0],inv.inventory[4]),(['package',2,data],['',0]))
+        table.window.cell_at = lambda pos: 0
+        self.assertTrue(any(s.mod_loader.post('game_scroll',scene=s,steps=-1)))
+        self.assertEqual((table.grid[0],inv.inventory[9]),(['package',1,data],['package',1,data]))
+        for i in inv.insert_order: inv.inventory[i] = ['stone',64]
+        s.droppedBlock = Mock()
+        table.returnGridItems()
+        s.droppedBlock.addBlock.assert_called_once_with(tuple(s.player.position),'package',count=1,metadata=data)
 
     def test_ctm_corner_changes_across_sections_and_unload(self):
         s = self.scene

@@ -1,0 +1,1 @@
+{"id":"distanthorizons","name":"Distant Horizons","version":"3.4.1-py1","description":"Render coarse, seed-matched terrain beyond the playable chunk radius. F8 toggles the horizon.","dependencies":["fabric-api"],"documentation":"mods/docs/dependency-update.md"}

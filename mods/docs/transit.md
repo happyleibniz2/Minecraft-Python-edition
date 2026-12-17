@@ -15,14 +15,19 @@
    click to disconnect that link and withdraw services using it.
 4. Choose a car in Vehicles (try searching `1992` under London Underground
    Trains). With the dashboard, right-click your start and end platforms. The
-   service takes the shortest connected path, waits five seconds at platforms,
+    service takes the shortest connected path, waits ten seconds at platforms,
    and reverses at the terminals. Sneak-use the dashboard at a platform to
    withdraw its nearest service. Mining a node cleans up affected links/routes.
-5. Right-click a boarding platform **empty-handed** to ride. **B** leaves at a
-   platform or requests the next stop. Right-click a nearby PIDS/departure timer
-   for the next arrival. The Joban operator button stops/resumes services
-   calling at the nearby platform. A Moscow ticket machine issues a ticket;
-   Russian and Tianjin gates consume the same ticket and open temporarily.
+5. Right-click a boarding platform **empty-handed** while the doors are open
+   to ride. They open one second into the stop. **B** leaves through open doors
+   or requests the next opening. Right-click a PIDS for an arrival estimate.
+   Aim at the Joban departure timer for the remaining dwell (`m:ss`): the
+   display stays blank before arrival or without a platform within five blocks.
+   Use a driver or guard key from the builder on the Joban operator button for
+   a 40-tick redstone pulse. Basic, advanced and guard keys last an hour; the
+   creative driver key does not expire. The button does not stop trains.
+   The native ticket system is separate: a Moscow machine issues a local
+   ticket, and a Russian or Tianjin gate consumes one to open temporarily.
 6. Choose artwork in Signs, then empty-hand-click a sign block to mount it.
    Choose a model in Objects, then click a supporting block with the **Station
    scenery brush**. Click again with the same model to remove it. Mining the
@@ -40,7 +45,7 @@ dependents. A service whose vehicle provider is disabled waits until it returns.
 | Source (author; declared license) | Upstream Minecraft / MTR | Native integration |
 | --- | --- | --- |
 | Minecraft Transit Railway 4.1.0-beta.2 (Jonathan Ho; MIT) | 1.21.4 / base | Track graph, station/waypoint tools, single-car shuttles, boarding, arrival times, persistence, MTR 4 assets |
-| Joban Client Mod 2.3.0 (AmberFrost; MIT) | ~1.20.4 / `>=4.0.5 <4.1` | Railway Vision PIDS, departure timer, buffer stop, emergency hold, circular tunnel and station objects |
+| Joban Client Mod 2.3.0 (AmberFrost; MIT) | ~1.20.4 / `>=4.0.5 <4.1` | Railway Vision PIDS, departure countdown, buffer stop, keyed redstone pulse, circular tunnel and station objects |
 | MTR London Underground Addon 2.2.4 (t1NbLu3; MIT) | 1.20.4 / `>=4.0.0 <4.1` | 12 legacy liveries translated to named MTR 4 cars, 192 custom signs, 10 track profiles, Tube platforms and scenery |
 | MTR London Underground Trains 1.0.4-hotfix (ExtremeMakerX; CC BY 4.0) | 1.20.4 / `*` | 34 assembled car variants including 1992 Stock, BR 482 and improved 1995/96 Stock |
 | MTR Russian Metro Addon 4.0.0-2.0.0 (WerySkok; LGPL-3.0) | 1.20.4 / `>=4.0.0 <4.1` | Moscow ticket vending/validation, Metro emblem, stop marker and station models. Source ticket-machine design credit: Anastasiya Trusheva. |
@@ -59,6 +64,7 @@ The CPU loader also supports the game's Assimp FBX mesh format, including
 in-memory pack assets. Absent materials use the shared renderer's placeholder;
 for example, upstream boats refer to vanilla textures not in the supplied mod.
 
+See the [upstream method audit](upstream-audit.md) for what was compared against bytecode.
 This is a local railway simulation: each service is one car; boats, planes
 and cable cars use the same path simulation. Java signals/interlocking,
 multi-car consists, server timetables, dynamic destination textures, animated
@@ -68,7 +74,7 @@ station scenery uses one supported appearance per upstream blockstate.
 Each native mod includes a self-contained `assets.zip` with its original
 version, authors, license and contacts in `source.json`. Names/artwork belong
 to the credited projects. `python tools/import_transit_assets.py` rebuilds the
-bundles from local extracted sources (Pillow required). It selects visual data,
+bundles from local supplied JARs or extracted sources (Pillow required). It selects visual data,
 flattens model inheritance, strips embedded editor data, and downsizes large
 texture atlases to at most 512 pixels on their longest edge. Runtime does not
 depend on `mods_origin/` and does not run Java, JS, or sound files.
