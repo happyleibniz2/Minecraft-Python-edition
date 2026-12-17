@@ -35,7 +35,7 @@ class TransitTests(unittest.TestCase):
         self.root = Path(temp.name)
         self.clock = 0.
 
-    def start(self, resources=None, disabled=()):
+    def start(self, resources=None, disabled=(), extra=()):
         scene = SimpleNamespace(allowEvents={'movePlayer':True}, fov=100, WIDTH=854,HEIGHT=480,
               texture={}, inventory_textures={}, block={'stone':(None,)*6},
               gui=Mock(), blockSound=Mock(), destroy=SimpleNamespace(destroyStage=-1),
@@ -49,10 +49,11 @@ class TransitTests(unittest.TestCase):
         scene.worldGen = worldGenerator(scene,42)
         m = ModManager(gl=scene, mods_path='mods', config_path=self.root/'prefs.json', clock=lambda:self.clock)
         self.addCleanup(m.close)
-        for key in m.enabled: m.enabled[key] = key in PORTS and key not in disabled
+        enabled = PORTS.union(extra).difference(disabled)
+        for key in m.enabled: m.enabled[key] = key in enabled
         scene.mod_loader=m.loader
         with patch('mods.mtr.transit.installed',return_value=resources or ResourcePacks(self.root/'none')):
-            self.assertEqual(set(m.load_all()), PORTS.difference(disabled), m.loader.failed_mods)
+            self.assertEqual(set(m.load_all()), enabled, m.loader.failed_mods)
         service = m.loader.api.services.get('mtr')
         return scene,m,service.__self__ if service else None
 
@@ -107,13 +108,17 @@ class TransitTests(unittest.TestCase):
         s2.cubes.remove(mid);self.assertFalse(t2.network.cars);self.assertFalse(t2.network.links)
 
     def test_scenery_palette_and_resave_with_providers_disabled(self):
-        s,m,t = self.start(); support=(1,63,0);s.cubes.add(support,'mtr_platform')
+        s,m,t = self.start(extra=('iris',)); support=(1,63,0);s.cubes.add(support,'mtr_platform')
         s.target_block=support
         for symbol in (65471,*map(ord,'central'),65293): t.game_key(s,symbol)
         self.assertEqual(t.network.nodes[support],'central')
         t.tab=4;t.menu=True
-        for symbol in (ord('/'),*map(ord,'moscow_new_ticket_machine'),65293,65293): t.game_key(s,symbol)
+        for symbol in (ord('/'),*map(ord,'moscow_new_ticket_machine'),65293,65293):
+            s.mod_loader.post('game_key',scene=s,symbol=symbol)
         self.assertEqual(t.object,'russianmetro_moscow_new_ticket_machine')
+        # With the field closed, 'i' is once again Iris's normal shader hotkey.
+        self.assertIn(True, s.mod_loader.post('game_key',scene=s,symbol=ord('i')))
+        self.assertIn('Terrain shader:',s.gui.showText.call_args.args[0])
         self.assertTrue(t.item_used(s,s.player,['mtr_object_brush',1],0,support,None,None))
         self.assertTrue(any(job[0] == ('object',t.object,1) for job in placements(t.network,t.catalog,support)))
         save_world(self.root/'first',s.worldGen,s)

@@ -95,4 +95,13 @@ by stable IDs, later packs win, and a texture-only pack needs no MTR catalog.
 `python tests/strict_headless.py` runs the no-window, no-audio suite, including
 a construction/boarding/save replay, missing-provider and reload checks, real
 indexed car/track/scenery imports, and folder/ZIP precedence. Visual verification
-stops at the CPU mesh and draw-placement boundary; no GPU window is required.
+in that suite stops at the CPU mesh and draw-placement boundary.
+
+For GPU acceptance testing on a desktop, run `python -m tests.verify_added_content`.
+It uses an invisible Pyglet window, places/mines the registered blocks via
+player input, exercises tools and inventory, runs a passenger round trip, and
+checks framebuffer pixels for each vehicle (open and closed), rail, sign and
+scenery model. Add `--allow-visible` to permit a visible fallback if the
+invisible context fails. Results and the train screenshot go in `test_output/`.
+Use `python bench.py --chunks --samples 384` in the same environment as your
+launcher to measure the selected worker backend separately from world insertion.

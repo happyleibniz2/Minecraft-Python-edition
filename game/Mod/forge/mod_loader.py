@@ -39,9 +39,14 @@ class EventBus:
         self.MAX_LISTENER_ERRORS = 3
         self.loader = loader
 
-    def subscribe(self, event, callback):
+    def subscribe(self, event, callback, *, capture=False):
+        if capture and event not in self.CONSUMABLE:
+            raise ValueError(f'Cannot capture a non-input event: {event}')
         if callback not in self.listeners[event]:
-            self.listeners[event].append(callback)
+            if capture:
+                self.listeners[event].insert(0, callback)
+            else:
+                self.listeners[event].append(callback)
             owner = self.loader.current_mod if self.loader is not None else None
             self.listener_owners[event][callback] = owner
         return callback
@@ -169,8 +174,8 @@ class ForgeAPI:
         rules[block_id] = FaceTiles(tuple(groups) or paths)
         invalidate()
 
-    def subscribe(self, event, callback):
-        return self.events.subscribe(event, callback)
+    def subscribe(self, event, callback, *, capture=False):
+        return self.events.subscribe(event, callback, capture=capture)
 
     def get_asset_path(self, relative_path):
         if self.loader.current_mod is None:

@@ -53,6 +53,7 @@ by the core loader.
 These capabilities are available without a sensitive permission prompt:
 
 - `api.subscribe(event, callback)` (`events`)
+- For a consumable input event, `capture=True` puts a UI handler before ordinary shortcuts. Return `True` only for input it handles.
 - `api.get_asset_path(relative_path)` (`assets`), contained to the mod root
 - `api.register_entity(id, factory)` (`registry`)
 - `api.register_item(name, texture_path, stack_size=64)` (`registry`)
