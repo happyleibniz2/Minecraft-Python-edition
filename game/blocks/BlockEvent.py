@@ -10,6 +10,10 @@ def openBlockInventory(playerClass, blockClass, gl):
         from game.blocks.CraftingTable import CraftingTable
         craftingtable = CraftingTable(playerClass, blockClass,gl)
 
+    if blockClass.name == 'chest':
+        from game.blocks.Chest import Chest
+        Chest(playerClass,blockClass,gl)
+
     if blockClass.name == "tnt":
         gl.blockSound.playBoomSound(blockClass.p)
         exp = Explosion(gl, blockClass.p, 5, blockClass)
@@ -17,7 +21,7 @@ def openBlockInventory(playerClass, blockClass, gl):
 
 
 def canOpenBlock(playerClass, blockClass, gl):
-    if blockClass.name in ("crafting_table", "lever", "button", "door"):
+    if blockClass.name in ("chest", "crafting_table", "lever", "button", "door"):
         return True
 
     if blockClass.name == "tnt" and \

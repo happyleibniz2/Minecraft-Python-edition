@@ -10,6 +10,7 @@ from game.entity.Entity import Entity
 import settings
 
 class Zombie(Entity):
+    SAVE_KIND = 'zombie'
     _uses_staggered_ai = True
     _ai_speed_scale = 60.0
     MODEL_SCALE = 0.0625

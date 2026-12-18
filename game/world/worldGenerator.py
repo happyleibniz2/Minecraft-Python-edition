@@ -68,6 +68,7 @@ class worldGenerator:
         self._stream_origin = None
         self._stream_future = None
         self._stream_cursor = None
+        self.guard_unloaded = False  # enabled when a playable world leaves its loading screen
         self._prefetch = {}
         self._block_seconds = 6e-6  # adapts to actual insertion + mod callbacks
         self._last_queue_center = None
@@ -425,6 +426,18 @@ class worldGenerator:
         if policy: self.queue=deque(policy.prioritize(self.queue,center,self.BACKGROUND_GENERATION_RADIUS))
         self.queued_chunks = set(self.queue)
 
+    @staticmethod
+    def column_origin(x,z):
+        sx,_,sz=CHUNK_SIZE
+        return math.floor((x+.5)/sx)*sx, math.floor((z+.5)/sz)*sz
+
+    def terrain_ready(self,x,z):
+        origin=self.column_origin(x,z)
+        if origin in self.generated_chunks: return True
+        if self.queue and origin!=self.queue[0] and origin in self.queued_chunks:
+            self.queue.remove(origin); self.queue.appendleft(origin)
+        return False
+
     def _surface_volume(self,origin,volume):
         pack=getattr(self.gl,'__dict__',{}).get('biome_surface_pack')
         return pack.decorate(self,origin,volume) if pack else (volume,gen_worker.BLOCK_NAMES)
@@ -683,6 +696,8 @@ class worldGenerator:
         best = None
         best_score = None
         for x, z in self._spiral_columns(center_x, center_z, radius):
+            # Later square rings cannot beat or tie the best Manhattan distance.
+            if best_score and max(abs(x-center_x),abs(z-center_z))>best_score[0]: break
             candidate = self._column_spawn(x, z, allow_water)
             if candidate is None:
                 continue
@@ -712,7 +727,14 @@ class worldGenerator:
             # The spawn search can extend beyond loaded terrain. An absent
             # column is not solid ground and must not be treated as a spawn.
             return None
-        for y in range(self.MAX_Y, self.MIN_Y - 1, -1):
+        top=self.MAX_Y
+        columns=getattr(self.gl.cubes,'_chunks_by_column',None)
+        if isinstance(columns,dict):
+            sx,sy,sz=self.gl.cubes.RENDER_CHUNK_SIZE
+            sections=columns.get((x//sx,z//sz))
+            if not sections: return None
+            top=min(top,(max(sections)+1)*sy-1)
+        for y in range(top, self.MIN_Y - 1, -1):
             ground = cubes.get((x, y, z))
             if ground is None:
                 continue

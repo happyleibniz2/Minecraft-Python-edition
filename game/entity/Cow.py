@@ -21,6 +21,7 @@ HALF_PI = 1.5707964
 
 
 class Cow(PassiveMob):
+    SAVE_KIND = 'cow'
     TEXTURE_PATH = os.path.join("textures", "mobs", "cow", "cow.png")
     TEXTURE_SIZE = (64, 32)
     MODEL_OFFSET = 0.0

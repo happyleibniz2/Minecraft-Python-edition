@@ -50,6 +50,7 @@ class Index:
 
 def transfer(scene,owner,recipe):
     """Plan one craft before changing either inventory. Never take the result."""
+    if not getattr(owner,'can_craft',True): return False,'Open a crafting grid to fill this recipe'
     if (crafting.SHAPELESS_RECIPES.get(recipe.inputs)!=(recipe.output,recipe.count)
             or not crafting.recipe_enabled(scene,recipe.output)): return False,'Recipe is no longer available'
     if not is_empty(owner.draggingItem): return False,'Put down the held stack first'

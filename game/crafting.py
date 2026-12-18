@@ -10,6 +10,7 @@ SHAPELESS_RECIPES = {
     ("log_birch",): ("planks_oak", 4),
     ("log_acacia",): ("planks_oak", 4),
     ("planks_oak",) * 4: ("crafting_table", 1),
+    ("planks_oak",) * 8: ("chest", 1),
     ("glass", "glass", "glass"): ("glass_bottle", 3),
     # Compact 2x2 adaptation recipes use ingredients available in this engine.
     ("ancient_debris", "diamond_ore", "diamond_ore", "lamp"): ("mach_drive", 1),

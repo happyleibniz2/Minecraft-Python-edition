@@ -262,6 +262,8 @@ class PygletHost:
     # pyglet event handlers
     # ------------------------------------------------------------------
     def on_close(self):
+        callback = getattr(self, 'confirm_close', None)
+        if callback is not None and not callback(): return EVENT_HANDLED
         self.closed = True
         return EVENT_HANDLED
 
@@ -282,6 +284,8 @@ class PygletHost:
         self.keys_down.clear()
         self.mouse_buttons = (False, False, False)
         self.set_exclusive_mouse(False)
+        on_blur=getattr(self.event_handler,'on_focus_lost',None)
+        if on_blur: on_blur()
 
     def on_key_press(self, symbol, modifiers):
         self.modifiers = modifiers

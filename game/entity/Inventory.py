@@ -32,6 +32,7 @@ class Inventory:
         self.draggingItem = []
         self.window = None
         self.durability = {}
+        self.pending_returns = []
 
         old = False
         for i in range(10):
@@ -57,10 +58,7 @@ class Inventory:
                 stack[0], stack[1], metadata=metadata,
             )
             if count > 0:
-                self.gl.droppedBlock.addBlock(
-                    tuple(self.gl.player.position), stack[0], count=count,
-                    metadata=metadata,
-                )
+                self.drop_or_recover([stack[0],count,*stack[2:]],tuple(self.gl.player.position))
         for slot in self.GRID_SLOTS:
             self.inventory[slot] = ["", 0]
         self.inventory[self.RESULT_SLOT] = ["", 0]
@@ -87,6 +85,45 @@ class Inventory:
         return insert_stack(self.inventory, self.insert_order, name, count,
                             max_stack_size(name), metadata=metadata)
 
+    def reclaim_items(self):
+        """Return saved table inputs. Retain any overflow until space is available."""
+        left=[]
+        for stack in self.pending_returns:
+            rest=self.giveItem(stack[0],stack[1],metadata=stack[2] if len(stack)>2 else None)
+            if rest: left.append([stack[0],rest,*stack[2:]])
+        self.pending_returns=left
+
+    def drop_or_recover(self,stack,position):
+        """The drop pool has a hard capacity. Keep overflow instead of deleting it."""
+        from copy import deepcopy
+        drops=self.gl.droppedBlock
+        result=drops.addBlock(position,stack[0],count=stack[1],metadata=stack[2] if len(stack)>2 else None)
+        if result is None and hasattr(drops,'pool'):
+            self.pending_returns.append(deepcopy(stack))
+
+    def portable_stack(self,index):
+        """Attach slot-local wear when a tool leaves its player-inventory slot."""
+        from game.Items import is_tool
+        stack=self.inventory[index]
+        if index in self.durability and is_tool(stack[0]):
+            return [stack[0],stack[1],dict(stack[2] if len(stack)>2 else {},**{'minecraft:wear_left':self.durability[index]})]
+        return stack
+
+    def _unpack_wear(self,index):
+        from game.Items import is_tool
+        stack=self.inventory[index]
+        if len(stack)>2 and is_tool(stack[0]) and 'minecraft:wear_left' in stack[2]:
+            meta=dict(stack[2]); self.durability[index]=int(meta.pop('minecraft:wear_left'))
+            self.inventory[index]=[stack[0],stack[1],meta] if meta else stack[:2]
+
+    def click_slot(self,store,index,buttons):
+        click=left_click if buttons[0] else right_click if buttons[2] else None
+        if click is None: return
+        slot=self.portable_stack(index) if store is self.inventory else store[index]
+        store[index],self.draggingItem=click(slot,self.draggingItem)
+        if store is self.inventory:
+            self.durability.pop(index,None); self._unpack_wear(index)
+
     def tool_durability(self, slot):
         """Remaining durability of the tool in ``slot``."""
         from game.Items import max_durability
@@ -94,6 +131,7 @@ class Inventory:
         stack = self.inventory.get(slot, ["", 0])
         if is_empty(stack):
             return 0
+        self._unpack_wear(slot)
         if slot not in self.durability:
             self.durability[slot] = max_durability(stack[0])
         return self.durability[slot]
@@ -105,6 +143,7 @@ class Inventory:
         stack = self.inventory.get(slot, ["", 0])
         if is_empty(stack) or not is_tool(stack[0]):
             return False
+        self._unpack_wear(slot)
 
         remaining = self.durability.get(slot)
         if remaining is None:
@@ -167,17 +206,12 @@ class Inventory:
             self.takeCraftingResult(button)
             return
 
-        if button[0]:
-            slot, held = left_click(self.inventory[cell], self.draggingItem)
-            self.inventory[cell] = slot
-            self.draggingItem = held
-        elif button[2]:
-            slot, held = right_click(self.inventory[cell], self.draggingItem)
-            self.inventory[cell] = slot
-            self.draggingItem = held
+        self.click_slot(self.inventory,cell,button)
 
     def takeCraftingResult(self, button):
         """Craft one batch, merging into the held stack like Minecraft."""
+        from game.Items import max_stack_size
+        self.refreshCraftingResult()
         result = self.inventory.get(self.RESULT_SLOT, ["", 0])
         if is_empty(result):
             return
@@ -190,7 +224,7 @@ class Inventory:
         if self.draggingItem[0] != result[0] or (
                 self.draggingItem[2:] != result[2:]):
             return
-        if self.draggingItem[1] + result[1] > MAX_STACK:
+        if self.draggingItem[1] + result[1] > max_stack_size(result[0]):
             return
 
         self.draggingItem = [self.draggingItem[0], self.draggingItem[1] + result[1]]

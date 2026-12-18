@@ -36,7 +36,8 @@ from game.sound.audio import load_sound, shutdown_audio
 from game.Scene import Scene
 from game.TouchControls import TouchControls
 from game.world.worldGenerator import worldGenerator
-from game.world.SaveManager import WorldRestore, read_world, save_world
+from game.world.SaveManager import WorldRestore
+from game.world.Checkpoints import Checkpoints
 from game.world.WorldLibrary import WorldLibrary
 from settings import *
 import settings
@@ -59,6 +60,10 @@ world_library = WorldLibrary("saves")
 active_world_path = os.path.join("saves", "Current_world")
 active_world_name = "Current World"
 pending_restore = None
+pending_read = None
+checkpoints = Checkpoints()
+save_error = ''
+exit_saved = False
 
 
 def log_deb(msg):
@@ -142,14 +147,18 @@ def respawn():
         player.lastPlayerPosOnGround = scene.startPlayerPos
 
 def saveWorld(worldGen, save_path, sceneClass=None, world_name=None):
+    global save_error
     target_scene = sceneClass or scene
     try:
         logging.info("Saving chunks for level 'Default'")
-        save_world(save_path, worldGen, target_scene, name=world_name)
-    except (OSError, ValueError, TypeError) as error_msg:
+        checkpoints.flush(save_path, worldGen, target_scene, world_name)
+    except Exception as error_msg:
         logging.exception("Could not save world")
+        save_error = f'Save failed: {error_msg}. World kept open. Free space or check the save folder, then retry.'
+        target_scene.gui.showText(save_error)
         print(f"WARNING: {error_msg} please check the log file")
         return False
+    save_error = ''
     print("Successfully saved world")
     return True
 
@@ -170,7 +179,7 @@ def quit_to_menu():
     log_deb("quitting to menu...")
     global PAUSE, IN_MENU, mainFunction
     log_deb("saving world...")
-    saveWorld(scene.worldGen, active_world_path, world_name=active_world_name)
+    if not saveWorld(scene.worldGen, active_world_path, world_name=active_world_name): return False
     tex = gui.GUI_TEXTURES["options_background"]
     tex2 = gui.GUI_TEXTURES["black"]
     for scene_x in range(0, scene.WIDTH, tex.width):
@@ -378,8 +387,10 @@ def close_settings():
 
 def start_new_game(entry=None):
     """Load the selected world, or allocate a fresh one without overwriting."""
-    global mainFunction, active_world_path, active_world_name, pending_restore
+    global mainFunction, active_world_path, active_world_name, pending_restore, pending_read, save_error
     pending_restore = None
+    pending_read = None
+    save_error = ''
     if entry is None:
         entry = world_library.create_world(
             "New World", translateSeed(seedEditArea.text.strip()),
@@ -392,7 +403,7 @@ def start_new_game(entry=None):
         try:
             # Block insertion is advanced by gen_world in small batches; do not
             # freeze the world selector while unpickling a large save's cubes.
-            pending_restore = WorldRestore(scene, read_world(active_world_path))
+            pending_read = checkpoints.read(active_world_path)
         except (OSError, ValueError, TypeError, KeyError, pickle.UnpicklingError):
             logging.exception("Selected world could not be loaded: %s", active_world_path)
             return fail_world_load()
@@ -403,6 +414,7 @@ def start_new_game(entry=None):
             player.inventory.inventory[slot] = ["", 0]
         player.inventory.durability.clear()
         player.inventory.draggingItem = []
+        player.inventory.pending_returns = []
 
     log_deb("starting new game, hang on tight!")
     sound.musicPlayer.stop()
@@ -587,19 +599,31 @@ def pause_menu(mc):
     quitWorldButton.x = scene.WIDTH // 2 - (quitButton.button.width // 2)
     quitWorldButton.y = scene.HEIGHT // 2 - (quitButton.button.height // 2)
     quitWorldButton.update(mp, mc)
+    if save_error: gui.renderer.text(save_error[:110],scene.WIDTH//2,40,size=10,anchor_x='center',layer=90)
+    if save_error: gui.renderer.text(save_error[:110],scene.WIDTH//2,40,size=10,anchor_x='center',layer=90)
     host.flip()
 
 def gen_world(mc):
-    global IN_MENU, PAUSE, resizeEvent, pending_restore
+    global IN_MENU, PAUSE, resizeEvent, pending_restore, pending_read
     gc_controller.collect_loading(0)
     scene.set2d()
-    chunk_cnt = 220
+    chunk_cnt = 64
     tex = gui.GUI_TEXTURES["options_background"]
     tex2 = gui.GUI_TEXTURES["black"]
     for ix in range(0, scene.WIDTH, tex.width):
         for iy in range(0, scene.HEIGHT, tex.height):
             gui.drawImage(tex, ix, iy, layer=0)
             gui.drawImage(tex2, ix, iy, layer=1)
+    if pending_read is not None:
+        if not pending_read.done():
+            drawInfoLabel(scene,'Reading world checkpoint…',xx=scene.WIDTH//2,yy=scene.HEIGHT//2,style=[('','')],size=12,anchor_x='center')
+            host.flip(); return
+        try:
+            pending_restore=WorldRestore(scene,pending_read.result())
+        except Exception:
+            logging.exception('Cannot read world %s',active_world_path)
+            pending_read=None; fail_world_load(); return
+        pending_read=None
     if pending_restore is not None:
         try:
             restored = False
@@ -608,7 +632,7 @@ def gen_world(mc):
                 restored = pending_restore.step(block_budget=256, lighting_budget=1)
                 if restored or time.perf_counter() >= restore_deadline:
                     break
-        except (OSError, ValueError, TypeError, KeyError, pickle.UnpicklingError):
+        except Exception:
             logging.exception("Selected world could not be restored: %s", active_world_path)
             pending_restore = None
             fail_world_load()
@@ -623,15 +647,19 @@ def gen_world(mc):
             host.flip()
             return
         pending_restore = None
+        scene.worldGen.resumed_checkpoint = True
         logging.info("Restored saved world: %s", active_world_path)
+    if getattr(scene.worldGen,'resumed_checkpoint',False): chunk_cnt=1
     needs_spawn = scene.startPlayerPos == [0, -9000, 0]
-    if needs_spawn and scene.worldGen.generated_count == 0:
+    if needs_spawn and scene.worldGen.generated_count == 0 and not getattr(scene.worldGen,'land_searched',False):
         # Center initial generation on dry terrain instead of generating an
         # ocean first and later falling back to a water spawn.
         land = scene.worldGen.find_land_column()
         if land is not None:
             player.position[0], player.position[2] = land
-    generated_before_update = scene.worldGen.generated_count > chunk_cnt
+        scene.worldGen.land_searched=True
+    under_player=scene.worldGen.column_origin(player.position[0],player.position[2])
+    generated_before_update = scene.worldGen.generated_count >= chunk_cnt and under_player in scene.worldGen.generated_chunks
     if generated_before_update:
         # Stop expanding the initial radius and drain blocks already generated.
         scene.worldGen.genChunk(player, max_chunks_per_call=0, max_blocks_per_call=1024)
@@ -644,7 +672,7 @@ def gen_world(mc):
     # of commits until gameplay repeatedly dirties meshes and causes the first
     # in-game seconds to run at only a few frames per second.
     scene.light.update(dt)
-    generated_enough = scene.worldGen.generated_count > chunk_cnt
+    generated_enough = scene.worldGen.generated_count >= chunk_cnt and under_player in scene.worldGen.generated_chunks
     pending_blocks_ready = (
         not scene.worldGen.loading and not scene.worldGen.generating_chunks
     )
@@ -685,6 +713,9 @@ def gen_world(mc):
         gc_controller.collect_loading(2, force=True)
         gc.freeze()
         scene.genTime = 2
+        scene.worldGen.guard_unloaded=True
+        checkpoints.entered()
+        if getattr(scene.worldGen,'_used_backup',False): gui.showText('Recovered the previous world checkpoint from backup')
         IN_MENU = False
         PAUSE = False
     proc = min(100, round(scene.worldGen.generated_count * 100 / chunk_cnt))
@@ -941,10 +972,20 @@ host.flip()
 sound = Sound()
 
 
+def approve_close():
+    global exit_saved, PAUSE, mainFunction
+    if not IN_MENU and not exit_saved and scene is not None and scene.player is not None:
+        if not saveWorld(scene.worldGen,active_world_path,world_name=active_world_name):
+            PAUSE=True; mainFunction=draw_death_screen if scene.player.playerDead else pause_menu
+            return False
+        exit_saved=True
+    return True
+
+
 def quit_game(*_args):
     """Save the active world, then release the single GL context and exit."""
-    if scene is not None and not IN_MENU and scene.player is not None:
-        saveWorld(scene.worldGen, active_world_path, world_name=active_world_name)
+    if not approve_close(): return False
+    checkpoints.close()
     try:
         sound.shutdown()
     except Exception:
@@ -1203,7 +1244,7 @@ gc_controller.collect_loading(2, force=True)
 gc.freeze()
 
 # Delta time variables
-last_time = time.time()
+last_time = time.perf_counter()
 last_caption_update = 0.0
 first_frame_logged = False
 
@@ -1221,6 +1262,11 @@ class GameEventHandler:
         self.dt = dt
         self.keys = []
         self.mbclicked = None
+
+    def on_focus_lost(self):
+        if not IN_MENU and not PAUSE and not player.playerDead:
+            player.clear_look()
+            pause()
 
     def on_key_press(self, symbol, modifiers):
         global fullscreen, WIDTH, HEIGHT, resizeEvent
@@ -1243,6 +1289,12 @@ class GameEventHandler:
 
         if IN_MENU:
             return
+        if symbol==key.F6:
+            checkpoints.manual=True
+            return
+        if PAUSE:
+            if symbol==key.ESCAPE and not player.playerDead: pause()
+            return
         modal = getattr(scene,'active_modal',None)
         if not PAUSE and modal is not None and modal.visible:
             modal.handle_key(symbol,modifiers)
@@ -1252,6 +1304,7 @@ class GameEventHandler:
 
         if not PAUSE and any(scene.mod_loader.post('game_key', scene=scene, symbol=symbol)):
             return
+        if not PAUSE and symbol==key.SPACE: player.queue_jump()
 
         if symbol == key.ESCAPE:
             pause()
@@ -1352,9 +1405,10 @@ class GameEventHandler:
 handler = GameEventHandler(host)
 host.event_handler = handler
 
+host.confirm_close = approve_close
 while not host.closed:
     # Calculate delta time
-    current_time = time.time()
+    current_time = time.perf_counter()
     dt = current_time - last_time
     last_time = current_time
     # Clamp dt to avoid physics explosion if game freezes
@@ -1373,6 +1427,11 @@ while not host.closed:
     mbclicked = handler.mbclicked
     keys = handler.keys
     mod_manager.update(dt)
+    if not IN_MENU:
+        notice=checkpoints.tick(active_world_path,scene.worldGen,scene,active_world_name)
+        if notice:
+            save_error=notice if notice.startswith('Save failed') else ''
+            gui.showText(notice)
     gui.update_animations(
         dt, mainFunction.__name__ if (IN_MENU or PAUSE) else "gameplay",
     )
@@ -1444,8 +1503,10 @@ while not host.closed:
             scene.touchControls.render()
 
         debug_overlay.draw(scene, clock.get_fps())
+        if checkpoints.job or save_error:
+            label='Save failed · F6 to retry' if save_error else 'Saving world…'
+            gui.renderer.text(label,scene.WIDTH-10,scene.HEIGHT-18,size=10,anchor_x='right',layer=90)
         host.flip()
-        clock.tick(MAX_FPS)
     elif PAUSE and not IN_MENU:
         scene.allowEvents["movePlayer"] = False
         scene.allowEvents["keyboardAndMouse"] = False
@@ -1458,6 +1519,10 @@ while not host.closed:
             player.inventory.draw()
             gui.update()
         mainFunction(mbclicked)
+
+    # Menus and the pause screen were running uncapped. Pace the whole loop,
+    # including the loading UI; don't spend a full core on an unfocused window.
+    clock.tick(15 if not host.focused else min(MAX_FPS or 60,60) if IN_MENU or PAUSE else MAX_FPS)
 
 # Clean shutdown: close audio (a no-op in this build), then destroy the single
 # GL context.

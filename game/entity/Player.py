@@ -61,6 +61,8 @@ class Player:
         self.hp = -1
         self.bInAir = False
         self.playerDead = False
+        self._jump_buffer = self._ledge_grace = self._terrain_wait = 0.
+        self.waiting_for_terrain = False
         self.inventory = None
 
         self.lastPlayerPosOnGround = [0, 0, 0]
@@ -101,6 +103,8 @@ class Player:
         self.bInAir = False
         self.playerDead = False
         self.lastPlayerPosOnGround = self.position.copy()
+        self._jump_buffer = self._ledge_grace = self._terrain_wait = 0.
+        self.waiting_for_terrain = False
         self.playerFallY = 0
         self.gl.allowEvents["collisions"] = True
         self.gl.fov = FOV
@@ -183,11 +187,17 @@ class Player:
             self.shift = max(target, self.shift - step)
 
     def updatePosition(self, dt):
+        self.waiting_for_terrain = False
+        if getattr(self.inventory,'pending_returns',None):
+            self._return_delay = max(0.,getattr(self,'_return_delay',0.)-dt)
+            if not self._return_delay:
+                self.inventory.reclaim_items(); self._return_delay=1.
         self._splash_cooldown = max(0.0, self._splash_cooldown - max(0.0, dt))
         self.attack_cooldown += max(0.0, dt)
         self.hand_swing = max(0.0, self.hand_swing - max(0.0, dt) * 3.5)
         self._tick_damage(dt)
         if not self.gl.allowEvents["movePlayer"]:
+            self._jump_buffer = self._ledge_grace = 0.
             self.clear_look()
             self.is_sprinting = False
             self._update_fov(dt)
@@ -300,12 +310,19 @@ class Player:
                     self.dy = min(2.4, self.dy + 8 * dt)
                 if sneak_held:
                     self.dy = max(-2.4, self.dy - 8 * dt)
-            elif jump_held:
-                self.jump()
+            else:
+                self._ledge_grace = .08 if grounded else max(0.,self._ledge_grace-dt)
+                if (jump_held or self._jump_buffer>0) and self._ledge_grace and self.dy<=0:
+                    self.dy=self.JUMP_VELOCITY
+                    self._ledge_grace=self._jump_buffer=0.
+        self._jump_buffer=max(0.,self._jump_buffer-dt)
 
         start_x = self.position[0]
         start_z = self.position[2]
-        sub_steps = 1 if self.is_spectator else 10
+        # Axis collisions are swept. Use small steps for fast falls, ledges
+        # and long frames without running ten full AABB queries per walk tick.
+        travel=max(abs(dx),abs(dz),(abs(self.dy)+self.gravity*dt)*dt)
+        sub_steps=1 if self.is_spectator else max(1,min(32,math.ceil(travel/.12)))
         sub_dt = dt / sub_steps
         step_x = dx / sub_steps
         step_z = dz / sub_steps
@@ -345,6 +362,12 @@ class Player:
                 self.gl.blockSound.playStepSound(self.gl.cubes.cubes[ground].name,
                                                  custom=15, position=self.position)
         self._update_fov(dt)
+        previous=self._terrain_wait
+        self._terrain_wait=previous+dt if self.waiting_for_terrain else 0.
+        if previous<.3<=self._terrain_wait: self.gl.gui.showText('Loading terrain ahead…')
+
+    def queue_jump(self):
+        self._jump_buffer=.12
 
     def queue_look(self, dx, dy):
         self._mouse_dx += dx
@@ -462,11 +485,13 @@ class Player:
             1.5 + sight[1] * 5.0,
             sight[2] * 5.0,
         )
-        metadata = stack[2] if len(stack) > 2 else None
-        self.gl.droppedBlock.addBlock(
+        portable=self.inventory.portable_stack(slot)
+        metadata = portable[2] if len(portable) > 2 else None
+        result=self.gl.droppedBlock.addBlock(
             origin, stack[0], velocity=velocity, pickup_delay=1.0, count=count,
             metadata=metadata,
         )
+        if result is None and hasattr(self.gl.droppedBlock,'pool'): return False
 
         remaining = stack[1] - count
         if remaining > 0:
@@ -476,6 +501,7 @@ class Player:
             self.inventory.inventory[slot] = replacement
         else:
             self.inventory.inventory[slot] = ["", 0]
+            self.inventory.durability.pop(slot,None)
         return True
 
     def _replace_selected_with(self, name):
@@ -595,6 +621,14 @@ class Player:
         return spawn((position[0], surface + 0.025, position[2]), water_cube, speed)
 
     def move(self, dt, dx, dy, dz):
+        world=getattr(self.gl,'worldGen',None)
+        if not self.is_spectator and getattr(world,'guard_unloaded',False) is True:
+            x,y,z=self.position
+            if not world.terrain_ready(x+dx,z+dz) and not self._has_support(x+dx,y,z+dz):
+                self.waiting_for_terrain=True
+                if not world.terrain_ready(x,z) and not self._has_support(x,y,z):
+                    return  # do not integrate a fall into a chunk that doesn't exist yet
+                dx=dz=0.
         if self.is_spectator:
             dt = 0
         if self.in_water:
@@ -660,6 +694,7 @@ class Player:
         return math.ceil(max(0.0, float(distance) - 3.0))
 
     def dead(self):
+        if self.playerDead: return
         self.playerDead = True
         if hasattr(self.gl.gui, "hideText"):
             self.gl.gui.hideText()
@@ -667,16 +702,13 @@ class Player:
         # only real storage drops; the crafting grid is returned separately
         droppable = list(self.inventory.HOTBAR_SLOTS) + list(self.inventory.STORAGE_SLOTS)
         for slot in droppable:
-            stack = self.inventory.inventory.get(slot, ["", 0])
-            name, count = stack[0], stack[1]
-            metadata = stack[2] if len(stack) > 2 else None
-            for _ in range(count):
-                if not name:
-                    continue
-                self.gl.droppedBlock.addBlock((
+            stack = self.inventory.portable_stack(slot)
+            if stack[0] and stack[1]:
+                self.inventory.drop_or_recover(stack,(
                     self.position[0] + randint(-2, 2), self.position[1], self.position[2] + randint(-2, 2)
-                ), name, metadata=metadata)
+                ))
             self.inventory.inventory[slot] = ["", 0]
+            self.inventory.durability.pop(slot,None)
         self.inventory.clearCraftingSlots(drop_all=True)
 
     def mouseEvent(self, button, dt):

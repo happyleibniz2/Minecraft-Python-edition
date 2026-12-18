@@ -103,7 +103,7 @@ Current core payloads include:
 | `sound_cue` | `scene`, `position`; silent spatial cue, no audio channel |
 | `terrain_pass` | `scene`; Original renderer only. Return `True` after binding a terrain program; core restores lighting after the draw. |
 | `entity_spawned` | `scene`, `entity` |
-| `world_save` | `scene`; return a pickle-safe state dictionary |
+| `world_save` | `scene`; return a data-only state dictionary (built-in strings, numbers, bytes and containers). No classes or live engine objects. |
 | `world_load` | `scene`, `data` containing only this mod's saved state |
 | `world_reset` | `scene` after a fresh world scene is initialized |
 | `block_added` / `block_removed` | `scene`, `position`, `block` |
@@ -113,7 +113,7 @@ Current core payloads include:
 | `mod_pre_init` / `mod_init` / `mod_post_init` | `mod_id`, `module` |
 | registration events | registration-specific values |
 
-World-save results are stored under the owning mod id in save version 4.
+World-save results are stored under the owning mod id in save version 5. The loader also reads legacy block dictionaries and older versioned saves. Save and load hooks run on the game thread; an exception aborts the checkpoint or restore and is reported to the player. A top-level save/load hook can be retried without exhausting the input-event budget.
 Inventory and dropped-item stacks may have an optional third metadata
 dictionary: `[name, count, metadata]`. Slot movement, stacking, drops, pickup,
 and saves preserve it; stacks merge only when both name and metadata match.

@@ -7,6 +7,7 @@ from game.entity.PassiveMob import PassiveMob
 
 
 class Sparrow(PassiveMob):
+    SAVE_KIND = 'sparrow'
     TEXTURE_PATH = os.path.join("textures", "mobs", "sparrow", "sparrow.png")
     TEXTURE_SIZE = (64, 32)
     WANDER_SPEED = 0.9

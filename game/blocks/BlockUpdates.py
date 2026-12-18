@@ -96,6 +96,15 @@ class BlockUpdateScheduler:
         self.pending.clear()
         self.signatures.clear()
 
+    def snapshot(self):
+        return [(kind,pos,max(0,due-self.tick),-priority,payload)
+                for due,priority,_,(kind,pos),payload in sorted(self.pending.values()) if kind in self.handlers]
+
+    def restore(self,entries):
+        self.clear()
+        for kind,pos,delay,priority,payload in entries:
+            self.schedule(pos,kind,priority,delay,payload)
+
     def __len__(self):
         return len(self.pending)
 

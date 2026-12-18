@@ -400,6 +400,7 @@ class ModManager:
 
     def invoke_event(self, mod_id, event, callback, payload):
         self._last_activity[mod_id] = self.clock()
+        persistence=event in ('world_save','world_load') and self.loader._dispatch_depth==1
         if mod_id in self.quarantined:
             return None
         # A mod following a train can legitimately receive movement, tick,
@@ -410,7 +411,7 @@ class ModManager:
                       self.loader._dispatch_depth == 1 and self._frame_calls.get(key) != self._frame_number)
         if frame_call:
             self._frame_calls[key] = self._frame_number
-        elif not self._rate_limiter(mod_id).allow():
+        elif not persistence and not self._rate_limiter(mod_id).allow():
             self.performance.denied(mod_id)
             error = ModRateLimitExceeded(
                 f"Mod {mod_id!r} exceeded {self.event_rate:g} events/second"
@@ -421,7 +422,9 @@ class ModManager:
             with self.performance.measure(mod_id):
                 return callback(**payload)
         except Exception:
-            self._record_event_error(mod_id)
+            # A failed checkpoint is reported to the save/load UI. Keep the
+            # listener available for retries; never publish partial mod state.
+            if not persistence: self._record_event_error(mod_id)
             raise
 
     def _record_event_error(self, mod_id):

@@ -101,8 +101,10 @@ class EventBus:
                     results.append((owner, result) if include_owners else result)
                     if result is True and event in self.CONSUMABLE:
                         break
-                except Exception:
+                except Exception as error:
                     logging.exception("Mod event '%s' failed in %r", event, callback)
+                    if event in ('world_save','world_load'):
+                        raise ValueError(f'{owner or "World"}: {event} failed') from error
                     key = (event, callback)
                     self.listener_errors[key] += 1
                     if self.listener_errors[key] >= self.MAX_LISTENER_ERRORS:

@@ -41,6 +41,7 @@ NATURAL_WOOL = (
 
 
 class Sheep(PassiveMob):
+    SAVE_KIND = 'sheep'
     TEXTURE_PATH = os.path.join("textures", "mobs", "sheep", "sheep.png")
     FUR_TEXTURE_PATH = os.path.join("textures", "mobs", "sheep", "sheep_fur.png")
     TEXTURE_SIZE = (64, 32)

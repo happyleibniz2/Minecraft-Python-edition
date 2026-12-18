@@ -26,6 +26,11 @@ class RenderChunk:
         self.cubes = {}          # world pos -> Cube
         self._detail_cubes = {}  # insertion order matters for blended geometry
         self.block_slots = np.full((size[1], size[2], size[0]), None, dtype=object)
+        # A compact, save-specific palette mirrors membership. Relighting or
+        # rebuilding the mesh must not invalidate an unchanged disk snapshot.
+        self._save_ids = {'': 0}
+        self._save_codes = np.zeros(self.block_slots.shape, dtype='<u2')
+        self._frozen_blocks = None
         self.opaque = np.zeros(self.block_slots.shape, dtype=bool)
         self.emission = np.zeros(self.block_slots.shape, dtype=np.uint8)
         self.batch = DisposableBatch()
@@ -51,6 +56,8 @@ class RenderChunk:
         self.cubes[pos] = cube
         slot = self._slot_index(pos)
         self.block_slots[slot] = cube
+        self._save_codes[slot] = self._save_ids.setdefault(cube.name, len(self._save_ids))
+        self._frozen_blocks = None
         solid = getattr(cube, 'type', 'solid') == 'solid'
         self.opaque[slot] = solid
         if not solid or cube.name in _CUSTOM_SHAPES:
@@ -70,9 +77,16 @@ class RenderChunk:
             self._detail_cubes.pop(pos, None)
             slot = self._slot_index(pos)
             self.block_slots[slot] = None
+            self._save_codes[slot] = 0
+            self._frozen_blocks = None
             self.opaque[slot] = False
             self.emission[slot] = 0
             self.mark_dirty()
+
+    def freeze_blocks(self):
+        if self._frozen_blocks is None:
+            self._frozen_blocks = (tuple(self._save_ids), self._save_codes.tobytes())
+        return self._frozen_blocks
 
     def mark_dirty(self):
         self.revision += 1
@@ -378,6 +392,9 @@ class RenderChunk:
         for batch in batches:
             batch.dispose()
         self.block_slots.fill(None)
+        self._frozen_blocks = None
+        self._save_codes.fill(0)
+        self._save_ids = {'': 0}
         self.opaque.fill(False)
         self.emission.fill(0)
         self.cubes.clear()

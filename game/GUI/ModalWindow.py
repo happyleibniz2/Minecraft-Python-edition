@@ -11,10 +11,9 @@ class ModalWindow:
         self.cellPositions = {}
         self.updateFunctions = []
         self.clickEvent = None
-        self.lastClickCall = []
-        self.clickWait = 1
         self.windowId = 0
         self.window = None
+        self.draw_background = None
         self.closeEvent = None
         self.visible = False
         self.slot_owner = None
@@ -67,13 +66,10 @@ class ModalWindow:
     def handle_gesture(self, buttons, cell):
         loader = getattr(self.gl, 'mod_loader', None)
         if not (loader and self.slot_owner and loader.events.listeners.get('slot_drag')):
-            self.clickWait += 1
-            if self.clickWait >= 25:
-                self.clickWait = 1
-                self.lastClickCall = []
-            if cell is not None and any(buttons) and self.clickEvent and self.lastClickCall != [buttons, cell]:
+            pressed=tuple(buttons) if any(buttons) else None
+            if pressed and pressed!=self._pressed and cell is not None and self.clickEvent:
                 self.clickEvent(buttons, cell)
-                self.lastClickCall = [buttons, cell]
+            self._pressed=pressed
             return
         pressed = tuple(buttons) if any(buttons) else None
         if pressed != self._pressed:
@@ -93,7 +89,9 @@ class ModalWindow:
         origin_x = self.gl.WIDTH // 2 - win.width // 2
         origin_y = self.gl.HEIGHT // 2 - win.height // 2
         style_manager = getattr(self.gl, "visual_style_manager", None)
-        if style_manager is None or not style_manager.draw_modal_panel(win, origin_x, origin_y):
+        if self.draw_background is not None:
+            self.draw_background(origin_x,origin_y)
+        elif style_manager is None or not style_manager.draw_modal_panel(win, origin_x, origin_y):
             self.gl.gui.renderer.image(win, origin_x, origin_y, layer=40)
 
         host = getattr(self.gl, "host", None)
@@ -126,7 +124,7 @@ class ModalWindow:
     def handle_key(self,symbol,modifiers):
         loader = getattr(self.gl,'mod_loader',None)
         if loader and any(loader.post('container_key',modal=self,symbol=symbol,modifiers=modifiers)): return
-        if symbol==65307: self.destroyWindow()  # Escape, including on the opening frame
+        if symbol in (65307,ord('e')): self.destroyWindow()  # after any focused search field handles typing
 
     def show(self):
         if self.visible:

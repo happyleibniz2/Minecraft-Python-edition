@@ -14,6 +14,7 @@ class CraftingTable:
     """A 3x3 crafting table sharing the player's real inventory."""
 
     GRID_SLOTS = range(0, 9)
+    temporary_inputs = True
     RESULT_SLOT = 9
     HOTBAR_OFFSET = 100      # grid ids must not collide with inventory ids
 
@@ -83,7 +84,7 @@ class CraftingTable:
             stack = self.grid.get(slot, ["", 0])
             if stack[1] > 0:
                 remaining = stack[1] - 1
-                self.grid[slot] = [stack[0], remaining] if remaining > 0 else ["", 0]
+                self.grid[slot] = [stack[0], remaining,*stack[2:]] if remaining > 0 else ["", 0]
         self.grid[self.RESULT_SLOT] = ["", 0]
 
     def returnGridItems(self):
@@ -93,7 +94,7 @@ class CraftingTable:
             data = stack[2] if len(stack)>2 else None
             left = self.playerInventory.giveItem(stack[0],stack[1],metadata=data)
             if left:
-                self.gl.droppedBlock.addBlock(tuple(self.pc.position),stack[0],count=left,metadata=data)
+                self.playerInventory.drop_or_recover([stack[0],left,*stack[2:]],tuple(self.pc.position))
 
         for slot in self.GRID_SLOTS:
             give_back(self.grid.get(slot))
@@ -104,20 +105,23 @@ class CraftingTable:
         self.draggingItem = []
 
     def takeResult(self):
+        from game.Items import max_stack_size
+        from game.SlotMechanics import same_item, normalize
+        self.refreshResult()
         result = self.grid.get(self.RESULT_SLOT, ["", 0])
         if is_empty(result):
             return
 
         held = self.draggingItem
         if is_empty(held):
-            self.draggingItem = [result[0], result[1]]
+            self.draggingItem = normalize(result)
             self.consumeIngredients()
             return
 
-        if held[0] != result[0] or held[1] + result[1] > MAX_STACK:
+        if not same_item(held,result) or held[1] + result[1] > max_stack_size(result[0]):
             return
 
-        self.draggingItem = [held[0], held[1] + result[1]]
+        self.draggingItem = [held[0], held[1]+result[1], *held[2:]]
         self.consumeIngredients()
 
     def windowClickEvent(self, button, cell):
@@ -132,14 +136,7 @@ class CraftingTable:
         if index not in store:
             return
 
-        if button[0]:
-            slot, held = left_click(store[index], self.draggingItem)
-            store[index] = slot
-            self.draggingItem = held
-        elif button[2]:
-            slot, held = right_click(store[index], self.draggingItem)
-            store[index] = slot
-            self.draggingItem = held
+        self.playerInventory.click_slot(store,index,button)
 
     def refreshResult(self):
         names = [self.grid[slot][0] if self.grid[slot][1] else "" for slot in self.GRID_SLOTS]

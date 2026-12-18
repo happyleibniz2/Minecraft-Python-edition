@@ -50,6 +50,7 @@ class Scene:
         self.lookingAt = "Nothing"
 
         self.texture, self.block, self.texture_dir, self.inventory_textures = {}, {}, {}, {}
+        self._asset_context = None
         self.fov = FOV
         self.updateEvents = []
         self.entity = []
@@ -104,6 +105,7 @@ class Scene:
             if previous_list is not None and hasattr(previous_list, "delete"):
                 previous_list.delete()
         self.entity.clear()
+        self.updateEvents.clear()
         self.entity_grid.clear()
         self.ai_scheduler.clear()
         self._entity_occlusion.clear()
@@ -173,7 +175,7 @@ class Scene:
         for resource in (getattr(self, "particles", None), getattr(self, "droppedBlock", None)):
             if resource is not None and hasattr(resource, "clear"):
                 resource.clear()
-        for name in ("_sky_vertex_list", "_star_vertex_list", "_galaxy_vertex_list"):
+        for name in ("_sky_vertex_list", "_star_vertex_list", "_galaxy_vertex_list", "reticle"):
             resource = getattr(self, name, None)
             if resource is not None and hasattr(resource, "delete"):
                 resource.delete()
@@ -214,6 +216,8 @@ class Scene:
         logging.debug("Loaded %d panorama textures", len(panorama))
 
     def vertexList(self):
+        previous=getattr(self,'reticle',None)
+        if previous is not None: previous.delete()
         x, y, w, h = self.WIDTH / 2, self.HEIGHT / 2, self.WIDTH, self.HEIGHT
         self.reticle = FixedFunctionVertexList(
             4,
@@ -239,9 +243,12 @@ class Scene:
         glEnable(GL_TEXTURE_2D)
         self.setAntialiasing(game_settings.ANTI_ALIASING)
 
-        load_textures(self)
-        logging.debug("Scene block textures loaded")
-        self.loadPanoramaTextures()
+        # A world change keeps the same window and texture registries. Avoid
+        # decoding every PNG, uploading atlases and baking spawn eggs again.
+        if self._asset_context is not pyglet.gl.current_context:
+            load_textures(self)
+            self.loadPanoramaTextures()
+            self._asset_context=pyglet.gl.current_context
         self.vertexList()
 
         if self.stuffBatch is not None and hasattr(self.stuffBatch, "dispose"):
@@ -339,7 +346,7 @@ class Scene:
 
     def genWorld(self):
         self.drawCounter += 1
-        if self.drawCounter > self.genTime:
+        if self.drawCounter > self.genTime or getattr(self.player,'waiting_for_terrain',False):
             self.drawCounter = 0
             initial_generation = self.genTime <= 1
             result = self.worldGen.genChunk(
@@ -369,7 +376,7 @@ class Scene:
         self.cubes.update_redstone(dt)
         self.cubes.update_fluids(dt)
         self.light.update(dt)
-        if not generated_world:
+        if not generated_world or self.player.waiting_for_terrain:
             self.cubes.rebuild_dirty_chunks(self.player.position)
         self.in_water = roundPos(self.player.position) in self.cubes.fluids
 

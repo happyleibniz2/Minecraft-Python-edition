@@ -92,8 +92,10 @@ class ItemEntityPool:
         return True
 
     def active(self):
-        for slot in self.slots:
-            if slot.active:
+        # A pickup can release/reuse a slot during iteration. Visit only the
+        # live IDs present at the start rather than scanning all 512 slots.
+        for entity_id,slot in tuple(self.blocks.items()):
+            if slot.entity_id==entity_id:
                 yield slot
 
     def clear(self):

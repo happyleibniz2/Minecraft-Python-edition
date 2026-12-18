@@ -578,6 +578,11 @@ class CubeHandler:
             self.fluids.pop(p)
         cube = self.cubes.pop(p)
         removed_state = self.block_states.pop(p, None)
+        if cube.name=='chest' and removed_state and 'chest_items' in removed_state:
+            modal=getattr(self.gl,'active_modal',None)
+            if getattr(getattr(modal,'slot_owner',None),'position',None)==p: modal.destroyWindow()
+            for stack in removed_state['chest_items'].values():
+                if stack[0] and stack[1]: self.gl.player.inventory.drop_or_recover(stack,p)
         self._redstone_positions.discard(p)
         if p in self.collidable:
             del self.collidable[p]

@@ -78,7 +78,7 @@ class WorldLibrary:
         path = os.path.abspath(os.fspath(path))
         metadata = _read_metadata(path)
         save_filename = os.path.join(path, SAVE_FILENAME)
-        has_save = os.path.isfile(save_filename)
+        has_save = os.path.isfile(save_filename) or os.path.isfile(save_filename+'.bak')
         if not has_save and not metadata:
             return None
         try:

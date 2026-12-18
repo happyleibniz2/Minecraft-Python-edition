@@ -209,6 +209,8 @@ E	Open/Close inventory
 1 – 9	Select hotbar slot (1–9)
 
 Esc	Pause game / Open game menu
+
+F6	Save the current single-player world. It also autosaves every minute and on exit.
 ### Debug & Tools
 F3	Toggle debug HUD (shows coordinates, biome, FPS, etc.)
 
@@ -290,6 +292,10 @@ available and can be switched at runtime without restarting the game:
 Singleplayer opens a save-slot world selector. Use **Settings → UI Settings →
 World Menu** to switch between the default **Minecraft** style and the animated
 **Modern** style; the choice is saved in `gui/options.json`.
+
+Chests now store 27 stacks each. Craft one from eight oak planks at a table and
+right-click to open it. See [world saves and recovery](docs/world-checkpoints.md)
+for what survives quitting, how automatic backups work, and gameplay performance measurements.
 
 ## 🚀 Installation
 
