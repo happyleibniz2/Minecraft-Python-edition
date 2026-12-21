@@ -78,7 +78,9 @@ class TrainMotionTests(unittest.TestCase):
         c.advance(1.32);value,opening,state=c.door_state
         self.assertAlmostEqual(value,.1);self.assertTrue(opening);self.assertEqual(state,'Opening');self.assertFalse(c.doors_open)
         self.assertTrue(rule.visible(value,opening,False)); x,_,z=rule.offset(value,opening)
-        self.assertAlmostEqual(x,-2.05/16);self.assertTrue(-.1<z<0.)
+        self.assertAlmostEqual(x,2.05/16);self.assertTrue(-.1<z<0.)
+        mirror=PartMotion.from_part(dict(doorAnimationType='PLUG_SLOW',doorXMultiplier=2,doorZMultiplier=-16),-1)
+        self.assertAlmostEqual(mirror.offset(value,True)[0],-2.05/16)
         c.advance(3);self.assertEqual(c.door_state,(1.,True,'Open'));self.assertTrue(c.doors_open)
         self.assertFalse(rule.visible(1.,True,False));self.assertEqual(rule.offset(1.,True)[2],-1.)
         c.advance(2.28);value,opening,state=c.door_state;self.assertAlmostEqual(value,.75)

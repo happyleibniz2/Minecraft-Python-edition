@@ -70,8 +70,10 @@ class PartMotion:
     @classmethod
     def from_part(cls,part,sign):
         def window(which): return tuple(part.get(f'render{k}{which}DoorTime',0) for k in ('From','Until'))
+        # MTR translates the part in car space before rotating flipped parts
+        # by 180 degrees, so positionsFlipped reverses both door axes.
         return cls(part.get('condition','NORMAL'),part.get('doorAnimationType','STANDARD'),
-                   -sign*part.get('doorXMultiplier',0.),sign*part.get('doorZMultiplier',0.),window('Opening'),window('Closing'))
+                   sign*part.get('doorXMultiplier',0.),sign*part.get('doorZMultiplier',0.),window('Opening'),window('Closing'))
 
     def visible(self,value,opening,backwards):
         if self.condition not in ('NORMAL','ON_ROUTE_BACKWARDS' if backwards else 'ON_ROUTE_FORWARDS',

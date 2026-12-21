@@ -11,16 +11,22 @@
    stops and Russian first-car markers can serve as intermediate waypoints.
 3. Right-click two endpoints with the connector to lay a straight bidirectional
    track. Chain links up to 256 blocks apiece for longer lines, bends and grades.
-   The Rails tab selects the profile used for new links. Sneak on the second
+   The Rails tab selects the profile used for new links; **−** and **=** set the
+   speed limit for new links (25–160 km/h, default 60). Sneak on the second
    click to disconnect that link and withdraw services using it.
 4. Choose a car in Vehicles (try searching `1992` under London Underground
    Trains). With the dashboard, right-click your start and end platforms. The
-    service takes the shortest connected path, waits ten seconds at platforms,
-   and reverses at the terminals. Sneak-use the dashboard at a platform to
-   withdraw its nearest service. Mining a node cleans up affected links/routes.
-5. Right-click a boarding platform **empty-handed** while the doors are open
-   to ride. They open one second into the stop. **B** leaves through open doors
-   or requests the next opening. Right-click a PIDS for an arrival estimate.
+   service takes the shortest connected path and reverses at the terminals. It
+   accelerates and brakes using the car's motion properties (80 km/h, 1.1 m/s²
+   acceleration and 1.2 m/s² service braking unless the catalog overrides them),
+   looks ahead to stop at platforms and respect lower track limits, and waits ten
+   seconds at platforms. Sneak-use the dashboard at a platform to withdraw its
+   nearest service. Mining a node cleans up affected links/routes.
+5. Right-click a boarding platform **empty-handed** while the doors are at least
+   half open—but while they are still opening—to ride. Doors begin opening one
+   second into the stop and take 3.2 seconds to move; closing starts at
+   `max(dwell/2, dwell−4.2 s)`, which is 5.8 seconds into a ten-second dwell.
+   **B** leaves through open doors or requests the next opening. Right-click a PIDS for an arrival estimate.
    Aim at the Joban departure timer for the remaining dwell (`m:ss`): the
    display stays blank before arrival or without a platform within five blocks.
    Use a driver or guard key from the builder on the Joban operator button for
@@ -59,7 +65,9 @@ models**. These counts include liveries and car configurations. Vehicles,
 tracks and scenery share the indexed renderer used by FBX mobs. Models are
 assembled on demand from their real geometry: Blockbench 4/5 outliners,
 rotated cuboids, MTR named sections and flipped positions, OBJ polygons and
-material maps. Train doors with source offsets have boarding and running poses.
+material maps. Door panels follow the source model's animation type
+(`STANDARD`, `PLUG_SLOW`, `BOUNCY_*`, `MLR`, `R179`, `R211`, …) and timed
+visibility windows; rigid parts are baked once and posed per frame.
 The CPU loader also supports the game's Assimp FBX mesh format, including
 in-memory pack assets. Absent materials use the shared renderer's placeholder;
 for example, upstream boats refer to vanilla textures not in the supplied mod.
@@ -67,9 +75,11 @@ for example, upstream boats refer to vanilla textures not in the supplied mod.
 See the [upstream method audit](upstream-audit.md) for what was compared against bytecode.
 This is a local railway simulation: each service is one car; boats, planes
 and cable cars use the same path simulation. Java signals/interlocking,
-multi-car consists, server timetables, dynamic destination textures, animated
-multipart facility states, and scripted displays aren't emulated. Static
-station scenery uses one supported appearance per upstream blockstate.
+multi-car consists, server timetables, rail-blocking, dynamic destination textures,
+animated multipart facility states, and scripted displays aren't emulated.
+Grade and curvature speed caps and the bogie-based car pose are local
+approximations rather than a byte-for-byte port of the Java integrator.
+Static station scenery uses one supported appearance per upstream blockstate.
 
 Each native mod includes a self-contained `assets.zip` with its original
 version, authors, license and contacts in `source.json`. Names/artwork belong
