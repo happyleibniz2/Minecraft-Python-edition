@@ -388,7 +388,7 @@ class FBXRenderer:
         finally:
             glUseProgram(previous.value)
 
-    def _place(self, batch, x,y,z, yaw=0., scale=1., pitch=0., stretch=1.):
+    def _place(self, batch, x,y,z, yaw=0., scale=1., pitch=0., stretch=1., roll=0., offset=None):
         angle = math.radians(float(yaw))
         cosine = math.cos(angle) * float(scale)
         sine = math.sin(angle) * float(scale)
@@ -401,6 +401,16 @@ class FBXRenderer:
             sine*cp*stretch, size*sp*stretch, cosine*cp*stretch, 0.0,
             float(x), float(y), float(z), 1.0,
         )
+        if roll:
+            cr,sr=math.cos(math.radians(roll)),math.sin(math.radians(roll))
+            for i in range(3):
+                right,up=model[i],model[4+i]
+                model[i]=cr*right+sr*up; model[4+i]=cr*up-sr*right
+        if offset is not None:
+            # Door motion is in the car frame, including on grades, curves
+            # and the return trip. Transform the offset with the same basis.
+            dx,dy,dz=offset
+            for i in range(3): model[12+i]+=dx*model[i]+dy*model[4+i]+dz*model[8+i]
         glUniformMatrix4fv(self._locations['model'], 1, GL_FALSE, model)
         batch.draw()
 

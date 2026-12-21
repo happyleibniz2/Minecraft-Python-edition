@@ -5,6 +5,7 @@ import logging
 import math
 
 from game.resourcepacks import member
+from mods.mtr.physics import Performance
 
 MANIFEST = 'mtr:mtr_custom_resources.json'
 
@@ -72,6 +73,7 @@ class Catalog:
                                     raise ValueError(f'no model for {ident}')
                                 for m in models:
                                     member(m['modelResource'])
+                                Performance.from_vehicle(row)
                                 aliases.pop(ident,None)
                             elif key in ('rails','objects'):
                                 member(row['modelResource'])

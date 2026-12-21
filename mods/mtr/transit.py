@@ -9,6 +9,7 @@ pyglet.options['shadow_window'] = False
 from game.resourcepacks import Pack, installed
 from mods.mtr.catalog import Catalog
 from mods.mtr.network import Network
+from mods.mtr.physics import DEFAULT_LIMIT, SPEED_STEPS
 from mods.mtr.view import TransitView, placements
 
 TABS = ('facilities','vehicles','rails','signs','objects')
@@ -41,6 +42,7 @@ class Transit:
         self.alight = False
         self.open_gates = {}
         self.stock, self.style, self.sign = 'sp1900_cab_1','default_3d','!arrow_left'
+        self.track_limit = DEFAULT_LIMIT
         self.object = 'teapot'
         self.menu = False
         self.query = ''
@@ -138,7 +140,7 @@ class Transit:
                 car = self.network.cars.get(self.rider)
                 if car and not car.doors_open:
                     self.alight = True
-                    scene.gui.showText('Alighting at the next platform')
+                    scene.gui.showText('Alighting when the platform doors open')
                 else: self.leave(scene)
                 return True
             return False
@@ -146,6 +148,9 @@ class Transit:
             self.tab = (self.tab+1)%len(TABS); self.page = self.cursor = 0; self.query=''
         elif symbol == ord('/'):
             self.editing='filter'; self.draft=''
+        elif self.tab==2 and symbol in (ord('-'),ord('='),ord('+')):
+            i=SPEED_STEPS.index(self.track_limit)
+            self.track_limit=SPEED_STEPS[max(0,min(len(SPEED_STEPS)-1,i+(-1 if symbol==ord('-') else 1)))]
         elif symbol in (ord('['),ord(']')):
             self.page += 1 if symbol==ord(']') else -1; self.cursor=0
         elif symbol in (65362,65364): self.cursor += 1 if symbol==65364 else -1
@@ -178,10 +183,10 @@ class Transit:
         seconds = int(self.network.cars[arrivals[0][1]].dwell)
         return f'{seconds//60%10}:{seconds%60:02}'
 
-    def leave(self,scene):
+    def leave(self,scene,platform=None):
         car = self.network.cars.get(self.rider)
-        if car and car.dwell:
-            pos = car.path[car.index]
+        if platform is not None or (car and car.dwell):
+            pos = platform if platform is not None else car.path[car.index]
             scene.player.position = [pos[0],pos[1]+.5+scene.player.FEET_OFFSET,pos[2]]
             scene.player.dy = scene.player.fall_distance = 0.
         self.rider = None
@@ -254,10 +259,10 @@ class Transit:
                             if self.rider not in self.network.cars: self.rider=None
                             message('Track disconnected')
                         else:
-                            self.network.connect(a,pos,self.style); message('Track connected')
+                            self.network.connect(a,pos,self.style,self.track_limit); message(f'Track connected · {self.track_limit:g} km/h')
                     else:
                         if self.stock not in self.catalog.vehicles: raise ValueError('Choose an installed vehicle first')
-                        number = self.network.dispatch(a,pos,self.stock)
+                        number = self.network.dispatch(a,pos,self.stock,self.catalog.vehicles[self.stock].data)
                         message(f'Service {number}: {self.catalog.vehicles[self.stock].name}')
                 except ValueError as exc: message(str(exc))
             return True
@@ -310,16 +315,18 @@ class Transit:
             saved = getattr(getattr(scene,'worldGen',None),'_saved_mod_state',{}).get('mtr')
             if saved: self.world_load(scene,saved)
         self.scene = scene
+        car = self.network.cars.get(self.rider)
+        platform = None
+        if self.alight and car and car.stock in self.catalog.vehicles:
+            delay,stop = car.next_boarding()
+            if delay<=dt: platform=stop
         for car in self.network.cars.values():
             if car.stock in self.catalog.vehicles:
-                car.advance(self.network.nodes,min(.5,max(0.,dt)))
+                car.advance(dt)
         car = self.network.cars.get(self.rider)
-        if car:
-            if self.alight and car.doors_open:
-                self.leave(scene)
-                return
-            x,y,z = car.pose()[0]; p = scene.player
-            p.position = [x,y+p.FEET_OFFSET+.35,z]
+        if platform is not None: self.leave(scene,platform)
+        elif car:
+            p = scene.player; p.position = car.passenger_eye(p.FEET_OFFSET)
             p.dy = p.velocity_x = p.velocity_z = p.fall_distance = 0.
         for pos,(cube,remaining) in list(self.open_gates.items()):
             if scene.cubes.cubes.get(pos) is not cube: del self.open_gates[pos]
@@ -337,11 +344,13 @@ class Transit:
             lines = ['MTR · '+TABS[self.tab].title()+' · '+owner,
                      f'{i+1}/{len(entries)}  {entries[i].name}' if entries else 'Empty',
                      'Tab: category   [ ]: provider   /: search   Wheel: browse',
-                     'Enter: take / select     K: close']
+                      'Enter: take / select     K: close']
+            if self.tab==2: lines.append(f'New link speed: {self.track_limit:g} km/h    − / =: change')
         elif self.rider is not None and self.rider in self.network.cars:
             c = self.network.cars[self.rider]; stop = c.path[-1 if c.direction>0 else 0]
             lines = [f'Service {self.rider} → {self.network.nodes[stop]}',
-                     ('Doors open' if c.doors_open else 'Doors closed')+f' · {math.ceil(c.dwell)} s' if c.dwell else 'In service · B: alight']
+                     (f'Doors {c.door_state[2].lower()} · {math.ceil(c.dwell)} s' if c.dwell else
+                      f'{c.speed*3.6:.0f} km/h · {c.motion} · B: alight')]
         else:
             pos = getattr(scene,'target_block',None)
             if pos is None: return
@@ -362,7 +371,7 @@ class Transit:
 
     def world_save(self,scene):
         return dict(network=self.network.save(),stock=self.stock,rail=self.style,sign=self.sign,
-                    object=self.object,rider=self.rider)
+                     object=self.object,rider=self.rider,alight=self.alight,track_limit=self.track_limit)
 
     def world_reset(self,scene):
         self.reset(); self.scene=scene
@@ -374,4 +383,6 @@ class Transit:
                                   ('sign','sign',self.catalog.signs),('object','object',self.catalog.objects)):
             if data.get(key) in registry: setattr(self,attr,data[key])
         car = self.network.cars.get(data.get('rider'))
-        if car and car.stock in self.catalog.vehicles: self.rider=data['rider']
+        if car and car.stock in self.catalog.vehicles:
+            self.rider=data['rider']; self.alight=bool(data.get('alight',False))
+        if data.get('track_limit') in SPEED_STEPS: self.track_limit=data['track_limit']

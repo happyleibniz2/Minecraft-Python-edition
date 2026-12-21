@@ -3,14 +3,24 @@
 from collections import OrderedDict
 import logging
 import math
+from typing import NamedTuple
 
 import numpy as np
 
 from game.renderer.static_models import Mesh, merge
-from mods.mtr.geometry import rail_mesh, scenery_mesh, vehicle_mesh
+from mods.mtr.geometry import rail_mesh, scenery_mesh, vehicle_mesh, vehicle_rig
 
 RADIUS = 96.
 RAIL_BATCH = 8
+
+
+class Placement(NamedTuple):
+    key: tuple
+    pos: tuple
+    yaw: float
+    pitch: float
+    stretch: float = 1.
+    frame: tuple = ()  # per-instance (door clock, opening, reversed car, body roll)
 
 
 def placements(network, catalog, eye):
@@ -27,19 +37,18 @@ def placements(network, catalog, eye):
             f = (i+count*.5)/n
             pos = (a[0]+delta[0]*f, a[1]+.5+delta[1]*f, a[2]+delta[2]*f)
             if math.dist(pos,eye) < RADIUS:
-                yield ('rail',rail.id,count), pos, yaw, pitch, length/(n*interval)
+                yield Placement(('rail',rail.id,count), pos, yaw, pitch, length/(n*interval))
     for car in network.cars.values():
-        pos,yaw,pitch = car.pose()
+        pos,yaw,pitch,roll = car.body_pose()
         if car.stock in catalog.vehicles and math.dist(eye,pos) < RADIUS+12:
-            # Keep the physical cab facing the same way after a reversal.
-            backwards = car.direction < 0
-            yield ('vehicle',car.stock,int(car.doors_open) + 2*backwards),pos,yaw+(180 if backwards else 0),-pitch if backwards else pitch,1.
+            value,opening,_ = car.door_state
+            yield Placement(('vehicle',car.stock,0),pos,yaw,pitch,frame=(value,opening,car.direction<0,roll))
     for p,(ident,yaw) in network.signs.items():
         if ident in catalog.signs and math.dist(eye,p) < RADIUS:
-            yield ('sign',ident,1),(p[0],p[1]+.5,p[2]),yaw,0.,1.
+            yield Placement(('sign',ident,1),(p[0],p[1]+.5,p[2]),yaw,0.)
     for p,(ident,yaw) in network.objects.items():
         if ident in catalog.objects and math.dist(eye,p) < RADIUS:
-            yield ('object',ident,1),(p[0],p[1]+.5,p[2]),yaw,0.,1.
+            yield Placement(('object',ident,1),(p[0],p[1]+.5,p[2]),yaw,0.)
 
 
 class TransitView:
@@ -81,22 +90,29 @@ class TransitView:
         return [(mesh,texture)]
 
     def upload(self, renderer, parts):
+        batches,vertices,textures=self._upload_groups(renderer,{None:parts})
+        return batches[None],vertices,textures
+
+    def _upload_groups(self,renderer,rig):
         import pyglet
         pyglet.options['shadow_window'] = False
         from game.resourcepacks import load_image
         from OpenGL import GL
-        textures, groups = [], {}
+        textures, groups, batches, vertices = [], {}, {}, []
         try:
-            for _,asset in parts:
-                if asset is not None and asset not in groups:
-                    texture = load_image(asset).get_texture()
-                    textures.append(texture)
-                    GL.glBindTexture(texture.target,texture.id)
-                    GL.glTexParameteri(texture.target,GL.GL_TEXTURE_MAG_FILTER,GL.GL_NEAREST)
-                    groups[asset] = pyglet.graphics.TextureGroup(texture)
-            batch, vertices = renderer.static_batch((m,groups.get(a)) for m,a in parts)
-            return batch,vertices,textures
+            for rule,parts in rig.items():
+                for _,asset in parts:
+                    if asset is not None and asset not in groups:
+                        texture = load_image(asset).get_texture()
+                        textures.append(texture)
+                        GL.glBindTexture(texture.target,texture.id)
+                        GL.glTexParameteri(texture.target,GL.GL_TEXTURE_MAG_FILTER,GL.GL_NEAREST)
+                        groups[asset] = pyglet.graphics.TextureGroup(texture)
+                batch,lists = renderer.static_batch((m,groups.get(a)) for m,a in parts)
+                batches[rule]=batch; vertices.extend(lists)
+            return batches,vertices,textures
         except Exception:
+            for vertex_list in vertices: vertex_list.delete()
             for texture in textures: texture.delete()
             raise
 
@@ -107,14 +123,22 @@ class TransitView:
         for key in dict.fromkeys(j[0] for j in jobs):
             if key not in self.batches and key not in self.failed:
                 try:
-                    self.batches[key] = self.upload(renderer,self.parts(catalog,key))
+                    if key[0]=='vehicle':
+                        self.batches[key]=self._upload_groups(renderer,vehicle_rig(catalog,catalog.vehicles[key[1]]))
+                    else: self.batches[key] = self.upload(renderer,self.parts(catalog,key))
                 except Exception:
                     logging.exception('Skipping unusable MTR model %s',key)
                     self.failed.add(key)
         with renderer.placements() as draw:
-            for key,pos,yaw,pitch,stretch in jobs:
+            for key,pos,yaw,pitch,stretch,frame in jobs:
                 if key in self.batches:
-                    draw(self.batches[key][0], *pos, yaw=yaw, pitch=pitch, stretch=stretch)
+                    batch=self.batches[key][0]
+                    if frame:
+                        value,opening,backwards,roll=frame
+                        for rule,part_batch in batch.items():
+                            if rule.visible(value,opening,backwards):
+                                draw(part_batch,*pos,yaw=yaw,pitch=pitch,roll=roll,offset=rule.offset(value,opening))
+                    else: draw(batch, *pos, yaw=yaw, pitch=pitch, stretch=stretch)
                     self.batches.move_to_end(key)
         while len(self.batches)>48:
             self.release(self.batches.popitem(last=False)[1])

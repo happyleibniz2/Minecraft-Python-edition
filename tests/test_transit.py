@@ -67,6 +67,7 @@ class TransitTests(unittest.TestCase):
         bus.post('game_key',scene=s,symbol=ord('k'))
         bus.post('game_key',scene=s,symbol=65293)
         self.assertIn(['mtr_platform',16],p.inventory.inventory.values())
+        for key in (ord('k'),65289,65289,ord('-'),65307): bus.post('game_key',scene=s,symbol=key)
         for pos,block in ((a,'mtr_platform'),(mid,'jsblock_buffer_stop'),(b,'tjmetro_platform_tj_1'),
                 ((3,63,1),'russianmetro_moscow_new_ticket_machine'),((4,63,1),'tjmetro_ticket_barrier_tianjin'),
                 ((1,63,1),'jsblock_departure_timer'),((0,63,2),'jsblock_operator_button')):
@@ -83,6 +84,7 @@ class TransitTests(unittest.TestCase):
         for pos in (a,b): click(pos,'mtr_dashboard')
         car=t.network.cars[1]
         self.assertEqual(car.path,(a,mid,b))
+        self.assertEqual(set(t.network.speed_limits.values()),{40.})
         click((3,63,1));click((4,63,1));self.assertNotIn((4,63,1),s.cubes.collidable)
         timer,button,wire=(1,63,1),(0,63,2),(0,63,3)
         self.assertEqual(t.departure_timer((0,63,5)),'0:10')
@@ -105,9 +107,11 @@ class TransitTests(unittest.TestCase):
                 t.item_used(s,p,['mtr_guard_key',1,{'expiry_time':expiry}],0,button,None,None)
                 self.assertEqual(s.cubes.state_at(button)['pressed_ticks'],expected)
         click(a);self.assertIsNone(t.rider)  # doors are still closed on arrival
-        for _ in range(2): t.client_tick(s,.5)
+        t.client_tick(s,1.5)
+        click(a);self.assertIsNone(t.rider)  # opening, but too narrow to board
+        t.client_tick(s,1.5)
         click(a);self.assertEqual(t.rider,1)
-        for frame in range(640):
+        for frame in range(780):
             self.clock+=1/60; m.update(1/60)
             p.update(1/60)
             bus.post('client_tick',scene=s,dt=1/60)
@@ -116,12 +120,13 @@ class TransitTests(unittest.TestCase):
         self.assertGreater(p.position[0],11.)
         self.assertIn((4,63,1),s.cubes.collidable)
         self.assertTrue(any(job[0][0]=='vehicle' for job in placements(t.network,t.catalog,p.position)))
+        bus.post('game_key',scene=s,symbol=ord('b'));self.assertTrue(t.alight)
         save_world(self.root/'world',s.worldGen,s)
         snapshot=read_world(self.root/'world')
         s2,m2,t2=self.start(); restore_world(s2,snapshot)
         self.assertEqual(t2.world_save(s2),t.world_save(s));self.assertFalse(m.event_errors)
-        m2.loader.post('game_key',scene=s2,symbol=ord('b'))
-        for _ in range(240):
+        self.assertTrue(t2.alight)
+        for _ in range(600):
             self.clock+=1/60;m2.update(1/60);m2.loader.post('client_tick',scene=s2,dt=1/60)
         self.assertIsNone(t2.rider)
         self.assertEqual(s2.player.position[::2],[b[0],b[2]])

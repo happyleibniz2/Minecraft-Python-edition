@@ -332,16 +332,17 @@ class Replay:
         require(not s.cubes.state_at(stop)['pressed_ticks'], 'empty hand powered operator button')
         self.click(stop,'mtr_creative_driver_key')
         require(s.cubes.state_at(stop)['pressed_ticks'] == 40, 'missing operator pulse')
-        for _ in range(2): s.mod_loader.post('client_tick',scene=s,dt=.5)
+        for _ in range(6): s.mod_loader.post('client_tick',scene=s,dt=.5)
         self.click(a)
         require(t.rider == 1, 'open-door boarding failed')
 
-        seen_far_end = False
-        for frame in range(1700):
+        seen_far_end = False; peak=0.; motion=set(); door_states=set()
+        for frame in range(3600):
             self.advance(1/60)
             s.host.pump()
             s.updateScene(1/60)
             p.inventory.draw(); s.gui.update(); s.host.flip()
+            peak=max(peak,car.speed); motion.add(car.motion); door_states.add(car.door_state[2])
             if frame == 580:
                 require(car.travelled > 0 and math.dist(p.position, car.pose()[0]) < 2.1, 'passenger not moving with train')
             if car.index == 2 and car.doors_open and not seen_far_end:
@@ -361,11 +362,54 @@ class Replay:
         else:
             raise AssertionError('train did not return to first station')
         require(gate in s.cubes.collidable, 'gate did not close')
-        require(not t.view.failed and ('vehicle',stock,0) in t.view.batches and ('vehicle',stock,1) in t.view.batches,
-                'world renderer did not draw both moving and boarding poses')
+        require(not t.view.failed and ('vehicle',stock,0) in t.view.batches,'world renderer did not draw the vehicle rig')
+        require({'Accelerating','Braking','At platform'}<=motion and len(door_states)==4,'incomplete motion cycle')
         assert_no_gl_error('live round trip')
         self.report['route'] = dict(stock=stock, blocks_each_way=28, rendered_ticks=frame+1,
-                                    simulated_seconds=(frame+1)/60, terminals=['A','B','A'])
+                                    simulated_seconds=(frame+1)/60, terminals=['A','B','A'],peak_kmh=peak*3.6,
+                                    motion=sorted(motion),door_states=sorted(door_states))
+
+    def train_animation(self):
+        """Fixed camera, one uploaded car. Only the simulation's door clock changes."""
+        from OpenGL import GL,GLU
+        from PIL import Image
+        from mods.mtr.network import Network
+        from mods.mtr.view import placements
+        from tests.headless import OUTPUT,assert_no_gl_error
+
+        t=self.t; stock='london_underground_1992_refit_cab_forward'; net=Network()
+        a,b=(0,64,0),(0,64,80);net.node(a,'A');net.node(b,'B');net.connect(a,b,'default_3d')
+        car=net.cars[net.dispatch(a,b,stock,t.catalog.vehicles[stock].data)]
+        w,h=480,176; bg=(16,25,34); GL.glViewport(0,0,w,h); GL.glUseProgram(0)
+        GL.glMatrixMode(GL.GL_PROJECTION); GL.glLoadIdentity(); GL.glOrtho(-11,11,-11*h/w,11*h/w,.1,80)
+        GL.glMatrixMode(GL.GL_MODELVIEW); GL.glLoadIdentity(); GLU.gluLookAt(24,67,2,0,66.1,0,0,1,0)
+        GL.glEnable(GL.GL_DEPTH_TEST); GL.glDepthMask(True); GL.glDisable(GL.GL_CULL_FACE); GL.glDisable(GL.GL_BLEND)
+        GL.glDisable(GL.GL_ALPHA_TEST);GL.glReadBuffer(GL.GL_BACK); GL.glPixelStorei(GL.GL_PACK_ALIGNMENT,1)
+        GL.glClearColor(*(c/255 for c in bg),1.); key=('vehicle',stock,0)
+        frames=[];elapsed=0.;batch=None
+        try:
+            for step in range(49):
+                time_at_platform=step*.2;car.advance(time_at_platform-elapsed);elapsed=time_at_platform
+                GL.glClear(GL.GL_COLOR_BUFFER_BIT|GL.GL_DEPTH_BUFFER_BIT)
+                jobs=[j for j in placements(net,t.catalog,(24,67,2)) if j.key==key]; t.view.draw(t.catalog,jobs)
+                current=t.view.batches.get(key);require(current is not None,'missing animated vehicle batch')
+                if batch is None: batch=current
+                require(current is batch,'door motion rebuilt the vehicle')
+                raw=GL.glReadPixels(0,0,w,h,GL.GL_RGB,GL.GL_UNSIGNED_BYTE)
+                frames.append(np.frombuffer(raw,np.uint8).reshape(h,w,3)[::-1].copy())
+            require(np.any(frames[0]!=bg),'blank rolling stock frame')
+            def changed(i,j):return int(np.any(frames[i]!=frames[j],axis=2).sum())
+            # 1.4 and 1.8 s are both opening (same visibility conditions),
+            # 8.0 and 8.4 s are both closing. Differences must be real travel.
+            opening_pixels=changed(7,9);closing_pixels=changed(40,42)
+            require(min(opening_pixels,closing_pixels)>15,'doors did not move through intermediate poses')
+            require(changed(0,48)==0,'stationary car did not return to its closed pose')
+            assert_no_gl_error('animated doors')
+            path=OUTPUT/'mtr_train_doors.gif';images=[Image.fromarray(frame) for frame in frames]
+            images[0].save(path,save_all=True,append_images=images[1:],duration=200,loop=0)
+            self.report['train_animation']=dict(stock=stock,opening_pixels=opening_pixels,closing_pixels=closing_pixels,
+                unique_poses=len({frame.tobytes() for frame in frames}),baked_groups=len(batch[0]),preview=str(path))
+        finally:GL.glViewport(0,0,*self.s.host.size)
 
     def item_use(self):
         """Use non-placeable active items with their real, inventory-backed stacks."""
@@ -526,7 +570,7 @@ def audit_catalog(transit, host, report):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--allow-visible', action='store_true', help='show a window only if the hidden context fails')
-    stages = ('terrain','blocks','inventory','item_use','route','catalog','models_recipes','dependency_mods')
+    stages = ('terrain','blocks','inventory','item_use','route','train_animation','catalog','models_recipes','dependency_mods')
     parser.add_argument('--stages', nargs='+', choices=stages, default=stages)
     args = parser.parse_args()
     os.environ['PYGLET_HEADLESS'] = 'false'  # native desktop rendering, window initially invisible

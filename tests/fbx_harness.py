@@ -26,12 +26,17 @@ import numpy as np
 import pyglet
 
 _ORIGINAL_HEADLESS = pyglet.options["headless"]
-pyglet.options["headless"] = True
 pyglet.options["shadow_window"] = False
+# Select the native desktop backend before importing GL on Windows. The
+# framebuffer below is supplied explicitly; loading Pyglet's EGL backend
+# here would require EGL just to run a WGL test in a fresh process.
+pyglet.options["headless"] = os.name != "nt"
 pyglet.options["audio"] = ("silent",)
 pyglet.options["debug_gl"] = False
 
 import pyglet.gl
+if os.name == "nt":
+    import pyglet.window  # bind Win32 types with the shadow window disabled
 from OpenGL.GL import (
     GL_BACK,
     GL_COLOR_BUFFER_BIT,
@@ -62,6 +67,8 @@ from OpenGL.GLU import gluLookAt, gluPerspective
 
 from game.renderer.fbx_renderer import FBXRenderer
 
+pyglet.options["headless"] = _ORIGINAL_HEADLESS
+
 
 class _InvisibleWGLContext:
     """A native, never-shown framebuffer surface, not a Pyglet window."""
@@ -78,7 +85,7 @@ class _InvisibleWGLContext:
         self.user32 = ctypes.WinDLL("user32", use_last_error=True)
         self._set_prototypes()
         from pyglet.display.win32 import Win32Canvas, Win32Display
-        from pyglet.gl.win32 import Win32Config
+        from pyglet.gl.win32 import Win32Config, Win32Context
 
         self.hwnd = self.user32.CreateWindowExW(
             0, "STATIC", "fbx-offscreen", 0x80000000,
@@ -92,14 +99,16 @@ class _InvisibleWGLContext:
             raise ctypes.WinError(ctypes.get_last_error())
         display = Win32Display()
         canvas = Win32Canvas(display, self.hwnd, self.hdc)
-        template = Win32Config(
-            double_buffer=True, depth_size=24, major_version=3, minor_version=3
-        )
+        template = Win32Config(double_buffer=True, depth_size=24)
         configs = template.match(canvas)
         errors = []
         for config in configs:
             try:
-                context = config.create_context(None)
+                # The FBX shader uses GLSL 330 *and* reads the fixed-function
+                # camera matrices used by the game. A versioned ARB request
+                # can silently select a core-only profile if another test
+                # already created a context. Use the compatibility WGL path.
+                context = Win32Context(config, None)
                 context.attach(canvas)
                 context.set_current()
                 self.context = context
@@ -161,6 +170,7 @@ def run_fbx_headless_test(model_path=None):
         raise FileNotFoundError(model_path)
 
     original_load = pyglet.image.load
+    windows_before = set(pyglet.app.windows)
     original_resource_image = pyglet.resource.image
     original_resource_texture = pyglet.resource.texture
     pyglet.image.load = _reject_external_image
@@ -253,6 +263,8 @@ def run_fbx_headless_test(model_path=None):
         changed_pixels = int(changed.sum())
         if changed_pixels < 20:
             raise AssertionError("The FBX frame appears blank")
+        if set(pyglet.app.windows) - windows_before:
+            raise AssertionError("The FBX fixture created a Pyglet window")
 
         stats = {
             "model": str(model_path),
