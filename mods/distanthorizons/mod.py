@@ -7,12 +7,18 @@ import pyglet
 pyglet.options['shadow_window']=False
 
 
-def tiles(center,radius=512):
+DH_MIN_TILE = {'LOW': 16, 'MEDIUM': 8, 'HIGH': 4}
+
+
+def tiles(center,radius=512,detail='MEDIUM'):
+    # ``detail`` only changes the quadtree leaf size; the default keeps the
+    # historical MEDIUM behaviour so existing callers and tests are unchanged.
+    min_size=DH_MIN_TILE.get(str(detail).upper(),8)
     cx,cz=center
     def descend(x,z,size):
         distance=max(x-cx,cx-x-size,z-cz,cz-z-size,0)
         if distance>=radius: return
-        if size>8 and distance<size*3:
+        if size>min_size and distance<size*3:
             half=size//2
             for dx,dz in ((0,0),(half,0),(0,half),(half,half)):
                 yield from descend(x+dx,z+dz,half)
@@ -27,6 +33,7 @@ class Horizon:
         self.enabled=True; self.world=None; self.key=None; self.pending=deque(); self.cache={}; self.dirty=False
         self.vertices=self.colors=None
         self.geometry=None; self.brightness=None
+        self.detail='MEDIUM'; self.radius=512
 
     def keypress(self,scene,symbol):
         if symbol!=65477: return False  # F8
@@ -44,7 +51,7 @@ class Horizon:
         x,_,z=scene.player.position; center=(math.floor(x/32)*32,math.floor(z/32)*32)
         key=(center,len(world.generated_chunks)//16,version)
         if self.key!=key:
-            planned=set(tiles(center,self.radius)); near=getattr(world,'GENERATION_RADIUS',96)
+            planned=set(tiles(center,self.radius,self.detail)); near=getattr(world,'GENERATION_RADIUS',96)
             for tile in tuple(planned):
                 tx,tz,size=tile
                 if size<=32 and math.hypot(tx+size/2-x,tz+size/2-z)<near and any(

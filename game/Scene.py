@@ -22,6 +22,7 @@ from game.blocks.droppedBlock import droppedBlock
 from game.entity.Inventory import Inventory
 from game.entity.SpatialGrid import SpatialGrid
 from game.entity.AIScheduler import EntityAIScheduler
+from game.world.Ambient import AmbientParticles
 from game.world.Clouds import Clouds
 from game.world.DayNightCycle import DayNightCycle
 from game.world.Weather import WeatherSystem
@@ -154,6 +155,14 @@ class Scene:
         # Weather evolves the day/night ``weather_strength`` and renders rain,
         # snow and lightning. Created fresh per world so a reset starts clear.
         self.weather = WeatherSystem(self)
+        # Ambient biome particles (fireflies / leaves / dust) add atmosphere.
+        self.ambient = AmbientParticles(self)
+        # Post-processing (bloom/grading/vignette/god-rays/DoF/AO) compiles GL
+        # shaders once and is reused across world resets; begin() re-sizes the
+        # framebuffers and falls back to direct rendering when unavailable.
+        if getattr(self, "post_process", None) is None:
+            from rendering.postprocess import PostProcess
+            self.post_process = PostProcess(self)
         self.night_sky = NightSky(self)
         self._enhanced_sky_drew = False
         logging.debug("Scene lighting and day/night initialized")
@@ -168,6 +177,7 @@ class Scene:
         """Explicitly release workers, dynamic objects and owned GPU buffers."""
         for resource in (getattr(self, "light", None), getattr(self, "cubes", None),
                          getattr(self, "clouds", None), getattr(self, "night_sky", None),
+                         getattr(self, "post_process", None),
                          getattr(self, "stuffBatch", None)):
             if resource is not None and hasattr(resource, "close"):
                 resource.close()
@@ -377,6 +387,9 @@ class Scene:
         if weather is not None:
             weather.update(dt, self)
             self.dayNight.set_weather(weather.strength)
+        ambient = getattr(self, "ambient", None)
+        if ambient is not None:
+            ambient.update(dt, self)
         self.clouds.set_weather(self.dayNight.weather_strength)
         self.light.set_weather(self.dayNight.weather_strength)
         self.light.set_sky_brightness(self.dayNight.sky_brightness)
@@ -467,54 +480,67 @@ class Scene:
         self.player.updateView()
 
         self.renderShadowMap()
-        self.light.begin_render()
+        # Wrap the 3D world in the post-process FBO when any effect is enabled.
+        # begin() returns False (render straight to screen) when effects are off
+        # or the GL 3.3 context/shaders are unavailable, so this is a no-op on
+        # the compatibility path and on any graceful fallback.
+        post = getattr(self, "post_process", None)
+        post_active = post is not None and post.begin()
         try:
-            if self.mod_loader is not None and self.mod_loader.events.listeners.get('terrain_pass') and self.light.enabled:
-                # begin_render just installed the light program. Avoid a GL
-                # state readback every frame when no external pack is active.
-                switched = self.mod_loader.post('terrain_pass', scene=self)
-                try:
-                    self.cubes.render(self.player.position)
-                finally:
-                    if any(switched):
-                        glUseProgram(self.light.shader or 0)
-            else:
-                self.cubes.render(self.player.position)
-
-            for entity in self._visible_entities():
-                entity.render(dt)
-        finally:
-            self.light.end_render()
-
-        # Sky and clouds are behind the opaque world. Drawing them at far depth
-        # after terrain lets early-Z reject covered pixels before their costly
-        # fragment shaders run. Water is still drawn afterwards, so reflections
-        # and transparency retain the same background.
-        if self.mod_loader is not None: self.mod_loader.post('distant_terrain',scene=self,dt=dt)
-        self.drawSky()
-        self.clouds.render(self.player, self.dayNight)
-
-        self.light.begin_render()
-        try:
-            self.cubes.render_water()
-            self.particles.drawParticles(dt)
-            weather = getattr(self, "weather", None)
-            if weather is not None:
-                weather.render(self)
-
+            self.light.begin_render()
             try:
-                self.stuffBatch.draw()
-            except (pyglet.gl.lib.GLException, GLError):
-                logging.exception("GL batch draw failed while rendering scene")
-            if self.mod_loader is not None:
-                self.mod_loader.post("render_world", scene=self, dt=dt)
-                if self.player.cameraType != 1:
-                    self.mod_loader.post("render_player", scene=self, dt=dt)
+                if self.mod_loader is not None and self.mod_loader.events.listeners.get('terrain_pass') and self.light.enabled:
+                    # begin_render just installed the light program. Avoid a GL
+                    # state readback every frame when no external pack is active.
+                    switched = self.mod_loader.post('terrain_pass', scene=self)
+                    try:
+                        self.cubes.render(self.player.position)
+                    finally:
+                        if any(switched):
+                            glUseProgram(self.light.shader or 0)
+                else:
+                    self.cubes.render(self.player.position)
+
+                for entity in self._visible_entities():
+                    entity.render(dt)
+            finally:
+                self.light.end_render()
+
+            # Sky and clouds are behind the opaque world. Drawing them at far depth
+            # after terrain lets early-Z reject covered pixels before their costly
+            # fragment shaders run. Water is still drawn afterwards, so reflections
+            # and transparency retain the same background.
+            if self.mod_loader is not None: self.mod_loader.post('distant_terrain',scene=self,dt=dt)
+            self.drawSky()
+            self.clouds.render(self.player, self.dayNight)
+
+            self.light.begin_render()
+            try:
+                self.cubes.render_water()
+                self.particles.drawParticles(dt)
+                weather = getattr(self, "weather", None)
+                if weather is not None:
+                    weather.render(self)
+                ambient = getattr(self, "ambient", None)
+                if ambient is not None:
+                    ambient.render(self)
+
+                try:
+                    self.stuffBatch.draw()
+                except (pyglet.gl.lib.GLException, GLError):
+                    logging.exception("GL batch draw failed while rendering scene")
+                if self.mod_loader is not None:
+                    self.mod_loader.post("render_world", scene=self, dt=dt)
+                    if self.player.cameraType != 1:
+                        self.mod_loader.post("render_player", scene=self, dt=dt)
+            finally:
+                self.light.end_render()
+            # Reset, not dispose: reusing the same batch keeps Pyglet's shared
+            # vertex domains (and their GPU buffers) alive between frames.
+            self.stuffBatch.reset()
         finally:
-            self.light.end_render()
-        # Reset, not dispose: reusing the same batch keeps Pyglet's shared
-        # vertex domains (and their GPU buffers) alive between frames.
-        self.stuffBatch.reset()
+            if post_active:
+                post.end()
 
         if self.show_hitboxes:
             self.drawEntityHitboxes()

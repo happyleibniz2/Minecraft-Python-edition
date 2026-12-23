@@ -44,6 +44,7 @@ MODULES = (
     "tests.test_creative_inventory",
     "tests.test_gamemode_combat",
     "tests.test_weather",
+    "tests.test_ambient",
     "tests.test_transit",
     "tests.test_train_motion",
     "tests.test_ysm_jei",

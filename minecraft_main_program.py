@@ -97,6 +97,9 @@ def on_host_resize(width, height):
         style_manager = getattr(scene, "visual_style_manager", None)
         if style_manager is not None:
             style_manager.resize(width, height)
+        post_process = getattr(scene, "post_process", None)
+        if post_process is not None:
+            post_process.resize(width, height)
 
 
 def choose_langs():
@@ -390,6 +393,164 @@ def cycle_difficulty():
     settings.set_difficulty(difficulties[(current + 1) % len(difficulties)])
 
 
+# ------------------------------------------------- video settings callbacks
+def cycle_fx_bloom():
+    settings.cycle_fx("bloom")
+
+
+def cycle_fx_god_rays():
+    settings.cycle_fx("god_rays")
+
+
+def cycle_fx_vignette():
+    settings.cycle_fx("vignette")
+
+
+def cycle_fx_color_grading():
+    settings.cycle_fx("color_grading")
+
+
+def cycle_fx_depth_of_field():
+    settings.cycle_fx("depth_of_field")
+
+
+def cycle_fx_ambient_occlusion():
+    settings.cycle_fx("ambient_occlusion")
+
+
+def cycle_fx_underwater():
+    settings.cycle_fx("underwater")
+
+
+def cycle_fx_ambient_particles():
+    settings.cycle_fx("ambient_particles")
+
+
+def _distant_horizon():
+    return getattr(scene, "distant_terrain", None) if scene is not None else None
+
+
+def apply_dh_settings():
+    """Push the persisted Distant Horizons preferences onto the live mod."""
+    horizon = _distant_horizon()
+    if horizon is None:
+        return
+    horizon.enabled = settings.DH_ENABLED
+    horizon.radius = settings.DH_DRAW_DISTANCE
+    if hasattr(horizon, "detail"):
+        horizon.detail = settings.DH_DETAIL
+
+
+def toggle_dh():
+    settings.set_dh_enabled(not settings.DH_ENABLED)
+    horizon = _distant_horizon()
+    if horizon is not None:
+        horizon.enabled = settings.DH_ENABLED
+    gui.showText("Distant Horizons " + ("on" if settings.DH_ENABLED else "off"))
+
+
+def cycle_dh_distance():
+    distance = settings.cycle_dh_draw_distance()
+    horizon = _distant_horizon()
+    if horizon is not None:
+        horizon.radius = distance
+    gui.showText(f"DH draw distance: {distance}")
+
+
+def cycle_dh_detail():
+    detail = settings.cycle_dh_detail()
+    horizon = _distant_horizon()
+    if horizon is not None and hasattr(horizon, "detail"):
+        horizon.detail = detail
+    gui.showText(f"DH detail: {detail}")
+
+
+def dh_mod_enabled():
+    manager = globals().get("mod_manager")
+    return bool(manager.enabled.get("distanthorizons", False)) if manager else False
+
+
+def toggle_dh_mod():
+    manager = globals().get("mod_manager")
+    if manager is None:
+        gui.showText("Distant Horizons mod is unavailable")
+        return
+    try:
+        operation = manager.set_enabled("distanthorizons", not dh_mod_enabled())
+    except Exception:
+        gui.showText("Distant Horizons mod is unavailable")
+        return
+    apply_dh_settings()
+    gui.showText(getattr(operation, "message", "Distant Horizons mod toggled"))
+
+
+def show_video_settings():
+    global mainFunction
+    mainFunction = draw_video_settings_menu
+
+
+def close_video_settings():
+    global mainFunction
+    mainFunction = draw_settings_menu
+
+
+def draw_video_settings_menu(mc):
+    """Post-processing quality steps and Distant Horizons controls."""
+    scene.set2d()
+    background = gui.GUI_TEXTURES["options_background"]
+    shade = gui.GUI_TEXTURES["black"]
+    for ix in range(0, scene.WIDTH, background.width):
+        for iy in range(0, scene.HEIGHT, background.height):
+            gui.drawImage(background, ix, iy, layer=0)
+            gui.drawImage(shade, ix, iy, layer=1)
+    mp = host.mouse_pos
+    drawInfoLabel(scene, "Video Settings", xx=scene.WIDTH // 2,
+                  yy=scene.HEIGHT - 26, style=[('', '')], size=18,
+                  anchor_x='center')
+    effects = (
+        (f"Bloom: {settings.FX_BLOOM}", cycle_fx_bloom),
+        (f"God Rays: {settings.FX_GOD_RAYS}", cycle_fx_god_rays),
+        (f"Vignette: {settings.FX_VIGNETTE}", cycle_fx_vignette),
+        (f"Color Grading: {settings.FX_COLOR_GRADING}", cycle_fx_color_grading),
+        (f"Depth of Field: {settings.FX_DEPTH_OF_FIELD}", cycle_fx_depth_of_field),
+        (f"Ambient Occlusion: {settings.FX_AMBIENT_OCCLUSION}", cycle_fx_ambient_occlusion),
+        (f"Underwater: {settings.FX_UNDERWATER}", cycle_fx_underwater),
+        (f"Ambient Particles: {settings.FX_AMBIENT_PARTICLES}", cycle_fx_ambient_particles),
+    )
+    left_center = scene.WIDTH // 2 - 110
+    for index, (text, callback) in enumerate(effects):
+        button = Button(scene, text, 0, 0, text_x=left_center)
+        button.setEvent(callback)
+        button.x = left_center - button.button.width // 2
+        button.y = scene.HEIGHT // 2 - 120 + index * 32
+        button.update(mp, mc)
+    right_center = scene.WIDTH // 2 + 110
+    drawInfoLabel(scene, "Distant Horizons", xx=right_center,
+                  yy=scene.HEIGHT // 2 - 145, style=[('', '')], size=12,
+                  anchor_x='center')
+    dh_options = (
+        (f"Distant Horizons: {'ON' if settings.DH_ENABLED else 'OFF'}", toggle_dh),
+        (f"Draw Distance: {settings.DH_DRAW_DISTANCE}", cycle_dh_distance),
+        (f"Detail: {settings.DH_DETAIL}", cycle_dh_detail),
+        (f"Mod: {'Enabled' if dh_mod_enabled() else 'Disabled'}", toggle_dh_mod),
+    )
+    for index, (text, callback) in enumerate(dh_options):
+        button = Button(scene, text, 0, 0, text_x=right_center)
+        button.setEvent(callback)
+        button.x = right_center - button.button.width // 2
+        button.y = scene.HEIGHT // 2 - 110 + index * 32
+        button.update(mp, mc)
+    drawInfoLabel(scene, "Distant Horizons renders LOD terrain past the chunk radius.",
+                  xx=scene.WIDTH // 2, yy=scene.HEIGHT // 2 + 120,
+                  style=[('', '')], size=10, anchor_x='center')
+    back_button = Button(scene, "Back", 0, 0)
+    back_button.setEvent(close_video_settings)
+    back_button.x = scene.WIDTH // 2 - back_button.button.width // 2
+    back_button.y = scene.HEIGHT // 2 + 155
+    back_button.update(mp, mc)
+    host.flip()
+
+
 def update_sound_volume(value):
     volume = max(0.0, min(1.0, float(value) / 100))
     sound.volume = volume
@@ -588,6 +749,15 @@ def draw_settings_menu(mc):
     ui_settings_button.x = scene.WIDTH // 2 - (ui_settings_button.button.width // 2) + 170
     ui_settings_button.y = scene.HEIGHT // 2 - (ui_settings_button.button.height // 2) - 180
     ui_settings_button.update(mp, mc)
+
+    video_settings_button = Button(
+        scene, "Video Settings...", 0, 0,
+        text_x=scene.WIDTH // 2 - (400 // 2) + 170,
+    )
+    video_settings_button.setEvent(show_video_settings)
+    video_settings_button.x = scene.WIDTH // 2 - (video_settings_button.button.width // 2) + 170
+    video_settings_button.y = scene.HEIGHT // 2 - (video_settings_button.button.height // 2) - 130
+    video_settings_button.update(mp, mc)
 
     sound.musicPlayer.set_volume(soundVolumeSliderBox.val / 100)
     sound.volume = soundVolumeSliderBox.val / 100
@@ -1189,6 +1359,9 @@ creative_inventory.initWindow()
 logging.debug("Creative inventory window initialized")
 render_startup(0.75, "Loading mods", "Running initialization phases...")
 mod_manager.load_remaining()
+# Apply persisted Distant Horizons preferences to the live LOD renderer now
+# that the mod (and its distant_terrain service) is loaded.
+apply_dh_settings()
 mods_menu = ModMenu(scene, mod_manager, on_back=close_mods)
 world_menu = WorldMenu(
     scene, world_library, on_play=start_new_game, on_create=start_new_game,

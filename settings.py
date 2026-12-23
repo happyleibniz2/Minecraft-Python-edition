@@ -48,6 +48,31 @@ VISUAL_QUALITY_LEVELS = (
     "I PAID FOR MY GPU!!!",
 )
 WATER_VISUAL_STYLES = ("MINECRAFT", "REALISTIC", "ANIME")
+# Per-effect quality steps for the post-processing / atmosphere stack. Every
+# effect can be stepped OFF -> LOW -> MEDIUM -> HIGH from the video settings.
+EFFECT_QUALITY_LEVELS = ("OFF", "LOW", "MEDIUM", "HIGH")
+# Distant Horizons draw-distance presets, in blocks.
+DH_DRAW_DISTANCES = (256, 384, 512, 768, 1024)
+DH_DETAIL_LEVELS = ("LOW", "MEDIUM", "HIGH")
+
+
+def validate_effect_quality(value):
+    value = str(value).upper()
+    return value if value in EFFECT_QUALITY_LEVELS else "OFF"
+
+
+def cycle_effect_quality(value):
+    value = str(value).upper()
+    if value not in EFFECT_QUALITY_LEVELS:
+        return "OFF"
+    return EFFECT_QUALITY_LEVELS[(EFFECT_QUALITY_LEVELS.index(value) + 1)
+                                 % len(EFFECT_QUALITY_LEVELS)]
+
+
+def effect_strength(value, low=0.35, medium=0.7, high=1.0):
+    """Map an effect quality step to a 0..1 shader strength."""
+    value = str(value).upper()
+    return {"OFF": 0.0, "LOW": low, "MEDIUM": medium, "HIGH": high}.get(value, 0.0)
 
 
 def load_options():
@@ -80,6 +105,17 @@ def save_options():
             "water_quality": WATER_QUALITY,
             "weather_enabled": WEATHER_ENABLED,
             "weather_precipitation": WEATHER_PRECIPITATION,
+            "fx_bloom": FX_BLOOM,
+            "fx_god_rays": FX_GOD_RAYS,
+            "fx_vignette": FX_VIGNETTE,
+            "fx_color_grading": FX_COLOR_GRADING,
+            "fx_depth_of_field": FX_DEPTH_OF_FIELD,
+            "fx_ambient_occlusion": FX_AMBIENT_OCCLUSION,
+            "fx_underwater": FX_UNDERWATER,
+            "fx_ambient_particles": FX_AMBIENT_PARTICLES,
+            "dh_enabled": DH_ENABLED,
+            "dh_draw_distance": DH_DRAW_DISTANCE,
+            "dh_detail": DH_DETAIL,
         }, options_file, indent=2)
 
 
@@ -214,6 +250,90 @@ def set_anime_bloom(enabled):
     save_options()
 
 
+def set_fx_bloom(quality):
+    global FX_BLOOM
+    FX_BLOOM = validate_effect_quality(quality)
+    save_options()
+
+
+def set_fx_god_rays(quality):
+    global FX_GOD_RAYS
+    FX_GOD_RAYS = validate_effect_quality(quality)
+    save_options()
+
+
+def set_fx_vignette(quality):
+    global FX_VIGNETTE
+    FX_VIGNETTE = validate_effect_quality(quality)
+    save_options()
+
+
+def set_fx_color_grading(quality):
+    global FX_COLOR_GRADING
+    FX_COLOR_GRADING = validate_effect_quality(quality)
+    save_options()
+
+
+def set_fx_depth_of_field(quality):
+    global FX_DEPTH_OF_FIELD
+    FX_DEPTH_OF_FIELD = validate_effect_quality(quality)
+    save_options()
+
+
+def set_fx_ambient_occlusion(quality):
+    global FX_AMBIENT_OCCLUSION
+    FX_AMBIENT_OCCLUSION = validate_effect_quality(quality)
+    save_options()
+
+
+def set_fx_underwater(quality):
+    global FX_UNDERWATER
+    FX_UNDERWATER = validate_effect_quality(quality)
+    save_options()
+
+
+def set_fx_ambient_particles(quality):
+    global FX_AMBIENT_PARTICLES
+    FX_AMBIENT_PARTICLES = validate_effect_quality(quality)
+    save_options()
+
+
+def cycle_fx(name):
+    """Step one ``FX_*`` effect quality up one level (wrapping at HIGH)."""
+    setter = {
+        "bloom": set_fx_bloom, "god_rays": set_fx_god_rays,
+        "vignette": set_fx_vignette, "color_grading": set_fx_color_grading,
+        "depth_of_field": set_fx_depth_of_field,
+        "ambient_occlusion": set_fx_ambient_occlusion,
+        "underwater": set_fx_underwater,
+        "ambient_particles": set_fx_ambient_particles,
+    }[name]
+    setter(cycle_effect_quality(globals()["FX_" + name.upper()]))
+
+
+def set_dh_enabled(enabled):
+    global DH_ENABLED
+    DH_ENABLED = bool(enabled)
+    save_options()
+
+
+def cycle_dh_draw_distance():
+    global DH_DRAW_DISTANCE
+    index = DH_DRAW_DISTANCES.index(DH_DRAW_DISTANCE) \
+        if DH_DRAW_DISTANCE in DH_DRAW_DISTANCES else 2
+    DH_DRAW_DISTANCE = DH_DRAW_DISTANCES[(index + 1) % len(DH_DRAW_DISTANCES)]
+    save_options()
+    return DH_DRAW_DISTANCE
+
+
+def cycle_dh_detail():
+    global DH_DETAIL
+    index = DH_DETAIL_LEVELS.index(DH_DETAIL) if DH_DETAIL in DH_DETAIL_LEVELS else 1
+    DH_DETAIL = DH_DETAIL_LEVELS[(index + 1) % len(DH_DETAIL_LEVELS)]
+    save_options()
+    return DH_DETAIL
+
+
 def validate_fbx_texture_resolution(value):
     """Return a power-of-two placeholder texture size for FBX mobs."""
     try:
@@ -268,6 +388,26 @@ WATER_QUALITY = validate_visual_quality(_options.get("water_quality", "HIGH"))
 # apply when precipitation is off).
 WEATHER_ENABLED = bool(_options.get("weather_enabled", True))
 WEATHER_PRECIPITATION = bool(_options.get("weather_precipitation", True))
+# --- Post-processing / atmosphere effects (stepped OFF..HIGH) ---------------
+FX_BLOOM = validate_effect_quality(_options.get("fx_bloom", "MEDIUM"))
+FX_GOD_RAYS = validate_effect_quality(_options.get("fx_god_rays", "MEDIUM"))
+FX_VIGNETTE = validate_effect_quality(_options.get("fx_vignette", "LOW"))
+FX_COLOR_GRADING = validate_effect_quality(_options.get("fx_color_grading", "MEDIUM"))
+FX_DEPTH_OF_FIELD = validate_effect_quality(_options.get("fx_depth_of_field", "OFF"))
+FX_AMBIENT_OCCLUSION = validate_effect_quality(_options.get("fx_ambient_occlusion", "OFF"))
+FX_UNDERWATER = validate_effect_quality(_options.get("fx_underwater", "HIGH"))
+FX_AMBIENT_PARTICLES = validate_effect_quality(_options.get("fx_ambient_particles", "MEDIUM"))
+# --- Distant Horizons (LOD terrain mod) ------------------------------------
+DH_ENABLED = bool(_options.get("dh_enabled", True))
+try:
+    DH_DRAW_DISTANCE = int(_options.get("dh_draw_distance", 512))
+except (TypeError, ValueError):
+    DH_DRAW_DISTANCE = 512
+if DH_DRAW_DISTANCE not in DH_DRAW_DISTANCES:
+    DH_DRAW_DISTANCE = 512
+DH_DETAIL = str(_options.get("dh_detail", "MEDIUM")).upper()
+if DH_DETAIL not in DH_DETAIL_LEVELS:
+    DH_DETAIL = "MEDIUM"
 
 WIDTH = 854
 HEIGHT = 480
