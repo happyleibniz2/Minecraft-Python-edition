@@ -85,11 +85,25 @@ class GUI:
         self.GUI_TEXTURES = {
             name: pyglet.resource.image(path) for name, path in names.items()
         }
+        # The three creative inventory tabs are full-window backgrounds stored
+        # in the top-left 195x136 of 256x256 atlases. Crop that panel before
+        # the generic source-size capture so the same 2x GUI scale applies.
+        creative_assets = {
+            "creative_items": "gui/container/creative_inventory/tab_items.png",
+            "creative_inventory": "gui/container/creative_inventory/tab_inventory.png",
+            "creative_search": "gui/container/creative_inventory/tab_item_search.png",
+        }
+        for name, path in creative_assets.items():
+            raw = pyglet.resource.image(path)
+            region = raw.get_region(0, raw.height - 136, 195, 136)
+            region._gui_source_size = (region.width, region.height)
+            self.GUI_TEXTURES[name] = region
         doubled = (
             "crafting_table", "inventory_window", "inventory", "sel_inventory",
             "fullheart", "halfheart", "heartbg", "button_bg", "button_bg_hover",
             "edit_bg", "selected", "slider", "language", "language_hover",
-            "button_bg_half", "button_bg_hover_half",
+            "button_bg_half", "button_bg_hover_half", "creative_items",
+            "creative_inventory", "creative_search",
         )
         for image in self.GUI_TEXTURES.values():
             if not hasattr(image, "_gui_source_size"):

@@ -29,6 +29,7 @@ from game.GUI.mod_menu import ModMenu
 from game.GUI.startup import StartupProgress, StartupScreen
 from game.GUI.world_menu import WorldMenu
 from game.entity.Player import Player
+from game.entity.CreativeInventory import CreativeInventory
 from game.host import PygletHost
 from game.sound.BlockSound import BlockSound
 from game.sound.Sound import Sound
@@ -163,12 +164,31 @@ def saveWorld(worldGen, save_path, sceneClass=None, world_name=None):
     return True
 
 
+def close_active_windows():
+    """Destroy open modals (creative palette / inventory) and release the cursor.
+
+    A window left open across a death, quit or world reset would re-grab
+    ``allowEvents`` from its per-frame draw hook and lock the player out, so
+    every transition path tears it down first. Safe before startup.
+    """
+    if creative_inventory is not None:
+        creative_inventory.window.destroyWindow()
+    player_ref = globals().get("player")
+    inventory = getattr(player_ref, "inventory", None) if player_ref else None
+    window = getattr(inventory, "window", None) if inventory else None
+    if window is not None:
+        window.destroyWindow()
+
+
 def fail_world_load():
     """Discard a partial restore and return to a clean world selector."""
     global mainFunction
+    close_active_windows()
     scene.resetScene()
     scene.initScene()
     player.inventory.initWindow()
+    if creative_inventory is not None:
+        creative_inventory.initWindow()
     player.reset_for_world()
     world_menu.error = "This world could not be loaded. Its save was not changed."
     mainFunction = draw_world_menu
@@ -200,9 +220,12 @@ def quit_to_menu():
     sound.musicPlayer.set_volume(sound.volume)
     log_deb("resetting scene...")
     gc.unfreeze()
+    close_active_windows()
     scene.resetScene()
     scene.initScene()
     player.inventory.initWindow()
+    if creative_inventory is not None:
+        creative_inventory.initWindow()
 
     player.reset_for_world()
 
@@ -432,6 +455,9 @@ def pause():
 
 def death_screen():
     global PAUSE, mainFunction
+    # The death screen stops updateScene, so a modal left open would re-grab
+    # allowEvents right after respawn and lock the player out of the game.
+    close_active_windows()
     PAUSE = True
     scene.allowEvents["movePlayer"] = True
     scene.allowEvents["keyboardAndMouse"] = True
@@ -939,6 +965,9 @@ logging.info("Loading the game...")
 resizeEvent = False
 LAST_SAVED_RESOLUTION = [WIDTH, HEIGHT]
 scene = None
+# Assigned during startup once the player inventory exists; every reference
+# below guards on None so menu/reset paths stay safe before it is set.
+creative_inventory = None
 host = create_host((WIDTH, HEIGHT))
 host.resize_callback = on_host_resize
 fullscreen = False
@@ -1153,6 +1182,11 @@ gui.loadTextures()
 
 player.inventory.initWindow()
 logging.debug("Player inventory window initialized")
+# Creative palette shares the scene; it builds its full item list lazily on
+# first show so startup does not pay for sorting every registry twice.
+creative_inventory = CreativeInventory(scene)
+creative_inventory.initWindow()
+logging.debug("Creative inventory window initialized")
 render_startup(0.75, "Loading mods", "Running initialization phases...")
 mod_manager.load_remaining()
 mods_menu = ModMenu(scene, mod_manager, on_back=close_mods)
@@ -1216,11 +1250,40 @@ soundVolumeSliderBox.setEvent(update_sound_volume)
 seedEditArea = Editarea(scene, translations["World.Seed"], 0, 0)
 commandEditArea = Editarea(scene, "Commands input here", 0, 0)
 
+GAMEMODE_ALIASES = {
+    "creative": "creative", "c": "creative", "1": "creative",
+    "survival": "survival", "s": "survival", "0": "survival",
+    "spectator": "spectator", "sp": "spectator", "3": "spectator",
+}
+
+
+def apply_gamemode(text):
+    """``/gamemode <creative|survival|spectator>`` with numeric/short aliases."""
+    parts = text.split()
+    if len(parts) < 2:
+        return False
+    mode = GAMEMODE_ALIASES.get(parts[1].lower())
+    if mode is None:
+        return False
+    player.is_creative = mode == "creative"
+    player.is_spectator = mode == "spectator"
+    # Leaving creative must close the palette and hand the cursor back.
+    if not player.is_creative and creative_inventory is not None:
+        if creative_inventory.visible:
+            creative_inventory.window.destroyWindow()
+    return True
+
+
 def process_command(command):
-    if command.strip() == "/clear":
+    text = command.strip()
+    if text == "/clear":
         commandEditArea.text = ""
-    elif command.strip() == "/exit":
+    elif text == "/exit":
         quit_game()
+    elif text:
+        words = text.split()
+        if words and words[0].lower() == "/gamemode":
+            apply_gamemode(text)
 
 commandEditArea.setEvent(process_command)
 closeSettingsButton.setEvent(close_settings)
@@ -1309,7 +1372,10 @@ class GameEventHandler:
         if symbol == key.ESCAPE:
             pause()
         if symbol == key.E:
-            player.inventory.showWindow()
+            if getattr(player, "is_creative", False):
+                creative_inventory.show()
+            else:
+                player.inventory.showWindow()
         if symbol == key._1:
             player.inventory.activeInventory = 0
         if symbol == key._2:
@@ -1345,7 +1411,14 @@ class GameEventHandler:
         if symbol == key.V:
             scene.spawn_sheep()
         if symbol == key.P:
+            # legacy spectator toggle: keep the flags consistent with
+            # /gamemode, otherwise a creative+spectator mix silently blocks
+            # attacks (spectator wins) and leaves the palette flag set.
             player.is_spectator = not player.is_spectator
+            if player.is_spectator:
+                player.is_creative = False
+                if creative_inventory is not None and creative_inventory.visible:
+                    creative_inventory.window.destroyWindow()
         if symbol == key.L:
             player.give_debug_items()
         if symbol == key.Q:
@@ -1387,6 +1460,13 @@ class GameEventHandler:
         if not IN_MENU and not PAUSE and scene.mod_loader is not None:
             if any(scene.mod_loader.post('game_scroll', scene=scene, steps=int(scroll_y))):
                 return
+        # The creative palette owns the wheel while it is open. This runs after
+        # the mod hooks (so JEI/mousetweaks still capture first) but before the
+        # keyboardAndMouse gate, which the modal sets False exactly while open.
+        if (creative_inventory is not None and creative_inventory.visible
+                and not IN_MENU and not PAUSE):
+            creative_inventory.cycle_page(-1 if scroll_y > 0 else 1)
+            return
         if IN_MENU or not scene.allowEvents["keyboardAndMouse"]:
             return
         if button == 4:

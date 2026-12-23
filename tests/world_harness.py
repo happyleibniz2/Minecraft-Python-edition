@@ -7,6 +7,7 @@ from game.Scene import Scene
 from game.GUI.GUI import GUI
 from game.blocks.Water import AnimatedTextureGroup
 from game.entity.Player import Player
+from game.entity.CreativeInventory import CreativeInventory
 from game.sound.Sound import Sound
 from game.world.worldGenerator import worldGenerator
 
@@ -44,6 +45,8 @@ def create_world(host, seed=1337, chunks=9):
     scene.gui.loadTextures()
     scene.initScene()
     scene.player.inventory.initWindow()
+    scene.creative_inventory = CreativeInventory(scene)
+    scene.creative_inventory.initWindow()
     host.before_flip = scene.gui.renderer.render
 
     scene.worldGen = worldGenerator(scene, seed=seed)

@@ -27,6 +27,7 @@ class Player:
             rotation = [0, 0]
         print("Init Player class...")
         self.is_spectator = False
+        self.is_creative = False
         self.in_water = False
         self.position, self.rotation = [x, y, z], rotation
         self.speed = self.WALK_SPEED
@@ -75,6 +76,7 @@ class Player:
         self.position = list(position)
         self.rotation = [0, 0]
         self.is_spectator = False
+        self.is_creative = False
         self.in_water = False
         self.speed = self.WALK_SPEED
         self.dy = 0
@@ -405,7 +407,8 @@ class Player:
     def hurt(self, amount, source="generic", attacker=None):
         """Minecraft-style damage with ten ticks of invulnerability."""
         source = str(source)
-        if ((self.is_spectator and source != "void") or self.playerDead or self.hp <= 0
+        if (((self.is_spectator or self.is_creative) and source != "void")
+                or self.playerDead or self.hp <= 0
                 or (getattr(self, "spawn_protection", 0.0) > 0 and source != "void")):
             return False
         amount = max(0.0, float(amount))

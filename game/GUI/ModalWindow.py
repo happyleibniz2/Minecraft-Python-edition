@@ -15,6 +15,7 @@ class ModalWindow:
         self.window = None
         self.draw_background = None
         self.closeEvent = None
+        self.keyEvent = None
         self.visible = False
         self.slot_owner = None
         self._pressed = None
@@ -97,10 +98,11 @@ class ModalWindow:
         host = getattr(self.gl, "host", None)
         mp = host.mouse_pos if host else (0, 0)
         click = host.mouse_buttons if host else (False, False, False)
-        hover = self.gl.gui.GUI_TEXTURES["selected"]
+        textures = self.gl.gui.GUI_TEXTURES
+        hover = textures.get("selected") if hasattr(textures, "get") else None
         hovered_cell = self.cell_at(mp)
         self.handle_pointer(click, mp, hovered_cell)
-        if hovered_cell is not None:
+        if hovered_cell is not None and hovered_cell in self.cellPositions:
             position = self.cellPositions[hovered_cell][0]
             cell_x, cell_y, w, h = self.cell_bounds(position)
             x, y = origin_x + cell_x, origin_y + cell_y
@@ -124,6 +126,8 @@ class ModalWindow:
     def handle_key(self,symbol,modifiers):
         loader = getattr(self.gl,'mod_loader',None)
         if loader and any(loader.post('container_key',modal=self,symbol=symbol,modifiers=modifiers)): return
+        if self.keyEvent is not None and self.keyEvent(symbol, modifiers):
+            return
         if symbol in (65307,ord('e')): self.destroyWindow()  # after any focused search field handles typing
 
     def show(self):

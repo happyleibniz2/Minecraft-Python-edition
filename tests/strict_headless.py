@@ -41,6 +41,8 @@ MODULES = (
     "tests.test_wildlife_mail",
     "tests.test_terrain_replay",
     "tests.test_client_ports",
+    "tests.test_creative_inventory",
+    "tests.test_gamemode_combat",
     "tests.test_transit",
     "tests.test_train_motion",
     "tests.test_ysm_jei",
