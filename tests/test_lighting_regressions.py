@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
+from game.blocks.CubeHandler import CubeHandler
 from game.Lighting.Light import Light
 from game.Lighting.SectionLighting import VoxelLightingEngine
 
@@ -80,6 +81,60 @@ class CaveLightingRegressionTests(unittest.TestCase):
         )
         _fmt, coordinates = light.texture_coordinates(vertices)
         self.assertEqual(coordinates[3::4], (1.0, 1.0, 1.0, 1.0))
+
+
+class TorchLightRemovalRegressionTests(unittest.TestCase):
+    """Breaking a torch must delete its light, not just the block.
+
+    Regression: ``CubeHandler.remove`` invalidated the lighting section
+    *before* clearing the chunk's emission array. The snapshot provider reads
+    that array, so the broken torch re-seeded its own emission on every
+    invalidation and the glow could never be deleted.
+    """
+
+    def setUp(self):
+        scene = SimpleNamespace(light=None, mod_loader=None,
+                                worldGen=SimpleNamespace(seed=1))
+        blocks = {name: () for name in ("stone", "torch")}
+        self.handler = CubeHandler(None, blocks, None, (), scene)
+        scene.cubes = self.handler
+        self.light = Light(scene)
+        # A synchronous engine keeps the regression deterministic.
+        self.light.voxel_lighting.close()
+        self.light.voxel_lighting = VoxelLightingEngine(
+            snapshot_provider=self.light._snapshot_light_section,
+            asynchronous=False,
+            on_commit=self.light._light_section_committed,
+            notify_unchanged=False,
+        )
+        scene.light = self.light
+        self.addCleanup(self.light.voxel_lighting.close)
+        for x in range(-2, 3):
+            for z in range(-2, 3):
+                self.handler.add((x, 63, z), "stone")
+
+    def _block_light(self, position):
+        _sky, block = self.light.voxel_lighting.sample(position)
+        return block
+
+    def test_breaking_a_torch_deletes_its_light(self):
+        torch = (0, 64, 0)
+        self.assertTrue(self.handler.add(torch, "torch"))
+        self.light.voxel_lighting.flush()
+        self.assertIn(torch, self.light.lightSources)
+        self.assertGreater(self._block_light(torch), 0)
+
+        self.handler.remove(torch)
+        self.light.voxel_lighting.flush()
+        self.assertNotIn(torch, self.light.lightSources)
+        # The propagated block light must be gone, not merely the block.
+        self.assertEqual(self._block_light(torch), 0)
+        # Cells the torch had lit cool down as well.
+        self.assertEqual(self._block_light((1, 64, 0)), 0)
+        self.assertEqual(self._block_light((0, 65, 0)), 0)
+        # The per-vertex light used by the renderer drops to zero too.
+        self.assertLess(self.light.get_vertex_light((1, 64, 0)), 0.05)
+        self.assertLess(self.light.get_vertex_light((0, 65, 0)), 0.05)
 
 
 if __name__ == "__main__":

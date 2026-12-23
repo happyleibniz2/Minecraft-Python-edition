@@ -589,12 +589,17 @@ class CubeHandler:
         self._note_sky_block_removed(p, cube)
         if cube.name == "torch" and getattr(self.gl, "light", None) is not None:
             self.gl.light.removeLightSource(*p)
-        self._invalidate_lighting(p)
 
+        # Clear the chunk's emission/opacity arrays BEFORE invalidating the
+        # lighting section: the snapshot provider reads those arrays, so
+        # invalidating first re-seeds the removed torch's emission and its
+        # light can never be deleted.
         chunk_key = self._get_chunk_key(p)
         chunk = self.render_chunks.get(chunk_key)
         if chunk is not None:
             chunk.remove_cube(p)
+
+        self._invalidate_lighting(p)
 
         self._mark_boundary_chunks_dirty(p, chunk_key, cube.name)
         if was_water or cube.name != "water":

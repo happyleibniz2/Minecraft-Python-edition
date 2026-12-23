@@ -24,6 +24,7 @@ from game.entity.SpatialGrid import SpatialGrid
 from game.entity.AIScheduler import EntityAIScheduler
 from game.world.Clouds import Clouds
 from game.world.DayNightCycle import DayNightCycle
+from game.world.Weather import WeatherSystem
 from game.world.worldGenerator import worldGenerator
 from game.blocks.CubeHandler import CubeHandler
 from game.graphics import DisposableBatch, FixedFunctionVertexList, draw_vertices
@@ -150,6 +151,9 @@ class Scene:
         logging.debug("Scene destroy overlay initialized")
         self.light = Light(self)
         self.dayNight = DayNightCycle()
+        # Weather evolves the day/night ``weather_strength`` and renders rain,
+        # snow and lightning. Created fresh per world so a reset starts clear.
+        self.weather = WeatherSystem(self)
         self.night_sky = NightSky(self)
         self._enhanced_sky_drew = False
         logging.debug("Scene lighting and day/night initialized")
@@ -367,6 +371,12 @@ class Scene:
                     self.view_zoom = max(1.0, min(500.0, value))
 
         self.dayNight.update(dt)
+        # Weather owns the rain/snow/thunder cycle and drives the single
+        # weather_strength value the clouds, lighting shader and night sky read.
+        weather = getattr(self, "weather", None)
+        if weather is not None:
+            weather.update(dt, self)
+            self.dayNight.set_weather(weather.strength)
         self.clouds.set_weather(self.dayNight.weather_strength)
         self.light.set_weather(self.dayNight.weather_strength)
         self.light.set_sky_brightness(self.dayNight.sky_brightness)
@@ -488,6 +498,9 @@ class Scene:
         try:
             self.cubes.render_water()
             self.particles.drawParticles(dt)
+            weather = getattr(self, "weather", None)
+            if weather is not None:
+                weather.render(self)
 
             try:
                 self.stuffBatch.draw()
@@ -512,6 +525,9 @@ class Scene:
             self.drawWaterOverlay()
         if getattr(self.player, "hurt_time", 0) > 0:
             self.drawDamageOverlay()
+        weather = getattr(self, "weather", None)
+        if weather is not None and getattr(weather, "lightning", 0.0) > 0.01:
+            self.drawLightningFlash()
         if self.mod_loader is not None:
             self.mod_loader.post("render_hud", scene=self, dt=dt)
 
@@ -762,6 +778,27 @@ class Scene:
             glEnable(GL_BLEND)
             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
             glColor4f(0.72, 0.02, 0.02, alpha)
+            glBegin(GL_QUADS)
+            glVertex2f(0, 0)
+            glVertex2f(self.WIDTH, 0)
+            glVertex2f(self.WIDTH, self.HEIGHT)
+            glVertex2f(0, self.HEIGHT)
+            glEnd()
+        finally:
+            glPopAttrib()
+
+    def drawLightningFlash(self):
+        """Quick white flash while a thunderstorm lightning strike decays."""
+        weather = getattr(self, "weather", None)
+        flash = max(0.0, min(1.0, getattr(weather, "lightning", 0.0)))
+        if flash <= 0.01:
+            return
+        glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_CURRENT_BIT)
+        try:
+            glDisable(GL_TEXTURE_2D)
+            glEnable(GL_BLEND)
+            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
+            glColor4f(0.92, 0.95, 1.0, min(0.55, flash * 0.55))
             glBegin(GL_QUADS)
             glVertex2f(0, 0)
             glVertex2f(self.WIDTH, 0)

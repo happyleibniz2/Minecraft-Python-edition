@@ -223,6 +223,11 @@ class WorldRestore:
         cycle=getattr(self.scene,'dayNight',None)
         if cycle is not None and 'environment' in self.data:
             cycle.total_ticks,weather=self.data['environment']; cycle.update(0); cycle.set_weather(weather)
+            # Let the weather system adopt the restored intensity (held stable
+            # until its cycle next changes) instead of snapping back to clear.
+            system=getattr(self.scene,'weather',None)
+            if system is not None and hasattr(system,'sync_from'):
+                system.sync_from(cycle)
         dropped=getattr(self.scene,'droppedBlock',None)
         if dropped is not None and 'drops' in self.data:
             if isinstance(getattr(getattr(dropped,'pool',None),'blocks',None),dict): dropped.clear()

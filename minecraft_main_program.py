@@ -1274,6 +1274,23 @@ def apply_gamemode(text):
     return True
 
 
+def apply_weather_command(text):
+    """``/weather <clear|rain|snow|thunder>`` drives the weather system."""
+    weather = getattr(scene, "weather", None) if scene is not None else None
+    if weather is None:
+        return False
+    words = text.split()
+    if len(words) < 2:
+        gui.showText(weather.describe())
+        return True
+    kind = weather.set_weather(words[1])
+    if kind is None:
+        gui.showText("Unknown weather '" + words[1] + "'; use clear, rain, snow or thunder")
+    else:
+        gui.showText("Weather: " + kind)
+    return True
+
+
 def process_command(command):
     text = command.strip()
     if text == "/clear":
@@ -1284,6 +1301,8 @@ def process_command(command):
         words = text.split()
         if words and words[0].lower() == "/gamemode":
             apply_gamemode(text)
+        elif words and words[0].lower() == "/weather":
+            apply_weather_command(text)
 
 commandEditArea.setEvent(process_command)
 closeSettingsButton.setEvent(close_settings)

@@ -78,6 +78,8 @@ def save_options():
             "black_hole_enabled": BLACK_HOLE_ENABLED,
             "water_visual_style": WATER_VISUAL_STYLE,
             "water_quality": WATER_QUALITY,
+            "weather_enabled": WEATHER_ENABLED,
+            "weather_precipitation": WEATHER_PRECIPITATION,
         }, options_file, indent=2)
 
 
@@ -261,6 +263,11 @@ WATER_VISUAL_STYLE = validate_water_visual_style(
     _options.get("water_visual_style", "REALISTIC")
 )
 WATER_QUALITY = validate_visual_quality(_options.get("water_quality", "HIGH"))
+# Weather: WEATHER_ENABLED runs the natural clear/rain/snow/thunder cycle,
+# WEATHER_PRECIPITATION draws the rain/snow particles (strength/darkening still
+# apply when precipitation is off).
+WEATHER_ENABLED = bool(_options.get("weather_enabled", True))
+WEATHER_PRECIPITATION = bool(_options.get("weather_precipitation", True))
 
 WIDTH = 854
 HEIGHT = 480
