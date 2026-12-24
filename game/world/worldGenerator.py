@@ -304,8 +304,13 @@ class worldGenerator:
             # chunk locally with the same vectorised code.
             self._configure_fastgen()
             payload = gen_worker.generate_chunk(origin)
+        # Ingest the collision cubes BEFORE marking the chunk ready. terrain_ready()
+        # gates the player's unloaded-terrain guard, so marking first would let a
+        # fast player fall through a "ready" chunk whose cubes are not live yet (or
+        # never were, if ingestion failed) and drop into the void.
+        result = self._ingest_payload(payload, defer_lighting=defer_lighting)
         self.generated_chunks.add(origin)
-        return self._ingest_payload(payload, defer_lighting=defer_lighting)
+        return result
 
     def _submit_origin(self, origin):
         if origin in self.generated_chunks or origin in self.generating_chunks:
@@ -366,8 +371,10 @@ class worldGenerator:
             if origin in self.generated_chunks or origin in self.generating_chunks:
                 continue
             payload = gen_worker.generate_chunk(origin)
-            self.generated_chunks.add(origin)
+            # Ingest before marking ready so terrain_ready() never reports a chunk
+            # as solid before its collision cubes exist (see _collect_future).
             blocks_loaded += self._ingest_payload(payload, defer_lighting=True)
+            self.generated_chunks.add(origin)
             columns_generated += CHUNK_SIZE[0] * CHUNK_SIZE[2]
             generated += 1
         self.gl.cubes.flush_generated_lighting()
