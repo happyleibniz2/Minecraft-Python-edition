@@ -113,6 +113,7 @@ def save_options():
             "fx_ambient_occlusion": FX_AMBIENT_OCCLUSION,
             "fx_underwater": FX_UNDERWATER,
             "fx_ambient_particles": FX_AMBIENT_PARTICLES,
+            "fx_baked_ao": FX_BAKED_AO,
             "dh_enabled": DH_ENABLED,
             "dh_draw_distance": DH_DRAW_DISTANCE,
             "dh_detail": DH_DETAIL,
@@ -298,6 +299,12 @@ def set_fx_ambient_particles(quality):
     save_options()
 
 
+def set_baked_ao(enabled):
+    global FX_BAKED_AO
+    FX_BAKED_AO = bool(enabled)
+    save_options()
+
+
 def cycle_fx(name):
     """Step one ``FX_*`` effect quality up one level (wrapping at HIGH)."""
     setter = {
@@ -397,6 +404,10 @@ FX_DEPTH_OF_FIELD = validate_effect_quality(_options.get("fx_depth_of_field", "O
 FX_AMBIENT_OCCLUSION = validate_effect_quality(_options.get("fx_ambient_occlusion", "OFF"))
 FX_UNDERWATER = validate_effect_quality(_options.get("fx_underwater", "HIGH"))
 FX_AMBIENT_PARTICLES = validate_effect_quality(_options.get("fx_ambient_particles", "MEDIUM"))
+# Baked per-vertex ambient occlusion in the chunk mesher (independent of the
+# screen-space FX_AMBIENT_OCCLUSION post-process). Toggling it re-meshes all
+# loaded chunks.
+FX_BAKED_AO = bool(_options.get("fx_baked_ao", True))
 # --- Distant Horizons (LOD terrain mod) ------------------------------------
 DH_ENABLED = bool(_options.get("dh_enabled", True))
 try:

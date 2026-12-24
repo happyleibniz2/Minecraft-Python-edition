@@ -6,6 +6,7 @@ from functions import cube_vertices
 from game.graphics import DisposableBatch
 from game.blocks.MeshCompiler import compile_chunk_builders
 from game.Lighting.SectionLighting import BLOCK_EMISSION
+import settings
 
 # Bit i corresponds to the existing texture/vertex face index i.
 _VISIBLE_FACES = [tuple(i for i in range(6) if mask & (1 << i)) for mask in range(64)]
@@ -46,6 +47,8 @@ class RenderChunk:
         self.rebuild_restarts = 0
         self._build_batches = None
         self._builders = None
+        self._ao_grid = None
+        self._ao_lookup = None
 
     def _slot_index(self, pos):
         return (pos[1] - self.cy * self.size[1],
@@ -223,6 +226,97 @@ class RenderChunk:
             # The legacy radial torch contribution is sampled at the exact
             # floating-point vertex, not the voxel center.
             self._bake_light = None
+        # Baked ambient occlusion samples a two-cell padded opacity grid; the
+        # outer ring stays open so corner occluders never leave the array.
+        if settings.FX_BAKED_AO:
+            self._build_ao_grid()
+        else:
+            self._ao_grid = None
+
+    def _build_ao_grid(self):
+        """Fill the padded opacity grid used for baked per-vertex ambient
+        occlusion.  Ring 1 holds the six face neighbours' edge columns; the
+        outer ring stays open so occluder lookups never leave the array.
+        """
+        solid = self.opaque
+        grid = np.zeros(tuple(length + 4 for length in solid.shape), dtype=bool)
+        grid[2:-2, 2:-2, 2:-2] = solid
+        for dx, dy, dz, face_index in self.FACE_DIRECTIONS:
+            neighbor = self.gl.cubes.render_chunks.get(
+                (self.cx + dx, self.cy + dy, self.cz + dz))
+            if neighbor is not None:
+                axis = (2, 2, 0, 0, 1, 1)[face_index]  # y, z, x storage
+                border = [slice(2, -2)] * 3
+                border[axis] = -2 if face_index % 2 else 1
+                grid[tuple(border)] = neighbor.opaque.take(
+                    0 if face_index % 2 else -1, axis=axis)
+        self._ao_grid = grid
+
+    def _ao_lookup_data(self):
+        """Cached 1-D opacity view and per-face flat offsets for the grid.
+
+        The flat view aliases ``_ao_grid`` (it stays contiguous), so in-place
+        edits are seen immediately; replacing the grid rebuilds the artifacts.
+        A flat gather plus scalar arithmetic is several times cheaper per face
+        than 3-D NumPy advanced indexing on these tiny arrays.
+        """
+        grid = self._ao_grid
+        cached = self._ao_lookup
+        if cached is not None and cached[0] is grid:
+            return cached
+        depth, width = grid.shape[1], grid.shape[2]
+        offsets = tuple(
+            (off[:, 0].astype(np.int64) * (depth * width)
+             + off[:, 1].astype(np.int64) * width
+             + off[:, 2].astype(np.int64))
+            for off in _FACE_AO_OFFSETS
+        )
+        cached = (grid, grid.ravel(), offsets, depth, width)
+        self._ao_lookup = cached
+        return cached
+
+    def _face_ao(self, pos, face_index):
+        """Baked per-vertex ambient-occlusion weights (0.25..1.0) for a face.
+
+        Mirrors the community clone's ``ao(s1, s2, c)``: a vertex whose two
+        side occluders are both solid is fully shadowed (0.25); otherwise the
+        weight falls off with the number of occluding neighbours.
+        """
+        grid = self._ao_grid
+        if grid is None:
+            return None
+        _grid, flat, offsets, depth, width = self._ao_lookup_data()
+        dx, dy, dz, _ = self.FACE_DIRECTIONS[face_index]
+        base = ((pos[1] + dy - self.cy * self.size[1] + 2) * depth
+                + (pos[2] + dz - self.cz * self.size[2] + 2)) * width \
+            + (pos[0] + dx - self.cx * self.size[0] + 2)
+        occlusion = flat[base + offsets[face_index]].tolist()
+        ao = []
+        for vertex in range(4):
+            side1 = occlusion[3 * vertex]
+            side2 = occlusion[3 * vertex + 1]
+            corner = occlusion[3 * vertex + 2]
+            ao.append(0.25 if (side1 and side2)
+                      else 1 - (side1 + side2 + corner) / 4)
+        return ao
+
+    @staticmethod
+    def _apply_ao(color, ao):
+        """Scale a flat per-face colour by the per-vertex AO weights."""
+        fmt, data = color
+        if fmt != 'c3f' or len(data) != 12:
+            return color
+        if ao[0] == 1.0 and ao[1] == 1.0 and ao[2] == 1.0 and ao[3] == 1.0:
+            # Fully lit face: keep the shared colour tuple instead of
+            # allocating a scaled copy for every open-surface quad.
+            return color
+        scaled = []
+        for vertex in range(4):
+            weight = float(ao[vertex])
+            scaled.append(data[3 * vertex] * weight)
+            scaled.append(data[3 * vertex + 1] * weight)
+            scaled.append(data[3 * vertex + 2] * weight)
+        return fmt, tuple(scaled)
 
     def _texcoords(self, handler, vertices, cube):
         if self._bake_light:
@@ -261,6 +355,9 @@ class RenderChunk:
         else:
             batch = self._build_batches[0]
         sway = handler.get_sway_attribute(face_vertices, cube)
+        ao = self._face_ao(cube.p, face_index)
+        if ao is not None:
+            clr = self._apply_ao(clr, ao)
         self._queue_quad(batch, tex_group, face_vertices, tex_coords, clr, sway)
 
         # Only grass sides can request the extra overlay pass.
@@ -269,6 +366,8 @@ class RenderChunk:
         overlay = handler.get_grass_overlay(cube, face_index, shade)
         if overlay is not None:
             overlay_group, overlay_color = overlay
+            if ao is not None:
+                overlay_color = self._apply_ao(overlay_color, ao)
             self._queue_quad(
                 self._build_batches[3], overlay_group, face_vertices,
                 tex_coords, overlay_color, sway,
@@ -402,4 +501,38 @@ class RenderChunk:
         self._rebuild_items = None
         self._builders = None
         self._build_batches = None
+        self._ao_grid = None
+        self._ao_lookup = None
         self.vertex_count = 0
+
+
+def _build_face_ao_offsets(face_directions):
+    """Per-face (12, 3) grid-index offsets of the three occluders touching
+    each of the four face vertices, relative to the neighbour voxel.
+
+    Storage order is (y, z, x), so a world delta (wx, wy, wz) maps to the
+    grid delta (wy, wz, wx).  Vertices sit at +/-0.5, therefore each vertex's
+    tangent corner signs are simply the signs of its coordinates.
+    """
+    tables = []
+    for face_index in range(6):
+        dx, dy, dz = face_directions[face_index][:3]
+        axis = 0 if dx else 1 if dy else 2
+        tangents = [t for t in range(3) if t != axis]
+        rows = []
+        flat = cube_vertices((0, 0, 0))[face_index]
+        for vertex_index in range(4):
+            vertex = flat[3 * vertex_index:3 * vertex_index + 3]
+            signs = [1 if vertex[t] > 0 else -1 for t in tangents]
+            for side in range(3):
+                delta = [0, 0, 0]
+                if side in (0, 2):
+                    delta[tangents[0]] = signs[0]
+                if side in (1, 2):
+                    delta[tangents[1]] = signs[1]
+                rows.append((delta[1], delta[2], delta[0]))
+        tables.append(np.array(rows, dtype=np.int8))
+    return tuple(tables)
+
+
+_FACE_AO_OFFSETS = _build_face_ao_offsets(RenderChunk.FACE_DIRECTIONS)

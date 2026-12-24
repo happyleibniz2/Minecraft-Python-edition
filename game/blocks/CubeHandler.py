@@ -1041,6 +1041,16 @@ class CubeHandler:
     def show(self, v, t, i, clrC=None):
         return None
 
+    def remesh_all_chunks(self):
+        """Force every loaded section to rebuild its mesh.
+
+        Used when a mesh-affecting option (e.g. baked ambient occlusion)
+        changes: sections inside the render distance re-mesh immediately and
+        sections outside stay dirty until they re-enter it.
+        """
+        for chunk in self.render_chunks.values():
+            chunk.mark_dirty()
+
     def rebuild_dirty_chunks(self, player_pos, render_distance=None,
                              max_rebuilds=None, cube_budget=None, time_budget=None):
         if render_distance is None:

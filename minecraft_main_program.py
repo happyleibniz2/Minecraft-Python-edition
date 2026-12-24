@@ -426,6 +426,15 @@ def cycle_fx_ambient_particles():
     settings.cycle_fx("ambient_particles")
 
 
+def toggle_fx_baked_ao():
+    """Toggle baked per-vertex AO and re-mesh every loaded chunk."""
+    settings.set_baked_ao(not settings.FX_BAKED_AO)
+    handler = getattr(scene, "cubes", None) if scene is not None else None
+    if handler is not None:
+        handler.remesh_all_chunks()
+    gui.showText("Baked AO " + ("on" if settings.FX_BAKED_AO else "off"))
+
+
 def _distant_horizon():
     return getattr(scene, "distant_terrain", None) if scene is not None else None
 
@@ -514,6 +523,7 @@ def draw_video_settings_menu(mc):
         (f"Color Grading: {settings.FX_COLOR_GRADING}", cycle_fx_color_grading),
         (f"Depth of Field: {settings.FX_DEPTH_OF_FIELD}", cycle_fx_depth_of_field),
         (f"Ambient Occlusion: {settings.FX_AMBIENT_OCCLUSION}", cycle_fx_ambient_occlusion),
+        (f"Baked AO: {'ON' if settings.FX_BAKED_AO else 'OFF'}", toggle_fx_baked_ao),
         (f"Underwater: {settings.FX_UNDERWATER}", cycle_fx_underwater),
         (f"Ambient Particles: {settings.FX_AMBIENT_PARTICLES}", cycle_fx_ambient_particles),
     )
@@ -522,7 +532,8 @@ def draw_video_settings_menu(mc):
         button = Button(scene, text, 0, 0, text_x=left_center)
         button.setEvent(callback)
         button.x = left_center - button.button.width // 2
-        button.y = scene.HEIGHT // 2 - 120 + index * 32
+        # Nine rows at 30px keep the column clear of the Back button.
+        button.y = scene.HEIGHT // 2 - 120 + index * 30
         button.update(mp, mc)
     right_center = scene.WIDTH // 2 + 110
     drawInfoLabel(scene, "Distant Horizons", xx=right_center,
