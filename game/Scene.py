@@ -360,14 +360,36 @@ class Scene:
 
     def genWorld(self):
         self.drawCounter += 1
-        if self.drawCounter > self.genTime or getattr(self.player,'waiting_for_terrain',False):
+        player = self.player
+        held = getattr(player, 'waiting_for_terrain', False)
+        # Bedrock-style adaptive generation: the world must stay ahead of the
+        # player so even very fast movers never reach an ungenerated frontier.
+        # Run every frame while stalled at that frontier or sprinting well past
+        # the normal cap, and scale the per-frame publish budget to how badly
+        # the world needs to catch up. Normal walking keeps the small budget so
+        # the frame rate is untouched.
+        speed = math.hypot(getattr(player, 'velocity_x', 0.0),
+                           getattr(player, 'velocity_z', 0.0))
+        fast = speed > 8.0
+        if self.drawCounter > self.genTime or held or fast:
             self.drawCounter = 0
-            initial_generation = self.genTime <= 1
+            if self.genTime <= 1:
+                # Initial world load: drain as fast as the (zero) budget allows.
+                chunks, blocks, budget = 8, 1024, 0
+            elif held:
+                # Stall catch-up: publish terrain aggressively so the player is
+                # released from the frontier instead of hovering at the edge.
+                chunks, blocks, budget = 4, 1024, 0.004
+            elif fast:
+                # Speed lookahead: keep the frontier ahead of a fast mover.
+                chunks, blocks, budget = 2, 512, 0.002
+            else:
+                chunks, blocks, budget = 1, 256, game_settings.CHUNK_STREAM_BUDGET
             result = self.worldGen.genChunk(
-                self.player,
-                max_chunks_per_call=8 if initial_generation else 1,
-                max_blocks_per_call=1024 if initial_generation else 256,
-                time_budget=0 if initial_generation else game_settings.CHUNK_STREAM_BUDGET,
+                player,
+                max_chunks_per_call=chunks,
+                max_blocks_per_call=blocks,
+                time_budget=budget,
             )
             return bool(result[0] or result[1])
         return False
