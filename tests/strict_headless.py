@@ -46,6 +46,7 @@ MODULES = (
     "tests.test_weather",
     "tests.test_ambient",
     "tests.test_baked_ao",
+    "tests.test_block_expansion",
     "tests.test_unloaded_terrain_guard",
     "tests.test_transit",
     "tests.test_train_motion",

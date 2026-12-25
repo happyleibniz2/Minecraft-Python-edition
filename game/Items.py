@@ -36,9 +36,19 @@ PICKAXE_BLOCKS = {
     "iron_ore": 2, "lapis_ore": 2, "iron_block": 2,
     "gold_ore": 3, "diamond_ore": 3, "emerald_ore": 3, "redstone_ore": 3,
     "ancient_debris": 4,
+    # Stone family: any pickaxe drops them, like vanilla stone-type blocks.
+    "andesite": 1, "diorite": 1, "granite": 1, "calcite": 1, "tuff": 1,
+    "polished_andesite": 1, "polished_diorite": 1, "polished_granite": 1,
+    "polished_tuff": 1, "deepslate_bricks": 1,
+    "deepslate": 2, "cobbled_deepslate": 2, "polished_deepslate": 2,
+    # Copper and the deepslate ore variants follow their base ore's tier.
+    "copper_ore": 2, "deepslate_copper_ore": 2,
+    "deepslate_coal_ore": 1, "deepslate_iron_ore": 2, "deepslate_lapis_ore": 2,
+    "deepslate_gold_ore": 3, "deepslate_diamond_ore": 3,
+    "deepslate_emerald_ore": 3, "deepslate_redstone_ore": 3,
 }
 AXE_BLOCKS = ("log_oak", "log_birch", "log_acacia", "planks_oak",
-              "crafting_table", "bone_block")
+              "crafting_table", "bone_block", "oak_door")
 SHOVEL_BLOCKS = ("dirt", "grass", "sand", "gravel", "clay")
 SHEARS_BLOCKS = ("leaves_oak", "leaves_taiga", "tall_grass")
 

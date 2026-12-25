@@ -40,6 +40,13 @@ class DestroyBlock:
         "netherrack": 0.5,
         "cobblestone_mossy": 2.0,
         "stone_bricks": 1.5,
+        # Stone family (vanilla hardness); ores fall back to the 3.0 rule.
+        "andesite": 1.5, "diorite": 1.5, "granite": 1.5,
+        "polished_andesite": 1.5, "polished_diorite": 1.5, "polished_granite": 1.5,
+        "deepslate": 3.0, "cobbled_deepslate": 3.0, "polished_deepslate": 3.0,
+        "deepslate_bricks": 1.5, "tuff": 1.5, "polished_tuff": 1.5,
+        "calcite": 0.75,
+        "oak_door": 3.0,
         "iron_block": 5.0,
         "planks_oak": 2.0,
         "crafting_table": 2.5,
