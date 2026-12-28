@@ -41,6 +41,8 @@ PROGRAMS = {
     "anime_bloom_extract": ("shaders/anime_illustration/post/fullscreen.vert", "shaders/anime_illustration/post/bloom_extract.frag"),
     "anime_bloom_blur": ("shaders/anime_illustration/post/fullscreen.vert", "shaders/anime_illustration/post/bloom_blur.frag"),
     "anime_composite": ("shaders/anime_illustration/post/fullscreen.vert", "shaders/anime_illustration/post/composite.frag"),
+    # Stylized anime sky + clouds (rendering/visual_styles/anime_sky.py).
+    "anime_sky": ("shaders/anime_illustration/sky.vert", "shaders/anime_illustration/sky.frag"),
     # Post-processing chain (rendering/postprocess.py): three fragment stages
     # share one full-screen-triangle vertex stage.
     "post_bloom_extract": ("shaders/postprocess/fullscreen.vert", "shaders/postprocess/bloom_extract.frag"),
@@ -61,7 +63,7 @@ class ShaderInventoryTests(unittest.TestCase):
             for name in pair
         }
         self.assertEqual({path.resolve() for path in SHADER_FILES}, paired)
-        self.assertEqual(len(SHADER_FILES), 27)
+        self.assertEqual(len(SHADER_FILES), 29)
 
     def test_every_external_stage_compiles(self):
         for path in SHADER_FILES:
@@ -99,7 +101,7 @@ class ShaderInventoryTests(unittest.TestCase):
                 fbx_renderer.VERTEX_SHADER, fbx_renderer.FRAGMENT_SHADER, None,
             ),
         })
-        self.assertEqual(len(programs), 19)
+        self.assertEqual(len(programs), 20)
         for name, (vertex, fragment, include_root) in programs.items():
             with self.subTest(program=name):
                 try:
@@ -110,7 +112,7 @@ class ShaderInventoryTests(unittest.TestCase):
                     self.fail(f"{name} did not compile/link: {error}")
                 self.assertTrue(glIsProgram(program))
                 glDeleteProgram(program)
-        log("PASS: all 27 external stages and 19 shader programs compile/link")
+        log("PASS: all 29 external stages and 20 shader programs compile/link")
 
 
 if __name__ == "__main__":

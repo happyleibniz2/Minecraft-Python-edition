@@ -19,6 +19,7 @@ pyglet.options["debug_gl"] = False
 
 MODULES = (
     "tests.test_mod_manager",
+    "tests.test_content_api",
     "tests.test_mod_menu",
     "tests.test_modern_ui",
     "tests.test_sodium_renderer",

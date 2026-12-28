@@ -59,6 +59,13 @@ These capabilities are available without a sensitive permission prompt:
 - `api.register_item(name, texture_path, stack_size=64)` (`registry`)
 - `api.register_block(name, texture_paths, block_type="solid")` (`registry`)
 - `api.register_spawn_egg(entity_id, primary, secondary)` (`registry`)
+- `api.register_element(kind, element_id, **fields)` declares any of 37 content
+  kinds through one validated, queryable surface (see [Content API](#content--element-api)).
+- `api.register_command(name, handler, description="", aliases=())` adds a
+  `/name` command handled by `handler(scene, args, raw)`.
+- `api.get_elements(kind=None)`, `api.find_element(kind, id)`,
+  `api.elements_by_owner(owner=None)` and `api.element_kinds()` introspect every
+  registered element (`registry`).
 - `api.register_face_tiles(block_id, paths)` registers 47 mod-relative CTM tiles and invalidates affected mesh caches on enable/disable.
 - `api.register_world_component(kind, component)` registers one owner-tracked provider for `terrain_regions`, `biome_surface_pack`, `chunk_scheduler`, `moving_lights`, or `distant_terrain`. Other scene attributes are not accepted.
 - `api.provide_service(factory)` publishes one callable under this mod's ID. A dependent calls `api.get_service(mod_id)` during initialization.
@@ -82,6 +89,81 @@ api.write_data("state/note.txt", "saved\n")
 Both permission declaration in `mod.json` and an explicit user grant are
 required. Data writes are contained under `mods/data/<mod_id>/`. Paths that
 escape the mod asset/data root are rejected.
+
+## Content & element API
+
+`api.register_element(kind, element_id, **fields)` is one uniform surface for
+declaring game content. Every registration is schema-validated (a missing or
+wrongly typed field raises immediately), owner-tracked, rolled back with the
+mod, broadcast as `element_registered`, and queryable. `element_id` accepts
+letters, numbers, `_` and `-`; ids are unique per kind.
+
+Four kinds are wired into the running engine in addition to being recorded:
+
+| Kind | Delegates to | Required fields |
+| --- | --- | --- |
+| `block` | `register_block` | `textures` (one path or six), optional `block_type` |
+| `item` | `register_item` | `texture`, optional `stack_size` |
+| `living_entity` | `register_entity` | none (a callable `factory` registers the entity) |
+| `command` | `register_command` | `handler` (callable), optional `description`, `aliases` |
+
+The remaining 33 kinds are validated declarations other mods and engine systems
+can query and build on. Required fields are bold; the rest are optional and
+type-checked when present. Unknown fields are preserved for forward
+compatibility.
+
+| Kind | Fields |
+| --- | --- |
+| `advancement` | **display**, description, parent, criteria, reward, background, x, y, silent |
+| `armor` | **slot**, armor_point, toughness, knockback_resistance, material |
+| `armor_trim` | **material**, pattern, show_pattern |
+| `attribute` | name, value, operation, min, max, synthetic |
+| `banner_pattern` | **pattern**, base, alias |
+| `biome` | temperature, precipitation, surface, sub_surface, features, spawns, effects, height, downfall |
+| `creative_tab` | **label**, icon, items, background |
+| `custom_element` | label, payload, category |
+| `damage_type` | exhaustion, scaling, effects, message |
+| `dimension` | generator, ambient_light, effects, portal, height, fixed_time |
+| `enchantment` | **max_level**, min_level, weight, type, compatible, value |
+| `feature` | processor, placement, projection, step |
+| `fluid` | texture, level, viscosity, density, gaseous |
+| `function` | **body**, description |
+| `gui` | texture, cells, width, height, transparent, title |
+| `game_rule` | **value**, name, range, category |
+| `item_extension` | **target**, data, max_damage |
+| `key_binding` | **key**, **action**, category, default |
+| `loot_table` | **pools**, rolls |
+| `overlay` | texture, position, priority, scale |
+| `painting` | width, height, motif, variant |
+| `particle` | texture, count, lifetime, speed, gravity |
+| `plant` | growable, texture, biome, max_height, suspend |
+| `potion_effect` | id, duration, amplifier, good, color, instant |
+| `potion_item` | **effect**, duration, amplifier |
+| `procedure` | **body**, return_type |
+| `projectile` | damage, speed, entity, gravity, fire |
+| `recipe` | **result**, count, shape, key, ingredients, category |
+| `special_entity` | entity_id, data, size |
+| `structure` | template, size, rarity, spacing, separation, processors, salt |
+| `tool` | **tool_kind**, **tier**, damage, durability, enchantment, efficiency, attack_speed |
+| `villager_profession` | name, trades, robe_color |
+| `villager_trade` | **profession**, **input**, **output**, count, max_uses, price |
+
+`tool` uses `tool_kind` (not `kind`) because `kind` is the reserved element-kind
+argument. Queries return `ElementRecord` objects exposing `.kind`,
+`.element_id`, `.owner` and `.fields`.
+
+```python
+def pre_init(api):
+    api.register_element("enchantment", "flame_arrows", max_level=3, weight=10)
+    api.register_element("recipe", "ruby_block", result="ruby_block",
+                         shape=["##", "##"], key={"#": "ruby"})
+    api.register_command("ruby", lambda scene, args, raw: None,
+                         description="give rubies", aliases=("rb",))
+
+def init(api):
+    for record in api.get_elements("enchantment"):   # every enchantment, any mod
+        print(record.owner, record.element_id, record.fields["max_level"])
+```
 
 ## Events
 
@@ -133,6 +215,8 @@ still use the rate limiter, and all callbacks retain crash isolation.
 - `mods/sdk/template/`: copyable eager mod
 - `mods/sdk/examples/event_counter/`: safe event listeners
 - `mods/sdk/examples/lazy_notes/`: lazy activation and contained data
+- `mods/sdk/examples/content_demo/`: the element API — content kinds, a command,
+  and a cross-mod `element_registered` listener
 
 Copy an example directory directly into `mods/` to install it. See
 [SECURITY.md](SECURITY.md) before using sensitive permissions and

@@ -13,6 +13,7 @@ from pyglet.gl import *
 
 import settings
 from game.graphics import InterleavedVertexRange, draw_runs, submit_run
+from rendering.visual_styles.anime_sky import AnimeSkyRenderer
 from rendering.visual_styles.gl_utils import (
     bind_group_texture,
     load_program,
@@ -135,6 +136,9 @@ class AnimeWorldRenderer:
         self._water_chunks = ()
         self._materials = {}
         self._debug = False
+        # Stylized sky + clouds; lazily compiled on first draw and skipped in
+        # favour of the original sky whenever the shader is unavailable.
+        self.anime_sky = AnimeSkyRenderer(scene)
         self._build_material_map()
 
     def _check_gl(self, stage):
@@ -340,10 +344,16 @@ class AnimeWorldRenderer:
             self.render_chunks()
             if scene.mod_loader is not None: scene.mod_loader.post('distant_terrain',scene=scene,dt=dt)
             # These far-depth passes are early-Z culled by the opaque chunks.
-            scene.drawSky()
-            self._check_gl("atmosphere and celestial sky")
-            scene.clouds.render(scene.player, scene.dayNight)
-            self._check_gl("clouds")
+            # The anime sky draws the stylized sky *and* clouds in one pass; if
+            # its shader is unavailable we fall back to the original atmosphere
+            # dome, celestial bodies and volumetric clouds.
+            sky_drew = self.anime_sky.render(scene.player, scene.dayNight)
+            self._check_gl("anime sky")
+            if not sky_drew:
+                scene.drawSky()
+                self._check_gl("atmosphere and celestial sky")
+                scene.clouds.render(scene.player, scene.dayNight)
+                self._check_gl("clouds")
             self.render_water_chunks()
 
             # Existing entities, particles and mods retain their GLSL 120 path.
@@ -358,7 +368,8 @@ class AnimeWorldRenderer:
                     logging.exception("GL batch draw failed in anime world pass")
                 if scene.mod_loader is not None:
                     scene.mod_loader.post("render_world", scene=scene, dt=dt)
-                    if scene.player.cameraType!=1: scene.mod_loader.post('render_player',scene=scene,dt=dt)
+                if scene.player.cameraType!=1:
+                    scene.render_third_person_player(dt)
             finally:
                 scene.light.end_render()
             scene.stuffBatch.reset()
@@ -385,6 +396,8 @@ class AnimeWorldRenderer:
         for _, geometry in self._geometry.values():
             geometry.close()
         self._geometry.clear()
+        if self.anime_sky is not None:
+            self.anime_sky.close()
         if self.program is not None:
             self.program.delete()
             self.program = None

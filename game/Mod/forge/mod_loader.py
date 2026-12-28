@@ -28,6 +28,10 @@ import pyglet
 pyglet.options['shadow_window'] = False
 from OpenGL.GL import *
 
+from game.Mod.forge.content_api import (
+    ContentRegistry, ELEMENT_KINDS, ElementRecord, normalize_kind, schema_for,
+)
+
 
 class EventBus:
     CONSUMABLE = frozenset(('game_scroll', 'game_key', 'container_key', 'container_click', 'render_player', 'slot_drag', 'item_used', 'player_movement'))
@@ -386,6 +390,117 @@ class ForgeAPI:
         self.scene.spawn_egg_items[name] = entity_id
         self.events.post("spawn_egg_registered", entity_id=entity_id, item_name=name)
 
+    # ------------------------------------------------------------ content API
+    def register_element(self, kind, element_id, **fields):
+        """Declare one content element of any supported kind.
+
+        ``kind`` is one of :data:`content_api.ELEMENT_KINDS` (advancement,
+        armor, biome, enchantment, recipe, ...).  Every registration is
+        schema-validated, owner-tracked, rolled back with the mod, broadcast as
+        ``element_registered``, and queryable through :meth:`get_elements`.
+
+        Four kinds are additionally wired into the running engine:
+
+        * ``block``        -> :meth:`register_block` (``textures``, ``block_type``)
+        * ``item``         -> :meth:`register_item` (``texture``, ``stack_size``)
+        * ``living_entity``-> :meth:`register_entity` when a callable ``factory``
+        * ``command``      -> :meth:`register_command` (``handler``)
+        """
+        kind = normalize_kind(kind)
+        schema = schema_for(kind)
+        cleaned = schema.validate(fields)
+        element_id = self._valid_id(element_id)
+        owner = self.loader.current_mod
+        if owner is None:
+            raise RuntimeError(
+                "register_element must be called from a mod hook or event"
+            )
+        if kind == "block":
+            self.register_block(
+                element_id, cleaned["textures"], cleaned.get("block_type", "solid"),
+            )
+        elif kind == "item":
+            self.register_item(
+                element_id, cleaned["texture"], cleaned.get("stack_size", 64),
+            )
+        elif kind == "living_entity" and callable(cleaned.get("factory")):
+            self.register_entity(element_id, cleaned["factory"])
+        elif kind == "command":
+            return self.register_command(
+                element_id, cleaned["handler"],
+                cleaned.get("description", ""), cleaned.get("aliases", ()),
+            )
+        return self.loader.content.register(kind, element_id, owner, cleaned)
+
+    def register_command(self, name, handler, description="", aliases=()):
+        """Register ``/name`` as a mod command handled by ``handler``.
+
+        The handler runs as ``handler(scene, args, raw)`` when the command is
+        typed into the game's command input (``T``).  Built-in commands win;
+        unknown commands fall through to mods.  Aliases are matched the same
+        way and share the handler, description and rollback.
+        """
+        if not callable(handler):
+            raise ValueError("A command handler must be callable")
+        name = self._valid_id(name)
+        aliases = tuple(dict.fromkeys(
+            self._valid_id(alias) for alias in tuple(aliases or ())
+        ))
+        owner = self.loader.current_mod
+        if owner is None:
+            raise RuntimeError(
+                "register_command must be called from a mod hook or event"
+            )
+        taken = set(self.loader.commands)
+        for other in self.loader.commands.values():
+            taken.update(tuple(other.get("aliases", ()) or ()))
+        if name in taken:
+            raise ValueError(f"Command already registered: {name!r}")
+        for alias in aliases:
+            if alias == name or alias in taken:
+                raise ValueError(f"Command alias already in use: {alias!r}")
+        record = self.loader.content.register(
+            "command", name, owner,
+            {"handler": handler, "description": str(description),
+             "aliases": aliases},
+        )
+        self.loader.commands[name] = record
+
+        def undo():
+            self.loader.commands.pop(name, None)
+
+        self.loader._record_undo(undo)
+        return record
+
+    def get_elements(self, kind=None):
+        """Registered elements as a list of :class:`ElementRecord`.
+
+        With ``kind`` only that kind's elements are returned; without it every
+        registered element of every mod is listed.
+        """
+        content = self.loader.content
+        if kind is None:
+            return list(content.all().values())
+        return list(content.by_kind(kind).values())
+
+    def find_element(self, kind, element_id):
+        """One registration by kind and id, or ``None`` when absent."""
+        return self.loader.content.find(kind, element_id)
+
+    def elements_by_owner(self, owner=None):
+        """Elements grouped by owning mod id (or just ``owner``'s elements)."""
+        content = self.loader.content
+        if owner is not None:
+            return content.by_owner(owner)
+        return {
+            mod_id: content.by_owner(mod_id)
+            for mod_id in sorted(content.owner_count())
+        }
+
+    def element_kinds(self):
+        """Sorted kinds that currently have at least one registration."""
+        return self.loader.content.kinds()
+
     def _restore_alpha(self, name, already_alpha):
         if already_alpha:
             return
@@ -440,6 +555,13 @@ class ModLoader:
         self.current_mod = None
         self.events = EventBus(self)
         self.api = ForgeAPI(self)
+        # Declarative content/element registry shared by every mod.  It records
+        # undo actions on this loader, so unloading or failing a mod removes the
+        # elements it declared exactly like its block/item registrations.
+        self.content = ContentRegistry(self)
+        # name -> ElementRecord for the "command" kind, kept in a flat dict so
+        # command dispatch is a single lookup instead of a registry scan.
+        self.commands = {}
         self.loaded_mods = {}
         self.failed_mods = {}
         self._ordered = []
@@ -564,6 +686,39 @@ class ModLoader:
 
     def post(self, event, **payload):
         return self.events.post(event, **payload)
+
+    def find_command(self, name):
+        """Return the command record for ``/name`` (alias-aware), else ``None``."""
+        if not name:
+            return None
+        name = str(name).lstrip("/").strip().lower()
+        record = self.commands.get(name)
+        if record is not None:
+            return record
+        for other in self.commands.values():
+            if name in tuple(other.get("aliases", ()) or ()):
+                return other
+        return None
+
+    def dispatch_command(self, name, args, raw, scene=None, player=None):
+        """Run a registered mod command.  Returns ``True`` when one handled it.
+
+        The handler is invoked as ``handler(scene, args, raw)`` where ``args``
+        is the list of words after the command name and ``raw`` is the full
+        typed text.  A handler exception is logged and reported as handled so a
+        buggy mod command can never crash the chat/command pipeline.
+        """
+        record = self.find_command(name)
+        if record is None:
+            return False
+        handler = record.get("handler")
+        if not callable(handler):
+            return False
+        try:
+            handler(scene, list(args or ()), raw)
+        except Exception:
+            logging.exception("Mod command '/%s' failed", record.element_id)
+        return True
 
     def _invoke_event_callback(self, owner, event, callback, payload):
         if self.runtime is not None and owner is not None:

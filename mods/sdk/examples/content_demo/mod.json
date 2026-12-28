@@ -1,0 +1,15 @@
+{
+  "id": "content_demo",
+  "name": "Content API Example",
+  "version": "1.0.0",
+  "author": "Minecraft Python Edition SDK",
+  "description": "Declares enchantments, biomes, recipes, tools and a /ruby command through the unified element API.",
+  "dependencies": [],
+  "conflicts": [],
+  "permissions": [],
+  "documentation": "mods/sdk/examples/content_demo/README.md",
+  "entry": "mod.py",
+  "sandbox": true,
+  "lazy": false,
+  "enabled_by_default": true
+}

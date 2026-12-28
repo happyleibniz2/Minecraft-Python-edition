@@ -232,6 +232,13 @@ class ModAPI:
         "provide_service": "registry",
         "get_service": "registry",
         "on_unload": "events",
+        # Declarative content/element API (game.Mod.forge.content_api).
+        "register_element": "registry",
+        "register_command": "registry",
+        "get_elements": "registry",
+        "find_element": "registry",
+        "elements_by_owner": "registry",
+        "element_kinds": "registry",
     }
     _ATTRIBUTE_PERMISSIONS = {
         "scene": "scene",

@@ -1498,6 +1498,25 @@ def apply_weather_command(text):
     return True
 
 
+def dispatch_mod_command(words, raw):
+    """Route an unrecognized command to the mods' command registry.
+
+    Returns ``True`` when a mod handled it.  A handler exception is contained
+    by :meth:`ModLoader.dispatch_command`, so a buggy mod command can never
+    crash the command pipeline.
+    """
+    loader = getattr(scene, "mod_loader", None) if scene is not None else None
+    if loader is None:
+        return False
+    try:
+        return loader.dispatch_command(
+            words[0], words[1:], raw, scene=scene, player=player,
+        )
+    except Exception:
+        logging.exception("Mod command dispatch failed")
+        return False
+
+
 def process_command(command):
     text = command.strip()
     if text == "/clear":
@@ -1510,6 +1529,9 @@ def process_command(command):
             apply_gamemode(text)
         elif words and words[0].lower() == "/weather":
             apply_weather_command(text)
+        elif not dispatch_mod_command(words, text):
+            # Tell the player instead of silently swallowing the typo.
+            gui.showText("Unknown command: " + words[0])
 
 commandEditArea.setEvent(process_command)
 closeSettingsButton.setEvent(close_settings)
@@ -1638,6 +1660,11 @@ class GameEventHandler:
             scene.show_hitboxes = not scene.show_hitboxes
         if symbol == key.T and not IN_MENU:
             draw_command_function()
+        if symbol == key.F4:
+            # Quick "show my character" toggle: jump straight to the over-the-
+            # shoulder third-person view (player + surroundings), or back to
+            # first person. F5 still cycles through all three camera modes.
+            player.cameraType = 2 if player.cameraType == 1 else 1
         if symbol == key.F5:
             player.cameraType += 1
             if player.cameraType > 3:

@@ -63,6 +63,9 @@ class Player:
         self.velocity_x = 0.0
         self.velocity_z = 0.0
         self.hand_swing = 0.0
+        # Advances with horizontal movement so the built-in third-person model
+        # can swing its limbs; yes_steve_model drives its own animation clips.
+        self.walk_phase = 0.0
         self.hp = -1
         self.bInAir = False
         self.playerDead = False
@@ -391,6 +394,11 @@ class Player:
             self.velocity_z = 0.0
         moved = abs(actual_x) > 1e-6 or abs(actual_z) > 1e-6
         self.is_sprinting = sprinting and moved
+        if moved and not self.is_spectator:
+            # Advance the built-in third-person model's limb swing from the
+            # distance actually covered this tick.
+            speed = math.hypot(actual_x, actual_z) / max(dt, 1e-6)
+            self.walk_phase = (self.walk_phase + speed * dt * 3.2) % 10000.0
         if (moved and self.in_water and not self.is_spectator
                 and self._splash_cooldown <= 0.0
                 and math.hypot(self.velocity_x, self.velocity_z) > 1.5):

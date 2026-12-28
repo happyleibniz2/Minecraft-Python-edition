@@ -194,6 +194,13 @@ class Scene:
             if resource is not None and hasattr(resource, "delete"):
                 resource.delete()
             setattr(self, name, None)
+        white_tex = getattr(self, "_builtin_white_tex", None)
+        if white_tex is not None:
+            try:
+                glDeleteTextures(1, (GLuint * 1)(white_tex.value))
+            except Exception:
+                logging.exception("Failed deleting built-in player texture")
+            self._builtin_white_tex = None
 
     def loadPanoramaTextures(self):
         print("Loading panorama textures...")
@@ -553,8 +560,9 @@ class Scene:
                     logging.exception("GL batch draw failed while rendering scene")
                 if self.mod_loader is not None:
                     self.mod_loader.post("render_world", scene=self, dt=dt)
-                    if self.player.cameraType != 1:
-                        self.mod_loader.post("render_player", scene=self, dt=dt)
+                if self.player.cameraType != 1:
+                    # Mod models win; the built-in figure is the fallback.
+                    self.render_third_person_player(dt)
             finally:
                 self.light.end_render()
             # Reset, not dispose: reusing the same batch keeps Pyglet's shared
@@ -957,6 +965,109 @@ class Scene:
             glEnd()
         finally:
             glPopAttrib()
+
+    # -- built-in third-person player model -------------------------------
+    # F4 / third person should always show the player, even when no model pack
+    # is installed for yes_steve_model.  This minimal blocky figure is a
+    # fallback: it is drawn only when no mod consumed the ``render_player``
+    # hook, so an installed model always takes precedence.
+    BUILTIN_PLAYER_COLORS = {
+        "head": (0.76, 0.60, 0.49),    # skin
+        "body": (0.00, 0.62, 0.62),    # teal shirt
+        "arm": (0.00, 0.55, 0.55),     # teal sleeve
+        "leg": (0.24, 0.29, 0.55),     # blue trousers
+    }
+
+    def _builtin_white_texture(self):
+        """A cached 1x1 white texture so solid-color parts render unmodified."""
+        texture_id = getattr(self, "_builtin_white_tex", None)
+        if texture_id is not None:
+            return texture_id
+        texture_id = GLuint()
+        glGenTextures(1, texture_id)
+        glBindTexture(GL_TEXTURE_2D, texture_id)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST)
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA,
+                     GL_UNSIGNED_BYTE, (GLubyte * 4)(255, 255, 255, 255))
+        self._builtin_white_tex = texture_id
+        return texture_id
+
+    def _draw_player_box(self, cx, cy, cz, hx, hy, hz, color):
+        """One solid-color axis-aligned box in the current coordinate system."""
+        r, g, b = color
+        x0, x1 = cx - hx, cx + hx
+        y0, y1 = cy - hy, cy + hy
+        z0, z1 = cz - hz, cz + hz
+        faces = (
+            ((x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)),
+            ((x1, y0, z0), (x0, y0, z0), (x0, y1, z0), (x1, y1, z0)),
+            ((x1, y0, z1), (x1, y0, z0), (x1, y1, z0), (x1, y1, z1)),
+            ((x0, y0, z0), (x0, y0, z1), (x0, y1, z1), (x0, y1, z0)),
+            ((x0, y1, z1), (x1, y1, z1), (x1, y1, z0), (x0, y1, z0)),
+            ((x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1)),
+        )
+        glColor3f(r, g, b)
+        # glTexCoord2f(0, 0) leaves r=0 (no torchlight) and q=1 (full skylight),
+        # so the lighting shader shades the solid color by day/night ambient.
+        glTexCoord2f(0.0, 0.0)
+        glBegin(GL_QUADS)
+        for face in faces:
+            for vertex in face:
+                glVertex3f(*vertex)
+        glEnd()
+
+    def _draw_player_limb(self, joint_x, joint_y, angle, hx, hy, hz, color):
+        """A limb hanging from a pivot, swung ``angle`` degrees about X."""
+        glPushMatrix()
+        glTranslatef(joint_x, joint_y, 0.0)
+        glRotatef(angle, 1.0, 0.0, 0.0)
+        self._draw_player_box(0.0, -hy, 0.0, hx, hy, hz, color)
+        glPopMatrix()
+
+    def draw_builtin_player(self):
+        """Draw the fallback blocky player in third person (F4 / F5)."""
+        player = self.player
+        if player is None or player.is_spectator or player.playerDead:
+            return
+        colors = self.BUILTIN_PLAYER_COLORS
+        x, y, z = player.position
+        feet_y = y - player.FEET_OFFSET
+        speed = math.hypot(getattr(player, "velocity_x", 0.0),
+                           getattr(player, "velocity_z", 0.0))
+        amount = min(1.0, speed / 4.0)
+        swing = math.sin(getattr(player, "walk_phase", 0.0)) * 38.0 * amount
+        glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_CURRENT_BIT
+                     | GL_TEXTURE_BIT | GL_DEPTH_BUFFER_BIT | GL_POLYGON_BIT)
+        try:
+            glDisable(GL_CULL_FACE)
+            glDisable(GL_BLEND)
+            glDisable(GL_ALPHA_TEST)
+            glEnable(GL_TEXTURE_2D)
+            glActiveTexture(GL_TEXTURE0)
+            glBindTexture(GL_TEXTURE_2D, self._builtin_white_texture().value)
+            glPushMatrix()
+            glTranslatef(x, feet_y, z)
+            glRotatef(-player.rotation[1], 0.0, 1.0, 0.0)
+            # Legs (pivot at the hip), body, arms (pivot at the shoulder), head.
+            self._draw_player_limb(-0.13, 0.70, swing, 0.11, 0.35, 0.11, colors["leg"])
+            self._draw_player_limb(0.13, 0.70, -swing, 0.11, 0.35, 0.11, colors["leg"])
+            self._draw_player_box(0.0, 1.025, 0.0, 0.25, 0.325, 0.13, colors["body"])
+            self._draw_player_limb(-0.35, 1.35, -swing, 0.10, 0.325, 0.10, colors["arm"])
+            self._draw_player_limb(0.35, 1.35, swing, 0.10, 0.325, 0.10, colors["arm"])
+            self._draw_player_box(0.0, 1.575, 0.0, 0.225, 0.225, 0.225, colors["head"])
+            glPopMatrix()
+        finally:
+            glPopAttrib()
+
+    def render_third_person_player(self, dt=0.0):
+        """Run the mod ``render_player`` hook, else draw the built-in model."""
+        consumed = False
+        if self.mod_loader is not None:
+            results = self.mod_loader.post("render_player", scene=self, dt=dt)
+            consumed = any(result is True for result in results)
+        if not consumed:
+            self.draw_builtin_player()
 
     def entity_types(self):
         """All spawnable entity types, keyed by entity id."""

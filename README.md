@@ -74,6 +74,9 @@
 - Metadata-only mod discovery and a scrollable Mods menu with dependency/conflict details
 - Capability permissions, sandbox guardrails, event budgets, profiling, and crash isolation
 - Item metadata, custom item-use/flight/HUD hooks, and versioned per-mod world state
+- Declarative content API: 37 schema-validated element kinds (biomes, enchantments,
+  recipes, dimensions, tools, advancements, ...) plus custom `/commands`, all rolled
+  back with the mod and queryable across mods
 - Eased menu transitions, animated controls, and pooled hover/click particles
 - Mod API reference and examples in `mods/docs/` and `mods/sdk/`
 
@@ -218,6 +221,8 @@ Esc	Pause game / Open game menu
 F6	Save the current single-player world. It also autosaves every minute and on exit.
 ### Debug & Tools
 F3	Toggle debug HUD (shows coordinates, biome, FPS, etc.)
+
+F4	Toggle third person — quickly show your character and the surroundings (a built-in model is used until a Yes Steve Model pack is installed)
 
 F5	Cycle camera view (1st person → 3rd person → etc.)
 

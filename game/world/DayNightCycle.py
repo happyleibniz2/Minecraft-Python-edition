@@ -66,7 +66,11 @@ class DayNightCycle:
         twilight = _clamp(1.0 - abs(sun_height) / 0.28) * (1.0 - abs(daylight - 0.5) * 1.35)
         twilight = _clamp(twilight)
         self.sky_color = _mix(sky, self.TWILIGHT_SKY, twilight * 0.55)
-        self.fog_color = _mix(self.sky_color, (0.72, 0.76, 0.82), daylight * 0.18)
+        # Distant haze trends toward a pale atmospheric blue rather than flat
+        # gray. Rayleigh scattering gives real aerial perspective, and this one
+        # tint feeds the sky horizon, GL fog and ambient light together so the
+        # whole realistic mode reads as one cohesive atmosphere.
+        self.fog_color = _mix(self.sky_color, (0.70, 0.78, 0.90), daylight * 0.22)
         self.horizon_color = _mix(self.fog_color, self.TWILIGHT_SKY, twilight * 0.35)
         night_zenith = (0.006, 0.009, 0.035)
         day_zenith = (0.22, 0.48, 0.92)

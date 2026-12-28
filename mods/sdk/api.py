@@ -1,6 +1,6 @@
 """Typing-only SDK protocol; importing it has no rendering or audio effects."""
 
-from typing import Any, Callable, Dict, Protocol
+from typing import Any, Callable, Dict, List, Optional, Protocol
 
 
 class ModAPIProtocol(Protocol):
@@ -31,6 +31,21 @@ class ModAPIProtocol(Protocol):
     def register_face_tiles(self, block_id: str, paths: Any) -> None: ...
 
     def on_unload(self, callback: Callable[[], None]) -> None: ...
+
+    # -- declarative content/element API (game.Mod.forge.content_api) -------
+    def register_element(self, kind: str, element_id: str, **fields: Any) -> Any: ...
+
+    def register_command(self, name: str, handler: Callable[..., Any],
+                         description: str = "",
+                         aliases: Any = ()) -> Any: ...
+
+    def get_elements(self, kind: Optional[str] = None) -> List[Any]: ...
+
+    def find_element(self, kind: str, element_id: str) -> Any: ...
+
+    def elements_by_owner(self, owner: Optional[str] = None) -> Dict[str, Any]: ...
+
+    def element_kinds(self) -> List[str]: ...
 
 
 Manifest = Dict[str, Any]
