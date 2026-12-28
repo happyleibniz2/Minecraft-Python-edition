@@ -174,13 +174,20 @@ class CubeHandler:
         dx /= m
         dy /= m
         dz /= m
+        cubes = self.cubes
+        fluids = self.fluids
         prev = None
+        # Inline the rounding instead of calling roundPos(): this runs up to
+        # dist*8 times per pick-block raycast, several times per frame, and
+        # building a temporary tuple only to unpack it again was pure waste.
         for i in range(dist * m):
-            key = roundPos((x, y, z))
-            if key in self.cubes and (include_fluids or key not in self.fluids):
+            key = (round(x), round(y), round(z))
+            if key in cubes and (include_fluids or key not in fluids):
                 return key, prev
             prev = key
-            x, y, z = x + dx, y + dy, z + dz
+            x += dx
+            y += dy
+            z += dz
         return None, None
 
     def first_committed_solid_on_segment(self, start, end, clearance=0.1):

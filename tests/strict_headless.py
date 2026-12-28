@@ -43,6 +43,7 @@ MODULES = (
     "tests.test_client_ports",
     "tests.test_creative_inventory",
     "tests.test_gamemode_combat",
+    "tests.test_player_quality",
     "tests.test_weather",
     "tests.test_ambient",
     "tests.test_baked_ao",

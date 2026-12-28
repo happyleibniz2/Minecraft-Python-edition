@@ -117,6 +117,7 @@ def save_options():
             "dh_enabled": DH_ENABLED,
             "dh_draw_distance": DH_DRAW_DISTANCE,
             "dh_detail": DH_DETAIL,
+            "mouse_sensitivity": MOUSE_SENSITIVITY,
         }, options_file, indent=2)
 
 
@@ -216,6 +217,16 @@ def set_sound_volume(volume):
     except (TypeError, ValueError):
         volume = 1.0
     SOUND_VOLUME = max(0.0, min(1.0, volume))
+    save_options()
+
+
+def set_mouse_sensitivity(sensitivity):
+    global MOUSE_SENSITIVITY
+    try:
+        sensitivity = float(sensitivity)
+    except (TypeError, ValueError):
+        sensitivity = 0.5
+    MOUSE_SENSITIVITY = max(0.1, min(1.0, sensitivity))
     save_options()
 
 
@@ -429,7 +440,12 @@ MC_VERSION = "1"
 clock = FrameClock()
 DEBUG = True
 FOV = 100
-MOUSE_SENSITIVITY = 0.5
+# Mouse look sensitivity, persisted in options.json and adjustable from the
+# settings menu.  Clamped to the same range the slider uses.
+try:
+    MOUSE_SENSITIVITY = max(0.1, min(1.0, float(_options.get("mouse_sensitivity", 0.5))))
+except (TypeError, ValueError):
+    MOUSE_SENSITIVITY = 0.5
 # pyglet exposes no raw finger events on Windows, so touch mode is a
 # mouse-driven fallback.  Set TOUCH_MODE = True to show the on-screen controls
 # at startup (F10 toggles it at runtime).

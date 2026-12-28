@@ -198,11 +198,16 @@ A	Strafe left
 
 D	Strafe right
 
-Space	Jump / Fly up (spectator)
+Space	Jump / Fly up (spectator) / Double-tap to toggle flight (creative)
 
-LShift	Sneak (prevents falling off edges) / Fly down (spectator)
+LShift	Sneak (prevents falling off edges) / Fly down (spectator & creative flight)
 
 LCtrl	Sprint (run faster)
+
+In **creative** mode, double-tap **Space** to take off and fly; **Space** climbs
+and **LShift** descends, and landing never causes fall damage. Leaving creative
+or dying always cancels flight. Health slowly regenerates when you are out of
+combat (four times faster on **Peaceful**).
 ### Inventory & UI
 E	Open/Close inventory
 

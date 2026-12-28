@@ -41,6 +41,11 @@ PROGRAMS = {
     "anime_bloom_extract": ("shaders/anime_illustration/post/fullscreen.vert", "shaders/anime_illustration/post/bloom_extract.frag"),
     "anime_bloom_blur": ("shaders/anime_illustration/post/fullscreen.vert", "shaders/anime_illustration/post/bloom_blur.frag"),
     "anime_composite": ("shaders/anime_illustration/post/fullscreen.vert", "shaders/anime_illustration/post/composite.frag"),
+    # Post-processing chain (rendering/postprocess.py): three fragment stages
+    # share one full-screen-triangle vertex stage.
+    "post_bloom_extract": ("shaders/postprocess/fullscreen.vert", "shaders/postprocess/bloom_extract.frag"),
+    "post_blur": ("shaders/postprocess/fullscreen.vert", "shaders/postprocess/blur.frag"),
+    "post_composite": ("shaders/postprocess/fullscreen.vert", "shaders/postprocess/composite.frag"),
 }
 
 
@@ -56,7 +61,7 @@ class ShaderInventoryTests(unittest.TestCase):
             for name in pair
         }
         self.assertEqual({path.resolve() for path in SHADER_FILES}, paired)
-        self.assertEqual(len(SHADER_FILES), 23)
+        self.assertEqual(len(SHADER_FILES), 27)
 
     def test_every_external_stage_compiles(self):
         for path in SHADER_FILES:
@@ -94,7 +99,7 @@ class ShaderInventoryTests(unittest.TestCase):
                 fbx_renderer.VERTEX_SHADER, fbx_renderer.FRAGMENT_SHADER, None,
             ),
         })
-        self.assertEqual(len(programs), 16)
+        self.assertEqual(len(programs), 19)
         for name, (vertex, fragment, include_root) in programs.items():
             with self.subTest(program=name):
                 try:
@@ -105,7 +110,7 @@ class ShaderInventoryTests(unittest.TestCase):
                     self.fail(f"{name} did not compile/link: {error}")
                 self.assertTrue(glIsProgram(program))
                 glDeleteProgram(program)
-        log("PASS: all 23 external stages and 16 shader programs compile/link")
+        log("PASS: all 27 external stages and 19 shader programs compile/link")
 
 
 if __name__ == "__main__":

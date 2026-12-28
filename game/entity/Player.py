@@ -11,6 +11,10 @@ from game.blocks.BlockEvent import canOpenBlock, openBlockInventory
 from functions import roundPos
 from game.Items import attack_damage, attack_speed, is_item, is_tool
 from settings import *
+# The settings module object is read for values the player can change at
+# runtime (difficulty, mouse sensitivity); ``from settings import *`` only
+# copies the values captured at import time.
+import settings
 
 class Player:
     WALK_SPEED = 4.317
@@ -63,6 +67,11 @@ class Player:
         self.bInAir = False
         self.playerDead = False
         self._jump_buffer = self._ledge_grace = self._terrain_wait = 0.
+        # Creative flight (double-tap Space) and slow health regeneration.
+        self.is_flying = False
+        self._jump_tap_timer = 0.0
+        self._prev_jump_held = False
+        self._regen_timer = 0.0
         self.waiting_for_terrain = False
         self.inventory = None
 
@@ -106,6 +115,10 @@ class Player:
         self.playerDead = False
         self.lastPlayerPosOnGround = self.position.copy()
         self._jump_buffer = self._ledge_grace = self._terrain_wait = 0.
+        self.is_flying = False
+        self._jump_tap_timer = 0.0
+        self._prev_jump_held = False
+        self._regen_timer = 0.0
         self.waiting_for_terrain = False
         self.playerFallY = 0
         self.gl.allowEvents["collisions"] = True
@@ -198,6 +211,7 @@ class Player:
         self.attack_cooldown += max(0.0, dt)
         self.hand_swing = max(0.0, self.hand_swing - max(0.0, dt) * 3.5)
         self._tick_damage(dt)
+        self._tick_regen(dt)
         if not self.gl.allowEvents["movePlayer"]:
             self._jump_buffer = self._ledge_grace = 0.
             self.clear_look()
@@ -234,6 +248,25 @@ class Player:
             jump_held |= bool(touch.jump)
             sneak_held |= bool(touch.sneak)
             sprint_held |= bool(touch.sprint)
+
+        # Creative flight: double-tap Space toggles it, exactly like Minecraft.
+        # The tap window is tracked on the rising edge of the merged jump input
+        # so keyboard, touch and buffered jumps feed one shared detector.
+        self._jump_tap_timer = max(0.0, self._jump_tap_timer - dt)
+        if jump_held and not self._prev_jump_held:
+            if (self.is_creative and not self.is_spectator
+                    and self._jump_tap_timer > 0.0):
+                self.is_flying = not self.is_flying
+                self.dy = 0.0
+                self._jump_tap_timer = 0.0
+            else:
+                self._jump_tap_timer = 0.35
+        self._prev_jump_held = jump_held
+        # Flight is a creative-only state; leaving creative or entering
+        # spectator/survival must always cancel it.
+        if not (self.is_creative and not self.is_spectator):
+            self.is_flying = False
+
         input_length = math.hypot(forward, strafe)
         if input_length > 1.0:
             # Normalise keyboard diagonals, but preserve analog joystick
@@ -241,7 +274,8 @@ class Player:
             forward /= input_length
             strafe /= input_length
 
-        sneaking = sneak_held and not self.is_spectator and not self.in_water
+        sneaking = (sneak_held and not self.is_spectator
+                    and not self.in_water and not self.is_flying)
         sprinting = sprint_held and forward > 0 and not sneaking
         move_speed = self.speed
         if sprinting:
@@ -259,7 +293,7 @@ class Player:
         grounded = self.dy <= 0 and self._has_support(
             self.position[0], self.position[1], self.position[2])
 
-        if self.is_spectator or grounded:
+        if self.is_spectator or grounded or self.is_flying:
             self.velocity_x = desired_x
             self.velocity_z = desired_z
         elif self.in_water:
@@ -307,7 +341,14 @@ class Player:
             self.setShift(False, dt)
         else:
             self.setShift(sneaking, dt)
-            if self.in_water:
+            if self.is_flying:
+                # Flight: Space rises, Shift descends, and gravity is skipped
+                # in move().  Clear fall state so landing never hurts.
+                self.dy = 2.6 if jump_held else (-2.6 if sneak_held else 0.0)
+                self.bInAir = False
+                self.fall_distance = 0.0
+                self.playerFallY = 0
+            elif self.in_water:
                 if jump_held:
                     self.dy = min(2.4, self.dy + 8 * dt)
                 if sneak_held:
@@ -403,6 +444,26 @@ class Player:
         self.spawn_protection = max(0.0, getattr(self, "spawn_protection", 0.0) - max(0.0, dt))
         if previous > 0 and self.hurt_cooldown == 0:
             self.last_damage = 0.0
+
+    def _tick_regen(self, dt):
+        """Minecraft-style slow health regeneration while out of combat.
+
+        Without this, every point of fall/zombie/void damage was permanent
+        until death.  Regen waits for the ten-tick hurt immunity to expire so
+        it never heals through an ongoing attack, and Peaceful heals four
+        times faster like the real game.
+        """
+        if self.playerDead or self.hp <= 0 or self.hp >= 20:
+            self._regen_timer = 0.0
+            return
+        if self.hurt_cooldown > 0.0:
+            self._regen_timer = 0.0
+            return
+        interval = 1.0 if settings.DIFFICULTY == "PEACEFUL" else 4.0
+        self._regen_timer += max(0.0, dt)
+        if self._regen_timer >= interval:
+            self._regen_timer = 0.0
+            self.hp = min(20, self.hp + 1)
 
     def hurt(self, amount, source="generic", attacker=None):
         """Minecraft-style damage with ten ticks of invulnerability."""
@@ -584,6 +645,8 @@ class Player:
         return 0, 0
 
     def jump(self):
+        if self.is_flying:
+            return
         if (self.dy <= 0 and not getattr(self, "bInAir", False)
                 and self._has_support(self.position[0], self.position[1], self.position[2])):
             self.dy = self.JUMP_VELOCITY
@@ -634,7 +697,11 @@ class Player:
                 dx=dz=0.
         if self.is_spectator:
             dt = 0
-        if self.in_water:
+        if self.is_flying:
+            # Flight carries its own vertical velocity (set by updatePosition);
+            # no gravity and no terminal-velocity clamp apply while flying.
+            pass
+        elif self.in_water:
             self.dy = max(-3, min(3, self.dy - dt * self.gravity * 0.2))
             self.dy *= 0.8 ** (dt * 20)
         else:
@@ -670,7 +737,7 @@ class Player:
             self.position = list(col)
             return
 
-        if vertical_step < 0 and not landed:
+        if vertical_step < 0 and not landed and not self.is_flying:
             self.fall_distance += -vertical_step
             self.playerFallY = round(self.fall_distance)
 
@@ -688,7 +755,7 @@ class Player:
                 self.gl.particles.addParticle((col[0], col[1] - 1, col[2]),
                                               self.gl.cubes.cubes[col2],
                                               direction="down", count=particle_count)
-        else:
+        elif not self.is_flying:
             self.bInAir = not self._has_support(col[0], col[1], col[2])
         self.position = list(col)
 
@@ -715,6 +782,13 @@ class Player:
         self.inventory.clearCraftingSlots(drop_all=True)
 
     def mouseEvent(self, button, dt):
+        if button == -1:
+            # No mouse button is held this frame.  Only the mining overlay
+            # needs resetting, so skip the pick-block raycast entirely; the
+            # main loop calls this every frame and the raycast was pure waste
+            # whenever the player was not interacting with the world.
+            self.gl.destroy.destroyStage = -1
+            return
         sight = self.get_sight_vector()
         blockByVec = self.gl.cubes.hitTest(self.position, sight)
 

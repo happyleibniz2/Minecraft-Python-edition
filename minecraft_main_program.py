@@ -140,6 +140,11 @@ def respawn():
     player.is_sprinting = False
     player.hand_swing = 0
     player.cameraShake = [0, False]
+    # A creative player who dies mid-flight (void) must not respawn airborne.
+    player.is_flying = False
+    player._regen_timer = 0
+    player._jump_tap_timer = 0
+    player._prev_jump_held = False
     gui.hideText()
     log_deb("setting player position...")
     safe_spawn = scene.worldGen.find_safe_spawn()
@@ -568,6 +573,15 @@ def update_sound_volume(value):
     sound.musicPlayer.set_volume(volume)
     settings.set_sound_volume(volume)
 
+
+def update_mouse_sensitivity(value):
+    """Persist the look sensitivity and apply it to the live player."""
+    sensitivity = max(0.1, min(1.0, float(value) / 100))
+    settings.set_mouse_sensitivity(sensitivity)
+    player_ref = globals().get("player")
+    if player_ref is not None:
+        player_ref.mouse_sensitivity = sensitivity
+
 def edit_panorama():
     global mainFunction
     mainFunction = draw_panorama_menu
@@ -713,6 +727,12 @@ def draw_settings_menu(mc):
     soundVolumeSliderBox.x = scene.WIDTH // 2 - (soundVolumeSliderBox.bg.width // 2) - 170
     soundVolumeSliderBox.y = scene.HEIGHT // 2 - (soundVolumeSliderBox.bg.height // 2) - 180
     soundVolumeSliderBox.update(mp)
+
+    # Right column, below the Video Settings button: look sensitivity.
+    mouseSensitivitySliderBox.x = (scene.WIDTH // 2
+                                  - (mouseSensitivitySliderBox.bg.width // 2) + 170)
+    mouseSensitivitySliderBox.y = scene.HEIGHT // 2 - (mouseSensitivitySliderBox.bg.height // 2) - 80
+    mouseSensitivitySliderBox.update(mp)
 
     seedEditArea.x = scene.WIDTH // 2 - (seedEditArea.bg.width // 2) - 170
     seedEditArea.y = scene.HEIGHT // 2 - (seedEditArea.bg.height // 2) - 130
@@ -1431,6 +1451,9 @@ closeSettingsButton = Button(scene, "Close", 0, 0)
 soundVolumeSliderBox = Sliderbox(scene, translations["sound.volume"], 100, 0, 0)
 soundVolumeSliderBox.val = round(settings.SOUND_VOLUME * 100)
 soundVolumeSliderBox.setEvent(update_sound_volume)
+mouseSensitivitySliderBox = Sliderbox(scene, "Mouse Sensitivity", 100, 0, 0)
+mouseSensitivitySliderBox.val = round(settings.MOUSE_SENSITIVITY * 100)
+mouseSensitivitySliderBox.setEvent(update_mouse_sensitivity)
 seedEditArea = Editarea(scene, translations["World.Seed"], 0, 0)
 commandEditArea = Editarea(scene, "Commands input here", 0, 0)
 
@@ -1523,6 +1546,11 @@ class GameEventHandler:
         self.dt = 0.0
         self.keys = []
         self.mbclicked = None
+        # Symbols currently held down.  The OS delivers a key-repeat press for
+        # every frame a key stays down; action keys (Esc, E, F5, F11, P, Q,
+        # spawn keys, ...) must fire once per physical press or they flicker.
+        # Text fields still receive repeats through ``self.keys``.
+        self._pressed_symbols = set()
 
     def begin_frame(self, dt):
         self.dt = dt
@@ -1530,6 +1558,9 @@ class GameEventHandler:
         self.mbclicked = None
 
     def on_focus_lost(self):
+        # A held key never gets its release while the window is unfocused, so
+        # forget the pressed set to avoid treating the next press as a repeat.
+        self._pressed_symbols.clear()
         if not IN_MENU and not PAUSE and not player.playerDead:
             player.clear_look()
             pause()
@@ -1537,6 +1568,10 @@ class GameEventHandler:
     def on_key_press(self, symbol, modifiers):
         global fullscreen, WIDTH, HEIGHT, resizeEvent
         self.keys.append(symbol)
+        repeat = symbol in self._pressed_symbols
+        self._pressed_symbols.add(symbol)
+        if repeat:
+            return
 
         if symbol == key.F11:
             if not fullscreen:
@@ -1628,7 +1663,7 @@ class GameEventHandler:
             player.dropSelectedItem(bool(modifiers & key.MOD_CTRL))
 
     def on_key_release(self, symbol, modifiers):
-        pass
+        self._pressed_symbols.discard(symbol)
 
     def on_mouse_press(self, x, y, button, modifiers):
         self.mbclicked = button
