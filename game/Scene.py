@@ -23,6 +23,7 @@ from game.entity.Inventory import Inventory
 from game.entity.SpatialGrid import SpatialGrid
 from game.entity.AIScheduler import EntityAIScheduler
 from game.world.Ambient import AmbientParticles
+from game.world.Atmosphere import AtmosphereState
 from game.world.Clouds import Clouds
 from game.world.DayNightCycle import DayNightCycle
 from game.world.Weather import WeatherSystem
@@ -155,6 +156,9 @@ class Scene:
         # Weather evolves the day/night ``weather_strength`` and renders rain,
         # snow and lightning. Created fresh per world so a reset starts clear.
         self.weather = WeatherSystem(self)
+        # Unified breeze the world's moving parts share (clouds now, grass/rain/
+        # water later). Updated each tick below; storms strengthen it.
+        self.atmosphere = AtmosphereState()
         # Ambient biome particles (fireflies / leaves / dust) add atmosphere.
         self.ambient = AmbientParticles(self)
         # Post-processing (bloom/grading/vignette/god-rays/DoF/AO) compiles GL
@@ -413,9 +417,16 @@ class Scene:
         # Weather owns the rain/snow/thunder cycle and drives the single
         # weather_strength value the clouds, lighting shader and night sky read.
         weather = getattr(self, "weather", None)
+        weather_strength = 0.0
         if weather is not None:
             weather.update(dt, self)
+            weather_strength = weather.strength
             self.dayNight.set_weather(weather.strength)
+        # The shared breeze advances with the weather folded in, so storms
+        # strengthen clouds, (later) rain slant and grass sway together.
+        atmosphere = getattr(self, "atmosphere", None)
+        if atmosphere is not None:
+            atmosphere.update(dt, weather_strength)
         ambient = getattr(self, "ambient", None)
         if ambient is not None:
             ambient.update(dt, self)

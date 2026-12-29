@@ -45,6 +45,8 @@ MODULES = (
     "tests.test_creative_inventory",
     "tests.test_gamemode_combat",
     "tests.test_player_quality",
+    "tests.test_atmosphere",
+    "tests.test_render_policy",
     "tests.test_weather",
     "tests.test_ambient",
     "tests.test_baked_ao",

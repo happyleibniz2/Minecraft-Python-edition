@@ -49,6 +49,10 @@ class PygletHost:
 
     def __init__(self, width, height, caption="", vsync=True, resizable=True,
                  headless=False):
+        # NOTE: the time-windowed render policy (rendering/render_policy.py)
+        # governs *test/verification* runs only.  The shipped game is created
+        # here exactly as requested so real players always get a visible
+        # window; the policy is never applied on this path.
         self.closed = False
         self.headless = bool(headless)
         self.before_flip = None

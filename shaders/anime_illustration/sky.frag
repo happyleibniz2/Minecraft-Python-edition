@@ -28,6 +28,7 @@ uniform float u_daylight;      // 0 (night) .. 1 (noon)
 uniform float u_night;         // star/moon strength 0..1
 uniform float u_gameTime;      // seconds, drives drift, twinkle and auroras
 uniform float u_weather;       // 0 clear .. 1 overcast/rain
+uniform vec2 u_wind;           // accumulated breeze offset (shared atmosphere)
 uniform vec3 u_dayZenith;      // tunable daytime palette accents
 uniform vec3 u_dayHorizon;
 uniform vec3 u_twilightColor;
@@ -144,12 +145,50 @@ void main() {
     emissive += vec3(1.0, 0.92, 0.72) * rayField
               * (0.25 + 0.75 * twilight) * 0.30 * dayMask;
 
-    // Pale violet fantasy moon, oversized with a soft halo.
-    vec3 moonDir = -u_sunDirection;
+    // ---- Shattered fantasy moon ----------------------------------------
+    // A pale violet disk veined with glowing cyan/violet fissures over mottled
+    // maria, with limb darkening for roundness and a soft halo. It is an
+    // unmistakable landmark — a "sky as compass" focal point for the world.
+    //
+    // NOTE: the engine's light_direction is pre-flipped to the upper hemisphere
+    // (it always points at the dominant light source).  The moon is only drawn
+    // at night (nightF gate), and at night that flipped direction *is* the
+    // anti-sun vector — i.e. where the moon belongs — so the moon shares the
+    // sun's uniform here.  Using -u_sunDirection would pin it below the
+    // horizon and it would never be seen.
+    vec3 moonDir = u_sunDirection;
     float moonDot = dot(ray, moonDir);
-    float moonDisk = smoothstep(0.99905, 0.99945, moonDot);
+    vec3 moonSurface = vec3(0.0);
+    if (moonDot > 0.997) {
+        // Orthonormal basis around the moon axis (stable at any elevation).
+        vec3 mref = abs(moonDir.y) < 0.95 ? vec3(0.0, 1.0, 0.0)
+                                          : vec3(1.0, 0.0, 0.0);
+        vec3 mSide = normalize(cross(moonDir, mref));
+        vec3 mUp = cross(mSide, moonDir);
+        // Tangent-plane offset from the moon centre, normalised to disk space.
+        // The 0.06 divisor gives an oversized ~3.4-degree-radius fantasy moon.
+        vec2 mnuv = vec2(dot(ray, mSide), dot(ray, mUp))
+                  / max(moonDot, 1e-3) / 0.06;
+        float mr = length(mnuv);
+        float disk = smoothstep(1.0, 0.93, mr);
+        if (disk > 0.001) {
+            // Mottled "maria" and gentle limb darkening.
+            float mottle = fbm(mnuv * 2.6 + 7.0);
+            vec3 base = mix(vec3(0.90, 0.87, 0.98), vec3(0.68, 0.66, 0.86),
+                            mottle * 0.75);
+            base *= 1.0 - 0.22 * smoothstep(0.5, 1.0, mr);
+            // Glowing shattered fissures: bright veins where a noise field
+            // crosses zero, fading out towards the rim.
+            float vein = fbm(mnuv * 3.2 - 3.0) - 0.5;
+            float fissure = (1.0 - smoothstep(0.0, 0.085, abs(vein)))
+                          * smoothstep(1.02, 0.50, mr);
+            vec3 glow = mix(vec3(0.45, 0.78, 1.0), vec3(0.78, 0.55, 1.0),
+                            fbm(mnuv * 1.4)) * fissure * 1.7;
+            moonSurface = (base + glow) * disk;
+        }
+    }
     float moonHalo = pow(max(moonDot, 0.0), 260.0) * 0.30;
-    emissive += vec3(0.92, 0.82, 1.0) * (moonDisk * 1.25 + moonHalo) * nightF;
+    emissive += (moonSurface * 1.25 + vec3(0.92, 0.82, 1.0) * moonHalo) * nightF;
 
     sky += emissive;
 
@@ -194,11 +233,11 @@ void main() {
     // ---------------------------------------------------------- clouds ----
     if (up > 0.008) {
         vec2 parallax = u_cameraPosition.xz * 0.0016;
-        vec2 wind = vec2(u_gameTime * 0.0040, u_gameTime * 0.0018);
 
-        // High cirrus wisps (far layer, subtle).
+        // High cirrus wisps (far layer, subtle). They ride the same shared
+        // breeze as the cumulus below, but slower — as higher cloud does.
         vec2 cirrusUv = (ray.xz / (up + 0.20)) * 0.12 + parallax * 0.5
-                      + vec2(u_gameTime * 0.0016, 0.0);
+                      + u_wind * 0.4;
         float wisps = fbm(vec2(cirrusUv.x * 1.2 + cirrusUv.y * 3.0,
                                cirrusUv.y * 0.6));
         wisps = smoothstep(0.55, 0.85, wisps)
@@ -210,7 +249,7 @@ void main() {
         sky = mix(sky, cirrusCol, cirrusAlpha);
 
         // Low sharp-edged cumulus (near layer, with parallax + lighting).
-        vec2 cumulusUv = (ray.xz / (up + 0.085)) * 0.30 + parallax + wind;
+        vec2 cumulusUv = (ray.xz / (up + 0.085)) * 0.30 + parallax + u_wind;
         float base = fbm(cumulusUv * 1.5);
         float detail = fbm(cumulusUv * 3.4 + 11.0);
         float density = base * 0.72 + detail * 0.28;

@@ -52,7 +52,7 @@ class AnimeSkyRenderer:
                 "u_cameraPosition", "u_aspectRatio", "u_tanHalfFov",
                 "u_sunDirection", "u_daylight", "u_night", "u_gameTime",
                 "u_weather", "u_dayZenith", "u_dayHorizon", "u_twilightColor",
-                "u_sunColor",
+                "u_sunColor", "u_wind",
             )
             self.uniforms = {
                 name: glGetUniformLocation(self.program, name) for name in names
@@ -109,6 +109,11 @@ class AnimeSkyRenderer:
         if location >= 0:
             glUniform3f(location, *(float(component) for component in values))
 
+    def _uniform2f(self, name, values):
+        location = self.uniforms.get(name, -1)
+        if location >= 0:
+            glUniform2f(location, *(float(component) for component in values))
+
     def render(self, player, cycle):
         """Draw the anime sky + clouds. Returns ``False`` to use the originals."""
         if not self.initialize():
@@ -145,6 +150,11 @@ class AnimeSkyRenderer:
             self._uniform1f("u_night", night)
             self._uniform1f("u_gameTime", game_time)
             self._uniform1f("u_weather", weather)
+            # The shared breeze advects the cloud layers; fall back to a still
+            # atmosphere when no scene wind state is present.
+            atmosphere = getattr(self.scene, "atmosphere", None)
+            drift = atmosphere.cloud_drift() if atmosphere is not None else (0.0, 0.0)
+            self._uniform2f("u_wind", drift)
             self._uniform3f("u_dayZenith", self.DAY_ZENITH)
             self._uniform3f("u_dayHorizon", self.DAY_HORIZON)
             self._uniform3f("u_twilightColor", self.TWILIGHT)
