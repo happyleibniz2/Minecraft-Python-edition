@@ -49,9 +49,10 @@ class AnimeSkyRenderer:
             self.program = compile_shader_program(vertex, fragment)
             names = (
                 "u_cameraForward", "u_cameraRight", "u_cameraUp",
-                "u_aspectRatio", "u_tanHalfFov", "u_sunDirection",
-                "u_daylight", "u_night", "u_gameTime", "u_weather",
-                "u_dayZenith", "u_dayHorizon", "u_twilightColor", "u_sunColor",
+                "u_cameraPosition", "u_aspectRatio", "u_tanHalfFov",
+                "u_sunDirection", "u_daylight", "u_night", "u_gameTime",
+                "u_weather", "u_dayZenith", "u_dayHorizon", "u_twilightColor",
+                "u_sunColor",
             )
             self.uniforms = {
                 name: glGetUniformLocation(self.program, name) for name in names
@@ -136,6 +137,7 @@ class AnimeSkyRenderer:
             self._uniform3f("u_cameraForward", forward)
             self._uniform3f("u_cameraRight", right)
             self._uniform3f("u_cameraUp", up)
+            self._uniform3f("u_cameraPosition", player.position)
             self._uniform1f("u_aspectRatio", self.scene.WIDTH / max(1, self.scene.HEIGHT))
             self._uniform1f("u_tanHalfFov", math.tan(math.radians(self.scene.fov) / 2.0))
             self._uniform3f("u_sunDirection", cycle.light_direction)
