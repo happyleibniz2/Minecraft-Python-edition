@@ -240,6 +240,56 @@ class ModManagerTests(unittest.TestCase):
         second.load_all()
         self.assertNotIn("persistent", second.loader.loaded_mods)
 
+    def test_settings_register_edit_clamp_and_persist(self):
+        self.write_mod(
+            self.mods_path, "config_mod", {},
+            "def pre_init(api):\n"
+            "    api.register_setting('effects', 'Particle effects', 'bool', True)\n"
+            "    api.register_setting('quality', 'Quality', 'choice', 'high',"
+            " choices=['low', 'high'])\n"
+            "    api.register_setting('radius', 'Radius', 'int', 32,"
+            " minimum=8, maximum=64)\n",
+        )
+        manager = self.make_manager()
+        manager.load_all()
+        self.assertIn("config_mod", manager.loader.loaded_mods)
+        specs = {spec["key"]: spec for spec in manager.settings_for("config_mod")}
+        self.assertEqual(set(specs), {"effects", "quality", "radius"})
+        self.assertTrue(specs["effects"]["value"])
+        self.assertEqual(specs["quality"]["value"], "high")
+        self.assertEqual(manager.get_setting("config_mod", "radius"), 32)
+
+        manager.set_setting("config_mod", "effects", False)
+        manager.set_setting("config_mod", "quality", "low")
+        manager.set_setting("config_mod", "radius", 48)
+        self.assertFalse(manager.get_setting("config_mod", "effects"))
+        self.assertEqual(manager.get_setting("config_mod", "quality"), "low")
+        self.assertEqual(manager.get_setting("config_mod", "radius"), 48)
+        # Out-of-range numeric values clamp to the declared maximum.
+        manager.set_setting("config_mod", "radius", 999)
+        self.assertEqual(manager.get_setting("config_mod", "radius"), 64)
+
+        manager.close()
+        second = self.make_manager()
+        self.assertFalse(second.get_setting("config_mod", "effects"))
+        self.assertEqual(second.get_setting("config_mod", "quality"), "low")
+        self.assertEqual(second.get_setting("config_mod", "radius"), 64)
+
+    def test_disabling_a_mod_marks_restart_required(self):
+        self.write_mod(self.mods_path, "toggle_mod", {}, "def pre_init(api): pass\n")
+        manager = self.make_manager()
+        manager.load_all()
+        self.assertFalse(manager.restart_pending())
+        self.assertEqual(manager.restart_mods(), ())
+        # Toggling an already-disabled mod again must not re-arm the prompt.
+        manager.set_enabled("toggle_mod", False)
+        self.assertTrue(manager.restart_pending())
+        self.assertEqual(manager.restart_mods(), ("toggle_mod",))
+        manager.set_enabled("toggle_mod", False)
+        self.assertEqual(manager.restart_mods(), ("toggle_mod",))
+        manager.clear_restart_required()
+        self.assertFalse(manager.restart_pending())
+
 
 if __name__ == "__main__":
     unittest.main()

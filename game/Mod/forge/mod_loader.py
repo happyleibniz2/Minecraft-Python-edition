@@ -501,6 +501,37 @@ class ForgeAPI:
         """Sorted kinds that currently have at least one registration."""
         return self.loader.content.kinds()
 
+    # -- per-mod config options (the mod's config menu) -------------------
+    def register_setting(self, key, label, kind, default, choices=None,
+                         minimum=None, maximum=None):
+        """Declare a config option for the current mod.
+
+        ``kind`` is ``bool``/``int``/``float``/``str`` (pass ``choices`` for an
+        enum).  The option appears in the mod's config menu and its value is
+        persisted across restarts; read it with :meth:`get_setting`.
+        """
+        manager = self.loader.runtime
+        if manager is None:
+            raise RuntimeError("Config options require the mod manager runtime")
+        return manager.register_setting(
+            self.loader.current_mod, key, label, kind, default,
+            choices=choices, minimum=minimum, maximum=maximum,
+        )
+
+    def get_setting(self, key, default=None):
+        """Current value of one of this mod's config options."""
+        manager = self.loader.runtime
+        if manager is None:
+            return default
+        return manager.get_setting(self.loader.current_mod, key, default)
+
+    def set_setting(self, key, value):
+        """Change and persist one of this mod's config options."""
+        manager = self.loader.runtime
+        if manager is None:
+            return value
+        return manager.set_setting(self.loader.current_mod, key, value)
+
     def _restore_alpha(self, name, already_alpha):
         if already_alpha:
             return

@@ -264,6 +264,22 @@ class ModAPI:
     def write_data(self, relative_path, text, encoding="utf-8"):
         return self.manager.write_data(self.mod_id, relative_path, text, encoding)
 
+    # Per-mod configuration options.  These are scoped to the calling mod's own
+    # id, so no permission grant is required; the values persist across restarts
+    # and surface in the mod menu's configuration section.
+    def register_setting(self, key, label, kind, default, choices=None,
+                         minimum=None, maximum=None):
+        return self.manager.register_setting(
+            self.mod_id, key, label, kind, default,
+            choices=choices, minimum=minimum, maximum=maximum,
+        )
+
+    def get_setting(self, key, default=None):
+        return self.manager.get_setting(self.mod_id, key, default)
+
+    def set_setting(self, key, value):
+        return self.manager.set_setting(self.mod_id, key, value)
+
     def __getattr__(self, name):
         permission = (self._METHOD_PERMISSIONS.get(name)
                       or self._ATTRIBUTE_PERMISSIONS.get(name))

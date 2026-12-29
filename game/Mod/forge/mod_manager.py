@@ -87,6 +87,11 @@ class ModManager:
         self._startup_ids = set()
         self._startup_complete = False
         self._apis = {}
+        # Per-mod config options declared by loaded mods (code-defined specs;
+        # only the chosen values persist in the config file) and the set of
+        # mods disabled this session whose change needs a game restart.
+        self._setting_specs = {}
+        self.restart_required = set()
         self.performance = PerformanceTracker(clock=clock)
         self.rate_limiters = {}
         self.validator = SandboxValidator(self._permission_granted)
@@ -101,7 +106,7 @@ class ModManager:
     # Metadata and persisted state
     # ------------------------------------------------------------------
     def _read_config(self):
-        default = {"version": 1, "enabled": {}, "permissions": {}}
+        default = {"version": 1, "enabled": {}, "permissions": {}, "settings": {}}
         try:
             with open(self.config_path, "r", encoding="utf-8") as handle:
                 value = json.load(handle)
@@ -109,7 +114,9 @@ class ModManager:
                 return default
             enabled = value.get("enabled", {})
             permissions = value.get("permissions", {})
-            if not isinstance(enabled, dict) or not isinstance(permissions, dict):
+            settings = value.get("settings", {})
+            if (not isinstance(enabled, dict) or not isinstance(permissions, dict)
+                    or not isinstance(settings, dict)):
                 return default
             return {
                 "version": 1,
@@ -121,6 +128,11 @@ class ModManager:
                     str(key): [str(item) for item in states]
                     for key, states in permissions.items()
                     if isinstance(states, list)
+                },
+                "settings": {
+                    str(key): {str(name): item for name, item in values.items()}
+                    for key, values in settings.items()
+                    if isinstance(values, dict)
                 },
             }
         except (OSError, ValueError, TypeError):
@@ -528,6 +540,111 @@ class ModManager:
             message += "; extracted-file cleanup will be retried"
         return ModOperation(bool(affected), message, affected)
 
+    # ------------------------------------------------------------------
+    # Per-mod configuration options (config menus)
+    # ------------------------------------------------------------------
+    def register_setting(self, mod_id, key, label, kind, default,
+                         choices=None, minimum=None, maximum=None):
+        """Declare one config option for ``mod_id``; called from a mod hook.
+
+        ``kind`` is ``bool``/``int``/``float``/``str``/``choice``.  Only the
+        chosen values persist (in ``mod_manager.json``); the specs live in code
+        so a mod's schema and its saved values stay in sync across restarts.
+        """
+        mod_id = normalize_mod_id(mod_id)
+        key = str(key)
+        spec = {"label": str(label), "kind": str(kind), "default": default}
+        if choices is not None:
+            spec["choices"] = [str(choice) for choice in choices]
+            if kind != "choice":
+                spec["kind"] = "choice"
+        if minimum is not None:
+            spec["minimum"] = minimum
+        if maximum is not None:
+            spec["maximum"] = maximum
+        self._setting_specs.setdefault(mod_id, {})[key] = spec
+        values = self._config["settings"].setdefault(mod_id, {})
+        if key not in values:
+            values[key] = default
+            self._save_config()
+        return dict(spec)
+
+    def _coerce_setting(self, spec, value):
+        if spec is None:
+            return value
+        kind = spec.get("kind", "str")
+        try:
+            if kind == "bool":
+                return bool(value)
+            if kind == "int":
+                value = int(value)
+            elif kind == "float":
+                value = float(value)
+            else:
+                value = str(value)
+            if "minimum" in spec:
+                value = max(spec["minimum"], value)
+            if "maximum" in spec:
+                value = min(spec["maximum"], value)
+            if "choices" in spec and value not in spec["choices"]:
+                value = spec["default"]
+        except (TypeError, ValueError):
+            return spec.get("default")
+        return value
+
+    def settings_for(self, mod_id):
+        """Return ``[{key,label,kind,value,default,...}]`` for the config menu."""
+        mod_id = normalize_mod_id(mod_id)
+        specs = self._setting_specs.get(mod_id, {})
+        values = self._config["settings"].get(mod_id, {})
+        result = []
+        for key, spec in specs.items():
+            entry = dict(spec)
+            entry["key"] = key
+            entry["value"] = self._coerce_setting(
+                spec, values.get(key, spec["default"]))
+            result.append(entry)
+        return result
+
+    def get_setting(self, mod_id, key, default=None):
+        mod_id = normalize_mod_id(mod_id)
+        spec = self._setting_specs.get(mod_id, {}).get(key)
+        values = self._config["settings"].get(mod_id, {})
+        if key in values:
+            return self._coerce_setting(spec, values[key])
+        if spec is not None:
+            return spec["default"]
+        return default
+
+    def set_setting(self, mod_id, key, value):
+        """Persist a config value and notify the owning mod of the change."""
+        mod_id = normalize_mod_id(mod_id)
+        spec = self._setting_specs.get(mod_id, {}).get(key)
+        value = self._coerce_setting(spec, value)
+        self._config["settings"].setdefault(mod_id, {})[key] = value
+        self._save_config()
+        try:
+            self.loader.events.post("mod_setting_changed", mod_id=mod_id,
+                                    key=str(key), value=value)
+        except Exception:
+            logging.exception("mod_setting_changed dispatch failed")
+        return value
+
+    # ------------------------------------------------------------------
+    # Restart-required tracking (a disabled mod needs a game restart)
+    # ------------------------------------------------------------------
+    def restart_pending(self):
+        """True when a mod was disabled this session and needs a restart."""
+        return bool(self.restart_required)
+
+    def restart_mods(self):
+        """Sorted mod ids disabled this session whose change needs a restart."""
+        return tuple(sorted(self.restart_required))
+
+    def clear_restart_required(self):
+        """Forget pending restarts (called once the game actually restarts)."""
+        self.restart_required.clear()
+
     def set_enabled(self, mod_id, enabled, apply=True):
         mod_id = normalize_mod_id(mod_id)
         self.get_info(mod_id)
@@ -535,6 +652,11 @@ class ModManager:
         previous = self.enabled.get(mod_id, False)
         self.enabled[mod_id] = enabled
         self._config["enabled"][mod_id] = enabled
+        if not enabled and previous:
+            # Disabling a mod needs a game restart to fully take effect (its
+            # registered content/textures cannot all be torn down safely at
+            # runtime).  Record it so the UI can prompt the gamer to restart.
+            self.restart_required.add(mod_id)
         if enabled:
             valid, reason = self.can_load(mod_id)
             if not valid:

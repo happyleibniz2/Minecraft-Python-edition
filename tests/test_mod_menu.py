@@ -101,6 +101,57 @@ class ModMenuTests(unittest.TestCase):
         menu.update(0, (back[0] + 4, back[1] + 4), 1)
         self.assertEqual(called, [True])
 
+    def test_config_section_renders_and_edits_settings(self):
+        write_mod(self.mods_path, "cfg_mod")
+        menu, renderer = self.make_menu()
+        self.manager.register_setting(
+            "cfg_mod", "effects", "Particle effects", "bool", True)
+        self.manager.register_setting(
+            "cfg_mod", "quality", "Quality", "choice", "high",
+            choices=["low", "high"])
+        self.manager.register_setting(
+            "cfg_mod", "radius", "Radius", "int", 32, minimum=8, maximum=64)
+        menu.selected_id = "cfg_mod"
+        menu.draw()
+        labels = "\n".join(renderer.labels)
+        for expected in ("Configuration", "Particle effects", "Quality", "Radius"):
+            self.assertIn(expected, labels)
+        self.assertEqual(
+            set(menu._setting_hitboxes), {"effects", "quality", "radius"})
+
+        # Bool row toggles on click.
+        row = menu._setting_hitboxes["effects"]["row"]
+        menu.update(0, (row[0] + 5, row[1] + 5), 1)
+        self.assertFalse(self.manager.get_setting("cfg_mod", "effects"))
+
+        # Choice row cycles to the next option.
+        menu.draw()
+        row = menu._setting_hitboxes["quality"]["row"]
+        menu.update(0, (row[0] + 5, row[1] + 5), 1)
+        self.assertEqual(self.manager.get_setting("cfg_mod", "quality"), "low")
+
+        # Numeric row steps with the + / - buttons.
+        menu.draw()
+        plus = menu._setting_hitboxes["radius"]["plus"]
+        menu.update(0, (plus[0] + 3, plus[1] + 3), 1)
+        self.assertEqual(self.manager.get_setting("cfg_mod", "radius"), 33)
+        menu.draw()
+        minus = menu._setting_hitboxes["radius"]["minus"]
+        menu.update(0, (minus[0] + 3, minus[1] + 3), 1)
+        self.assertEqual(self.manager.get_setting("cfg_mod", "radius"), 32)
+
+    def test_restart_prompt_appears_after_disabling(self):
+        write_mod(self.mods_path, "toggle_mod")
+        menu, renderer = self.make_menu()
+        menu.draw()
+        self.assertNotIn("Restart required", "\n".join(renderer.labels))
+        self.manager.set_enabled("toggle_mod", False)
+        menu.refresh()
+        menu.draw()
+        labels = "\n".join(renderer.labels)
+        self.assertIn("Restart required", labels)
+        self.assertIn("toggle_mod", labels)
+
 
 if __name__ == "__main__":
     unittest.main()
