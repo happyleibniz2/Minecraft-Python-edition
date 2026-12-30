@@ -96,28 +96,48 @@ def options_file():
     return os.path.join(game_base_dir(), "gui", "options.json")
 
 
+def shaderpacks_dir():
+    """User-facing shaderpack folder; scanned for selectable shader packs."""
+    return os.path.join(game_base_dir(), "shaderpacks")
+
+
+def resourcepacks_dir():
+    """User-facing resource pack folder (texture/material overrides)."""
+    return os.path.join(game_base_dir(), "resourcepacks")
+
+
+def _bundled(name):
+    candidate = os.path.join(resource_dir(), name)
+    return candidate if os.path.isdir(candidate) else None
+
+
 def bundled_mods_dir():
     """Bundled default-mods folder inside the package, or ``None`` if absent."""
-    candidate = os.path.join(resource_dir(), "mods")
-    return candidate if os.path.isdir(candidate) else None
+    return _bundled("mods")
+
+
+def bundled_shaderpacks_dir():
+    return _bundled("shaderpacks")
+
+
+def bundled_resourcepacks_dir():
+    return _bundled("resourcepacks")
 
 
 def ensure_runtime_dirs():
     """Create the user-writable directories the game needs at startup."""
-    for path in (mods_dir(), logs_dir(), saves_dir(),
-                 os.path.join(game_base_dir(), "gui")):
+    for path in (mods_dir(), shaderpacks_dir(), resourcepacks_dir(),
+                 logs_dir(), saves_dir(), os.path.join(game_base_dir(), "gui")):
         os.makedirs(path, exist_ok=True)
 
 
-def install_default_mods():
-    """Seed the user mods folder from bundled defaults on first run.
+def _seed_from_bundle(target, source):
+    """Copy a bundled folder's entries into the user folder on first run.
 
-    Only copies when the game is compiled, a bundled ``mods`` folder exists and
-    the user-facing one is still empty — so player-added or modified mods are
-    never overwritten.  Returns the installed entry names (empty otherwise).
+    Only seeds when the game is compiled, a bundle ``source`` exists and the
+    user-facing ``target`` is still empty — so player-added or modified content
+    is never overwritten.  Returns the copied entry names (empty otherwise).
     """
-    target = mods_dir()
-    source = bundled_mods_dir()
     os.makedirs(target, exist_ok=True)
     if not is_frozen() or not source or os.listdir(target):
         return []
@@ -133,8 +153,25 @@ def install_default_mods():
     return installed
 
 
+def install_default_mods():
+    """Seed the user mods folder from bundled defaults on first run."""
+    return _seed_from_bundle(mods_dir(), bundled_mods_dir())
+
+
+def install_default_shaderpacks():
+    """Seed the user shaderpacks folder from bundled defaults on first run."""
+    return _seed_from_bundle(shaderpacks_dir(), bundled_shaderpacks_dir())
+
+
+def install_default_resourcepacks():
+    """Seed the user resourcepacks folder from bundled defaults on first run."""
+    return _seed_from_bundle(resourcepacks_dir(), bundled_resourcepacks_dir())
+
+
 __all__ = [
     "is_frozen", "bundle_dir", "game_base_dir", "resource_dir", "mods_dir",
-    "logs_dir", "saves_dir", "options_file", "bundled_mods_dir",
-    "ensure_runtime_dirs", "install_default_mods",
+    "logs_dir", "saves_dir", "options_file", "shaderpacks_dir",
+    "resourcepacks_dir", "bundled_mods_dir", "bundled_shaderpacks_dir",
+    "bundled_resourcepacks_dir", "ensure_runtime_dirs", "install_default_mods",
+    "install_default_shaderpacks", "install_default_resourcepacks",
 ]

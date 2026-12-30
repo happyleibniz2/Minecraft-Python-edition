@@ -3,6 +3,7 @@
 import logging
 from pathlib import Path
 
+from game import runtime_paths
 from game.shader_utils import resolve_shader_includes
 
 STAGES = ('gbuffers_terrain.vsh', 'gbuffers_terrain.fsh')
@@ -78,7 +79,7 @@ class TerrainPacks:
 
 
 def pre_init(api):
-    packs = TerrainPacks(Path(__file__).resolve().parents[2]/'shaderpacks')
+    packs = TerrainPacks(runtime_paths.shaderpacks_dir())
     api.subscribe('terrain_pass', packs.bind)
     api.subscribe('game_key', packs.key)
     api.on_unload(packs.close)

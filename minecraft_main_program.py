@@ -19,6 +19,7 @@ if runtime_paths.is_frozen():
     os.chdir(runtime_paths.resource_dir())
 runtime_paths.ensure_runtime_dirs()
 runtime_paths.install_default_mods()
+runtime_paths.install_default_shaderpacks()
 
 import datetime
 import logging

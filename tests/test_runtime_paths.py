@@ -43,6 +43,15 @@ class SourcePathTests(unittest.TestCase):
         with mock.patch.object(sys, "frozen", False, create=True):
             self.assertEqual(runtime_paths.install_default_mods(), [])
 
+    def test_shaderpacks_and_resourcepacks_dirs(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(runtime_paths.__file__)))
+        with mock.patch.object(sys, "frozen", False, create=True):
+            self.assertEqual(runtime_paths.shaderpacks_dir(),
+                             os.path.join(root, "shaderpacks"))
+            self.assertEqual(runtime_paths.resourcepacks_dir(),
+                             os.path.join(root, "resourcepacks"))
+            self.assertEqual(runtime_paths.install_default_shaderpacks(), [])
+
 
 class FrozenPathTests(unittest.TestCase):
     def setUp(self):
@@ -103,11 +112,28 @@ class FrozenPathTests(unittest.TestCase):
             self.assertFalse(os.path.exists(os.path.join(
                 self.exe_dir, "mods", "demo_mod")))
 
+    def test_frozen_shaderpacks_and_resourcepacks_dirs(self):
+        first, second, third = self._frozen()
+        with first, second, third:
+            self.assertEqual(runtime_paths.shaderpacks_dir(),
+                             os.path.join(self.exe_dir, "shaderpacks"))
+            self.assertEqual(runtime_paths.resourcepacks_dir(),
+                             os.path.join(self.exe_dir, "resourcepacks"))
+
+    def test_install_default_shaderpacks_seeds_bundled(self):
+        os.makedirs(os.path.join(self.bundle, "shaderpacks", "Amber", "shaders"))
+        first, second, third = self._frozen()
+        with first, second, third:
+            self.assertEqual(runtime_paths.install_default_shaderpacks(), ["Amber"])
+            self.assertTrue(os.path.isdir(os.path.join(
+                self.exe_dir, "shaderpacks", "Amber")))
+
     def test_ensure_runtime_dirs_creates_writable_tree(self):
         first, second, third = self._frozen()
         with first, second, third:
             runtime_paths.ensure_runtime_dirs()
-            for name in ("mods", "logs", "saves", "gui"):
+            for name in ("mods", "shaderpacks", "resourcepacks", "logs",
+                         "saves", "gui"):
                 self.assertTrue(os.path.isdir(os.path.join(self.exe_dir, name)))
 
 

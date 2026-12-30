@@ -9,6 +9,8 @@ from functools import lru_cache
 from pathlib import Path
 from zipfile import BadZipFile, ZipFile
 
+from game import runtime_paths
+
 ROOT = Path(__file__).resolve().parents[1]
 MAX_ASSET = 64 * 1024 * 1024
 ID = re.compile(r'([a-z0-9_.-]+):([a-z0-9_./-]+)\Z')
@@ -110,7 +112,9 @@ class ResourcePacks:
 
 @lru_cache(maxsize=1)
 def installed():
-    return ResourcePacks(ROOT/'resourcepacks')
+    # User-accessible when compiled (the folder beside the executable); the
+    # project root when running from source, so existing setups are unchanged.
+    return ResourcePacks(runtime_paths.resourcepacks_dir())
 
 
 def load_image(source):
