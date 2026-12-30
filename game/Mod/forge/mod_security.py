@@ -240,6 +240,10 @@ class ModAPI:
         "find_element": "registry",
         "elements_by_owner": "registry",
         "element_kinds": "registry",
+        "register_placeholder": "registry",
+        "resolve_placeholders": "registry",
+        "list_placeholders": "registry",
+        "set_placeholder_options": "registry",
     }
     _ATTRIBUTE_PERMISSIONS = {
         "scene": "scene",

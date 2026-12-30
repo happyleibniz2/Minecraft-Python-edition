@@ -31,6 +31,7 @@ from OpenGL.GL import *
 from game.Mod.forge.content_api import (
     ContentRegistry, ELEMENT_KINDS, ElementRecord, normalize_kind, schema_for,
 )
+from game.Mod.forge.placeholders import PlaceholderRegistry
 
 
 class EventBus:
@@ -555,6 +556,43 @@ class ForgeAPI:
             return value
         return manager.set_setting(self.loader.current_mod, key, value)
 
+    # -- %name% placeholders (Placeholder API port) ------------------------
+    def register_placeholder(self, name, handler):
+        """Register a ``%name%`` placeholder handler owned by the current mod.
+
+        ``handler(context, argument)`` returns the replacement text, or
+        ``None``/raises for "no value".  The registration is removed
+        automatically when this mod unloads.
+        """
+        owner = self.loader.current_mod
+        if owner is None:
+            raise RuntimeError("register_placeholder must be called from a mod hook")
+        return self.loader.placeholders.register(name, handler, owner)
+
+    def resolve_placeholders(self, template, context=None):
+        """Substitute every ``%name%`` tag in ``template`` using the registry."""
+        return self.loader.placeholders.resolve(template, context)
+
+    def list_placeholders(self):
+        """Sorted names of every registered placeholder."""
+        return self.loader.placeholders.names()
+
+    def set_placeholder_options(self, enabled=None, on_unknown=None,
+                                log_errors=None):
+        """Tune global placeholder resolution behaviour.
+
+        Used by the Placeholder mod to project its persisted config onto the
+        registry.  ``on_unknown`` is ``"keep"`` (leave unresolved tags
+        verbatim) or ``"empty"`` (blank them).
+        """
+        registry = self.loader.placeholders
+        if enabled is not None:
+            registry.enabled = bool(enabled)
+        if on_unknown is not None:
+            registry.strict = str(on_unknown).lower() == "empty"
+        if log_errors is not None:
+            registry.log_errors = bool(log_errors)
+
     def _restore_alpha(self, name, already_alpha):
         if already_alpha:
             return
@@ -613,6 +651,10 @@ class ModLoader:
         # undo actions on this loader, so unloading or failing a mod removes the
         # elements it declared exactly like its block/item registrations.
         self.content = ContentRegistry(self)
+        # Named %name% placeholder handlers shared by every mod (a port of the
+        # Placeholder API's core); owner-tracked so unloading a mod removes the
+        # placeholders it registered.
+        self.placeholders = PlaceholderRegistry(self)
         # name -> ElementRecord for the "command" kind, kept in a flat dict so
         # command dispatch is a single lookup instead of a registry scan.
         self.commands = {}

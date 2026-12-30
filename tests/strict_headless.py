@@ -60,6 +60,7 @@ MODULES = (
     "tests.test_visuality_mod",
     "tests.test_tacz_mod",
     "tests.test_supplementaries_mod",
+    "tests.test_placeholder_mod",
 )
 
 
