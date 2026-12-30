@@ -58,6 +58,7 @@ MODULES = (
     "tests.test_dependency_update",
     "tests.test_checkpoint_gameplay",
     "tests.test_visuality_mod",
+    "tests.test_tacz_mod",
 )
 
 
