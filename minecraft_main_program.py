@@ -42,6 +42,7 @@ from game.GUI.Editarea import Editarea
 from game.GUI.GUI import GUI
 from game.GUI.Sliderbox import Sliderbox
 from game.GUI.mod_menu import ModMenu
+from game.GUI.shaderpack_menu import ShaderpackMenu
 from game.GUI.startup import StartupProgress, StartupScreen
 from game.GUI.world_menu import WorldMenu
 from game.entity.Player import Player
@@ -324,6 +325,25 @@ def show_shader_settings():
 def close_shader_settings():
     global mainFunction
     mainFunction = draw_settings_menu
+
+
+def show_shaderpacks():
+    global mainFunction
+    shaderpack_menu.selected = settings.SHADERPACK
+    shaderpack_menu.refresh()
+    mainFunction = draw_shaderpacks_menu
+
+
+def draw_shaderpacks_menu(mc):
+    scene.set2d()
+    shaderpack_menu.update(dt, host.mouse_pos, mc)
+    shaderpack_menu.draw()
+    host.flip()
+
+
+def close_shaderpacks():
+    global mainFunction
+    mainFunction = draw_shader_settings_menu
 
 
 def show_effects_settings():
@@ -1160,6 +1180,15 @@ def draw_shader_settings_menu(mc):
     bloom_button.x = control_x
     bloom_button.y = scene.HEIGHT // 2 + 100
     bloom_button.update(mp, mc)
+    shaderpack_button = Button(
+        scene, "Shaderpacks...",
+        0, 0, button=gui.GUI_TEXTURES["button_bg_half"],
+        button_hovered=gui.GUI_TEXTURES["button_bg_hover_half"], text_x=control_x + 100,
+    )
+    shaderpack_button.setEvent(show_shaderpacks)
+    shaderpack_button.x = control_x
+    shaderpack_button.y = scene.HEIGHT // 2 + 145
+    shaderpack_button.update(mp, mc)
 
     back_button = Button(scene, "Back", 0, 0)
     back_button.setEvent(close_shader_settings)
@@ -1414,6 +1443,7 @@ mod_manager.load_remaining()
 # that the mod (and its distant_terrain service) is loaded.
 apply_dh_settings()
 mods_menu = ModMenu(scene, mod_manager, on_back=close_mods)
+shaderpack_menu = ShaderpackMenu(scene, on_back=close_shaderpacks)
 world_menu = WorldMenu(
     scene, world_library, on_play=start_new_game, on_create=start_new_game,
     on_back=close_world_menu,

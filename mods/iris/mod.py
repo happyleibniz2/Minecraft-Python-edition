@@ -3,6 +3,7 @@
 import logging
 from pathlib import Path
 
+import settings
 from game import runtime_paths
 from game.shader_utils import resolve_shader_includes
 
@@ -48,14 +49,25 @@ class TerrainPacks:
         scene.gui.showText('Terrain shader: ' + (self.selected.name if self.selected else 'original'))
         return True
 
+    def _selected_target(self):
+        """Pack to apply: the persisted ``settings.SHADERPACK`` choice when it
+        names a discovered pack, else the in-memory ``i``-key selection."""
+        name = getattr(settings, "SHADERPACK", None)
+        if name:
+            for pack in discover(self.root):
+                if pack.name == name:
+                    return pack
+        return self.selected
+
     def bind(self, scene):
-        if self.selected is None:
+        target = self._selected_target()
+        if target is None:
             return
         from OpenGL import GL
         from game.shader_utils import compile_shader_program
         try:
             if not self.program:
-                self.program = compile_shader_program(*sources(self.selected))
+                self.program = compile_shader_program(*sources(target))
                 self.uniforms = {k: GL.glGetUniformLocation(self.program, k) for k in (
                     'texture', 'gtexture', 'worldTime', 'frameTimeCounter', 'rainStrength',
                     'skyLight', 'cameraPosition', 'viewWidth', 'viewHeight')}
@@ -72,7 +84,7 @@ class TerrainPacks:
             GL.glUniform1f(u['viewHeight'], scene.HEIGHT)
             return True
         except Exception:
-            logging.exception('Unable to use terrain pack %s', self.selected)
+            logging.exception('Unable to use terrain pack %s', target)
             self.close()
             GL.glUseProgram(scene.light.shader or 0)
             scene.gui.showText('Terrain shader failed; restored original')

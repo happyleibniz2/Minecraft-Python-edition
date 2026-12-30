@@ -92,6 +92,7 @@ def save_options():
     with open(OPTIONS_FILE, "w", encoding="utf-8") as options_file:
         json.dump({
             "shaders": SHADERS,
+            "shaderpack": SHADERPACK,
             "player_shadows": PLAYER_SHADOWS,
             "leaves_sway": LEAVES_SWAY,
             "shadow_quality": SHADOW_QUALITY,
@@ -129,6 +130,13 @@ def save_options():
 def set_shaders(enabled):
     global SHADERS
     SHADERS = bool(enabled)
+    save_options()
+
+
+def set_shaderpack(name):
+    """Select the active shaderpack by folder name (None for the default)."""
+    global SHADERPACK
+    SHADERPACK = str(name) if name else None
     save_options()
 
 
@@ -377,6 +385,11 @@ def set_fbx_texture_resolution(resolution):
 
 _options = load_options()
 SHADERS = bool(_options.get("shaders", True))
+# Selected shaderpack folder name (None = the engine's default terrain shader).
+# Chosen from the shaderpack menu; consumed by the iris terrain-pass integration.
+SHADERPACK = _options.get("shaderpack")
+if not isinstance(SHADERPACK, str) or not SHADERPACK:
+    SHADERPACK = None
 PLAYER_SHADOWS = bool(_options.get("player_shadows", True))
 LEAVES_SWAY = bool(_options.get("leaves_sway", True))
 SHADOW_QUALITY = str(_options.get("shadow_quality", "MEDIUM")).upper()
