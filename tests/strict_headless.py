@@ -61,6 +61,7 @@ MODULES = (
     "tests.test_tacz_mod",
     "tests.test_supplementaries_mod",
     "tests.test_placeholder_mod",
+    "tests.test_runtime_paths",
 )
 
 

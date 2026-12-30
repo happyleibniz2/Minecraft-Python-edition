@@ -5,6 +5,21 @@ import pyglet
 pyglet.options['shadow_window'] = False
 pyglet.options['debug_gl'] = False
 
+import os
+import sys
+
+# Filesystem anchors for a running or compiled game.  A compiled executable
+# reads its bundled art relative to the working directory, so anchor CWD to the
+# read-only bundle; user-writable data (mods, saves, logs, options) instead uses
+# absolute paths beside the executable.  See game.runtime_paths.  This must run
+# before ``settings`` is imported, because settings reads bundled language/font
+# files at import time.
+from game import runtime_paths
+if runtime_paths.is_frozen():
+    os.chdir(runtime_paths.resource_dir())
+runtime_paths.ensure_runtime_dirs()
+runtime_paths.install_default_mods()
+
 import datetime
 import logging
 import gc
@@ -46,8 +61,10 @@ from game.Mod.forge.mod_manager import ModManager
 from game.GarbageCollector import GCController
 from rendering.visual_styles import VisualStyleManager
 
-os.makedirs("logs", exist_ok=True)
-log_filename = './logs/' + datetime.datetime.now().strftime('%Y-%m-%d_%H-%M-%S') + '.log'
+log_directory = runtime_paths.logs_dir()
+os.makedirs(log_directory, exist_ok=True)
+log_filename = os.path.join(
+    log_directory, datetime.datetime.now().strftime('%Y-%m-%d_%H-%M-%S') + '.log')
 logging.basicConfig(
     filename=log_filename,
     filemode='w+',
@@ -57,8 +74,9 @@ logging.basicConfig(
 
 lang_choose = ["en", "zh"]
 gc_controller = GCController()
-world_library = WorldLibrary("saves")
-active_world_path = os.path.join("saves", "Current_world")
+saves_directory = runtime_paths.saves_dir()
+world_library = WorldLibrary(saves_directory)
+active_world_path = os.path.join(saves_directory, "Current_world")
 active_world_name = "Current World"
 pending_restore = None
 pending_read = None
@@ -1294,6 +1312,7 @@ host.touch_controls = scene.touchControls
 render_startup(0.30, "Discovering mods", "Reading mod metadata...")
 mod_manager = ModManager(
     gl=scene, sound=sound, settings=settings, player=player, gui=gui, gc=gc,
+    mods_path=runtime_paths.mods_dir(),
     progress_callback=report_mod_progress,
 )
 ModLoader = mod_manager.loader

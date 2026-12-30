@@ -17,6 +17,7 @@ import logging
 import os
 
 from game.frame_clock import FrameClock
+from game import runtime_paths
 
 lang_type_file = open("gui/lang.mclanguage", "r")
 lang_type = str(lang_type_file.read())
@@ -42,7 +43,11 @@ if not pyglet.options['headless']:
 # object was never used; keep the name defined for external callers.
 mainFont = None
 
-OPTIONS_FILE = os.path.join("gui", "options.json")
+# Writable options live beside the executable when the game is compiled (the
+# bundle itself is read-only); a source checkout keeps the original
+# working-directory-relative path so existing setups and tests are unaffected.
+OPTIONS_FILE = (runtime_paths.options_file() if runtime_paths.is_frozen()
+                else os.path.join("gui", "options.json"))
 VISUAL_QUALITY_LEVELS = (
     "POTATO", "LOW", "NORMAL", "HIGH", "ULTRA", "MAX",
     "I PAID FOR MY GPU!!!",
