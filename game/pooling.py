@@ -55,6 +55,9 @@ class ParticleSlot:
     direction: object = None
     vertical_speed: float = 0.02
     acceleration: float = 0.001
+    # Optional (r, g, b) tint for soft, colourable particles.  ``None`` keeps the
+    # legacy cube-texture rendering path untouched.
+    color: object = None
 
     def __post_init__(self):
         if self.position is None:
@@ -62,7 +65,8 @@ class ParticleSlot:
         if self.velocity is None:
             self.velocity = [0.0, 0.0, 0.0]
 
-    def reset(self, position, cube, life, velocity, direction, vertical_speed, acceleration):
+    def reset(self, position, cube, life, velocity, direction, vertical_speed,
+              acceleration, color=None):
         self.active = True
         self.position[:] = position
         self.cube = cube
@@ -71,6 +75,7 @@ class ParticleSlot:
         self.direction = direction
         self.vertical_speed = float(vertical_speed)
         self.acceleration = float(acceleration)
+        self.color = color
 
     def clear(self):
         self.active = False
@@ -81,6 +86,7 @@ class ParticleSlot:
         self.velocity[:] = (0.0, 0.0, 0.0)
         self.vertical_speed = 0.02
         self.acceleration = 0.001
+        self.color = None
 
 
 class WorldParticlePool:
@@ -99,12 +105,13 @@ class WorldParticlePool:
         return self.active_count
 
     def spawn(self, position, cube, life, velocity, direction,
-              vertical_speed=0.02, acceleration=0.001):
+              vertical_speed=0.02, acceleration=0.001, color=None):
         if not self.free:
             return -1
         index = self.free.pop()
         self.slots[index].reset(
-            position, cube, life, velocity, direction, vertical_speed, acceleration,
+            position, cube, life, velocity, direction, vertical_speed,
+            acceleration, color=color,
         )
         self.active_indices[self.active_count] = index
         self.active_count += 1

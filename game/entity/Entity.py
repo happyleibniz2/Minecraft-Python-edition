@@ -57,10 +57,17 @@ class Entity:
     def hurt(self, damage, attacker=None):
         if self.is_dead or self.hurt_cooldown > 0:
             return False
-        self.hp -= max(0.0, damage)
+        applied = max(0.0, damage)
+        self.hp -= applied
         self.hurt_cooldown = 0.5
         if attacker is not None:
             self.knockback_from(attacker)
+        # Fire before die() so subscribers (e.g. hit-particle mods) still see a
+        # live entity with a readable position and type.
+        mod_loader = getattr(self.gl, "mod_loader", None)
+        if mod_loader is not None:
+            mod_loader.post("entity_hurt", scene=self.gl, entity=self,
+                            damage=applied, attacker=attacker)
         if self.hp <= 0:
             self.die()
         return True
