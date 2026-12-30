@@ -226,6 +226,7 @@ class ModAPI:
         "register_entity": "registry",
         "register_item": "registry",
         "register_block": "registry",
+        "register_light_source": "registry",
         "register_spawn_egg": "registry",
         "register_face_tiles": "registry",
         "register_world_component": "registry",

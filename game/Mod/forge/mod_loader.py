@@ -291,6 +291,29 @@ class ForgeAPI:
                 self.scene.cubes.alpha_textures = tuple(self.scene.cubes.alpha_textures) + (name,)
         self.events.post("block_registered", name=name, block_type=block_type)
 
+    def register_light_source(self, name, level=15):
+        """Make a block emit block light (``level`` clamped to 0-15).
+
+        Lets mods turn their own lamps, sconces and lanterns into real light
+        sources.  The emission entry is removed on unload through the loader's
+        undo stack, so disabling a mod never leaves stray light behind.
+        """
+        from game.Lighting.SectionLighting import BLOCK_EMISSION
+        name = self._valid_id(name)
+        level = max(0, min(15, int(level)))
+        previous = BLOCK_EMISSION.get(name)
+        self.loader._record_undo(lambda: self._restore_emission(name, previous))
+        BLOCK_EMISSION[name] = level
+        self.events.post("light_source_registered", name=name, level=level)
+
+    @staticmethod
+    def _restore_emission(name, previous):
+        from game.Lighting.SectionLighting import BLOCK_EMISSION
+        if previous is None:
+            BLOCK_EMISSION.pop(name, None)
+        else:
+            BLOCK_EMISSION[name] = previous
+
     def register_spawn_egg(self, entity_id, primary, secondary):
         entity_id = self._valid_id(entity_id)
         if entity_id not in self.scene.mod_entity_types:
