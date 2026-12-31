@@ -1,27 +1,22 @@
-"""Directory-based single terrain pass. No GL imports during discovery/load."""
+"""Iris-style shaderpack terrain pass. No GL imports during discovery/load."""
 
 import logging
-from pathlib import Path
 
 import settings
-from game import runtime_paths
-from game.shader_utils import resolve_shader_includes
-
-STAGES = ('gbuffers_terrain.vsh', 'gbuffers_terrain.fsh')
+from game import runtime_paths, shaderpacks
 
 
 def discover(root):
-    root = Path(root)
-    if not root.is_dir():
-        return []
-    return sorted(p for p in root.iterdir() if p.is_dir() and
-                  all((p/'shaders'/stage).is_file() for stage in STAGES))
+    """Usable packs under ``root``: plain folders and Modrinth/CurseForge
+    ``.zip`` archives, through the engine's shaderpack registry (native
+    ``shaderpack.json`` manifests and OptiFine/Iris ``shaders/`` layouts
+    alike; zips are extracted into the hidden ``.extracted`` folder)."""
+    return shaderpacks.discover(root)
 
 
 def sources(pack):
-    root = pack/'shaders'
-    return tuple(resolve_shader_includes((root/stage).read_text(encoding='utf-8'), root)
-                 for stage in STAGES)
+    """Resolved ``(vertex, fragment)`` GLSL sources for a discovered pack."""
+    return shaderpacks.terrain_sources(pack)
 
 
 class TerrainPacks:

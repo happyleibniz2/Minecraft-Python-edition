@@ -13,6 +13,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
+from zipfile import ZipFile
 
 import pyglet
 pyglet.options["shadow_window"] = False
@@ -84,6 +85,88 @@ class ShaderpackDiscoveryTests(unittest.TestCase):
         vertex, fragment = shaderpacks.terrain_sources(info)
         self.assertIn("gl_Position", vertex)
         self.assertIn("gl_FragColor", fragment)
+
+
+class ShaderpackZipTests(unittest.TestCase):
+    """Modrinth/CurseForge packs arrive as .zip archives; they must load."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+
+    def tearDown(self):
+        self.temp.cleanup()
+        assert_headless(self)
+
+    @staticmethod
+    def _write_zip(zip_path, entries):
+        with ZipFile(zip_path, "w") as archive:
+            for name, content in entries.items():
+                archive.writestr(name, content)
+
+    @staticmethod
+    def _terrain_entries(prefix=""):
+        return {
+            f"{prefix}shaders/gbuffers_terrain.vsh": VERTEX,
+            f"{prefix}shaders/gbuffers_terrain.fsh": FRAGMENT,
+        }
+
+    def test_discover_and_load_optifine_zip(self):
+        self._write_zip(self.root / "bsl.zip", self._terrain_entries())
+        packs = shaderpacks.discover(self.root)
+        self.assertEqual([pack.name for pack in packs], ["bsl"])
+        self.assertEqual(packs[0].type, shaderpacks.OPTIFINE)
+        vertex, fragment = shaderpacks.terrain_sources(packs[0])
+        self.assertIn("gl_Position", vertex)
+        self.assertIn("gl_FragColor", fragment)
+        # Extraction lives in a hidden folder, so it is never re-discovered.
+        self.assertTrue((self.root / ".extracted" / "bsl").is_dir())
+
+    def test_discover_nested_zip_layout(self):
+        # Some archives nest everything under a single top-level folder.
+        self._write_zip(self.root / "nested.zip",
+                        self._terrain_entries(prefix="Complimentary-1.3/"))
+        packs = shaderpacks.discover(self.root)
+        self.assertEqual([pack.name for pack in packs], ["nested"])
+        self.assertIn("gl_Position", shaderpacks.terrain_sources(packs[0])[0])
+
+    def test_native_manifest_zip(self):
+        entries = self._terrain_entries()
+        entries["shaderpack.json"] = json.dumps({"description": "Zipped"})
+        self._write_zip(self.root / "native.zip", entries)
+        packs = shaderpacks.discover(self.root)
+        self.assertEqual(packs[0].type, shaderpacks.NATIVE)
+        self.assertEqual(packs[0].description, "Zipped")
+
+    def test_zip_without_shaders_is_ignored(self):
+        self._write_zip(self.root / "junk.zip", {"readme.txt": "hi"})
+        self.assertEqual(shaderpacks.discover(self.root), [])
+
+    def test_corrupt_zip_is_ignored(self):
+        (self.root / "broken.zip").write_bytes(b"not a zip")
+        self.assertEqual(shaderpacks.discover(self.root), [])
+
+    def test_edited_zip_is_reextracted(self):
+        zip_path = self.root / "pack.zip"
+        self._write_zip(zip_path, self._terrain_entries())
+        packs = shaderpacks.discover(self.root)
+        self.assertIn("gl_Position", shaderpacks.terrain_sources(packs[0])[0])
+        # A changed archive (size and mtime) invalidates the extraction marker.
+        entries = self._terrain_entries()
+        entries["shaders/gbuffers_terrain.vsh"] = \
+            "#version 120\nvoid main() { gl_Position = vec4(9.0); }"
+        self._write_zip(zip_path, entries)
+        os.utime(zip_path, (1000000000, 1000000000))
+        packs = shaderpacks.discover(self.root)
+        self.assertIn("vec4(9.0)", shaderpacks.terrain_sources(packs[0])[0])
+
+    def test_zip_slip_entries_are_skipped(self):
+        entries = self._terrain_entries()
+        entries["../escaped.txt"] = "bad"
+        self._write_zip(self.root / "evil.zip", entries)
+        packs = shaderpacks.discover(self.root)
+        self.assertEqual([pack.name for pack in packs], ["evil"])
+        self.assertFalse((self.root / ".extracted" / "escaped.txt").exists())
 
 
 class ShaderpackSettingsTests(unittest.TestCase):

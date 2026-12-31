@@ -115,8 +115,9 @@ class ShaderpackMenu:
             self._draw_pack(self.packs[position], index)
         if not self.packs:
             self.canvas.text(
-                "No shaderpacks found. Drop a pack folder into the 'shaderpacks'"
-                " folder beside the game.",
+                "No shaderpacks found. Drop a pack folder or .zip (the"
+                " Modrinth format) into the 'shaderpacks' folder beside the"
+                " game.",
                 margin, 110, size=12, color=ModernTheme.MUTED, layer=10)
         back = self.back_box()
         self.canvas.rect(*back, color=ModernTheme.BUTTON, layer=20)

@@ -66,6 +66,8 @@ MODULES = (
     "tests.test_xaerominimap",
     "tests.test_xaeroworldmap",
     "tests.test_visualworkbench",
+    "tests.test_forgeconfigapiport",
+    "tests.test_puzzleslib",
 )
 
 
