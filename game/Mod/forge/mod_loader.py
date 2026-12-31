@@ -593,6 +593,25 @@ class ForgeAPI:
         if log_errors is not None:
             registry.log_errors = bool(log_errors)
 
+    def register_container_block(self, name, factory, can_open=None):
+        """Let a mod define a block that opens its own container UI.
+
+        ``factory(player, block, scene)`` builds and shows the inventory /
+        crafting window when the block is right-clicked; ``can_open(player,
+        block, scene)`` optionally gates whether it opens at all (default:
+        always).  The registration is removed when the mod unloads.
+        """
+        name = self._valid_id(name)
+        if not callable(factory):
+            raise ValueError("Container block factory must be callable")
+        registry = self.loader.container_blocks
+        if name in registry:
+            raise ValueError(f"Container block already registered: {name!r}")
+        registry[name] = {"factory": factory, "can_open": can_open}
+        self.loader._record_undo(lambda name=name: registry.pop(name, None))
+        self.events.post("container_block_registered", name=name)
+        return name
+
     def _restore_alpha(self, name, already_alpha):
         if already_alpha:
             return
@@ -655,6 +674,10 @@ class ModLoader:
         # Placeholder API's core); owner-tracked so unloading a mod removes the
         # placeholders it registered.
         self.placeholders = PlaceholderRegistry(self)
+        # Mod-registered container blocks: block name -> {"factory", "can_open"}.
+        # Lets a mod define a block that opens its own inventory/crafting UI,
+        # consulted by game.blocks.BlockEvent alongside the built-in blocks.
+        self.container_blocks = {}
         # name -> ElementRecord for the "command" kind, kept in a flat dict so
         # command dispatch is a single lookup instead of a registry scan.
         self.commands = {}

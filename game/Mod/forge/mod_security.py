@@ -244,6 +244,7 @@ class ModAPI:
         "resolve_placeholders": "registry",
         "list_placeholders": "registry",
         "set_placeholder_options": "registry",
+        "register_container_block": "registry",
     }
     _ATTRIBUTE_PERMISSIONS = {
         "scene": "scene",
