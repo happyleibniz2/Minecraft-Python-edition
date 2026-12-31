@@ -64,6 +64,7 @@ MODULES = (
     "tests.test_runtime_paths",
     "tests.test_shaderpacks",
     "tests.test_xaerominimap",
+    "tests.test_xaeroworldmap",
 )
 
 
