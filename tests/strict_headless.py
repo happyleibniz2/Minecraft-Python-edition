@@ -65,6 +65,7 @@ MODULES = (
     "tests.test_shaderpacks",
     "tests.test_xaerominimap",
     "tests.test_xaeroworldmap",
+    "tests.test_visualworkbench",
 )
 
 

@@ -171,7 +171,7 @@ class WindowTests(unittest.TestCase):
         window.refreshResult()
         self.assertEqual(window.grid[self.module.RESULT_SLOT], ["planks_oak", 4])
         window.takeResult()
-        self.assertEqual(player.draggingItem, ["planks_oak", 4])
+        self.assertEqual(player.inventory.draggingItem, ["planks_oak", 4])
         self.assertEqual(window.grid[0], ["log_oak", 4])     # one log consumed
         self.assertEqual(window.grid[self.module.RESULT_SLOT], ["", 0])
 
@@ -179,10 +179,10 @@ class WindowTests(unittest.TestCase):
         scene, player, _renderer = make_window_scene(self.module)
         window = self.module.VisualWorkbenchWindow(player, make_block(self.module), scene)
         window.grid[0] = ["log_oak", 5]
-        player.draggingItem = ["planks_oak", 2]
+        player.inventory.draggingItem = ["planks_oak", 2]
         window.returnDraggedItem()
-        self.assertEqual(player.given, [("planks_oak", 2, None)])
-        self.assertEqual(player.draggingItem, [])
+        self.assertEqual(player.inventory.given, [("planks_oak", 2, None)])
+        self.assertEqual(player.inventory.draggingItem, [])
         grid = scene.cubes.block_states[(0, 64, 0)][self.module.ITEMS_KEY]
         self.assertEqual(grid[0], ["log_oak", 5])   # grid untouched
 
@@ -200,7 +200,9 @@ class WindowTests(unittest.TestCase):
         scene, player, renderer = make_window_scene(self.module)
         window = self.module.VisualWorkbenchWindow(player, make_block(self.module), scene)
         window.grid[0] = ["log_oak", 5]
-        window.update(window.window, (400, 300))
+        # The engine calls update callbacks with the window texture object.
+        texture = scene.gui.GUI_TEXTURES["crafting_table"]
+        window.update(texture, (400, 300))
         self.assertTrue(renderer.images)          # at least the log icon
         self.assertTrue(any("5" == text for text in renderer.texts))
 

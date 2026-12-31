@@ -249,7 +249,7 @@ class VisualWorkbenchWindow:
 
         self.refreshResult()
 
-        for slot, position in win.cellPositions.items():
+        for slot, position in self.window.cellPositions.items():
             if slot == RESULT_SLOT:
                 inv = self.grid[RESULT_SLOT]
             else:
